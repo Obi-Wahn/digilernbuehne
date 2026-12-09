@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Schüler · DigiLernbühne</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/schueler.js"></script>
+</head>
+<body class="page-student">
+  <section id="join" class="panel narrow" hidden>
+    <h1>Beitreten</h1>
+    <form id="joinForm">
+      <label>Raumcode <input id="code" autocapitalize="characters" maxlength="5" required autocomplete="off"></label>
+      <label>Name oder Kürzel <input id="name" maxlength="24" required autocomplete="off"></label>
+      <p class="muted small-text">Du brauchst kein Konto. Dein Name ist nur sichtbar, solange du verbunden bist.</p>
+      <button class="primary" type="submit">Beitreten</button>
+      <p id="joinError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="room" hidden>
+    <header class="topbar">
+      <strong id="you"></strong>
+      <span>Raum <strong id="roomCode"></strong></span>
+      <span id="status" class="status"></span>
+      <span class="spacer"></span>
+      <button id="leave" class="ghost small" type="button">Verlassen</button>
+    </header>
+    <p id="waiting" class="muted center">Warte auf die Lehrkraft …</p>
+    <main id="tools" class="student-tools"></main>
+    <p id="error" class="toast" role="alert" hidden></p>
+  </section>
+</body>
+</html>

@@ -1,0 +1,191 @@
+// Gemeinsame Hilfsfunktionen für alle drei Ansichten.
+
+let clockOffset = 0;
+
+/** Aktuelle Serverzeit in Millisekunden (gleicht Uhrabweichungen aus). */
+export function serverNow() {
+  return Date.now() + clockOffset;
+}
+
+/**
+ * Baut eine WebSocket-Verbindung zum Server auf und verbindet sich bei
+ * Abbruch automatisch neu.
+ *
+ * @param {() => object} makeHello  liefert die Hello-Nachricht (wird bei jedem Verbindungsaufbau neu erzeugt)
+ * @param {object} handlers  onWelcome, onState, onError, onStatus
+ */
+export function connect(makeHello, handlers) {
+  let ws = null;
+  let delay = 500;
+  let stopped = false;
+
+  function open() {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    ws = new WebSocket(`${proto}//${location.host}/ws`);
+    handlers.onStatus?.("verbinde");
+    ws.addEventListener("open", () => {
+      delay = 500;
+      ws.send(JSON.stringify({ type: "hello", ...makeHello() }));
+    });
+    ws.addEventListener("message", (ev) => {
+      let msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      switch (msg.type) {
+        case "welcome":
+          handlers.onStatus?.("verbunden");
+          handlers.onWelcome?.(msg);
+          break;
+        case "state":
+          clockOffset = msg.serverTime - Date.now();
+          handlers.onState?.(msg);
+          break;
+        case "error":
+          if (msg.fatal) stopped = true;
+          handlers.onError?.(msg.message, !!msg.fatal);
+          break;
+      }
+    });
+    ws.addEventListener("close", () => {
+      if (stopped) {
+        handlers.onStatus?.("getrennt");
+        return;
+      }
+      handlers.onStatus?.("getrennt");
+      setTimeout(open, delay);
+      delay = Math.min(delay * 2, 10000);
+    });
+  }
+  open();
+
+  return {
+    /** Schickt eine Aktion an ein Werkzeug (tool) oder an den Raum (tool = ""). */
+    action(tool, action, data) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "action", tool, action, data }));
+      }
+    },
+    close() {
+      stopped = true;
+      ws?.close();
+    },
+  };
+}
+
+/** Kleiner DOM-Helfer: h("button", {class: "x", onclick: fn}, "Text") */
+export function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else if (v === true) el.setAttribute(k, "");
+    else el.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+
+/** Zufällige, pro Tab stabile Kennung (kein personenbezogenes Merkmal). */
+export function tabClientId(key) {
+  let id = sessionStorage.getItem(key);
+  if (!id) {
+    const b = new Uint8Array(12);
+    crypto.getRandomValues(b);
+    id = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem(key, id);
+  }
+  return id;
+}
+
+/**
+ * Lädt das Frontend-Modul eines Werkzeugs aus /tools/<id>.js.
+ * Jedes Modul exportiert mount(el, role, ctx) und liefert {update(view)}.
+ */
+const moduleCache = new Map();
+export function loadTool(id) {
+  if (!/^[a-z0-9-]+$/.test(id)) return Promise.reject(new Error("ungültige Werkzeug-ID"));
+  if (!moduleCache.has(id)) moduleCache.set(id, import(`/tools/${id}.js`));
+  return moduleCache.get(id);
+}
+
+/**
+ * Hält die eingebundenen Werkzeuge in einem Container aktuell: legt fehlende
+ * an, entfernt nicht mehr sichtbare und reicht neue Zustände weiter.
+ */
+export class ToolHost {
+  constructor(container, role, conn, { wrap } = {}) {
+    this.container = container;
+    this.role = role;
+    this.conn = conn;
+    this.wrap = wrap || ((id, body) => body);
+    this.mounted = new Map(); // id -> {el, api}
+    this.pending = new Set();
+  }
+
+  /** ids: Reihenfolge der anzuzeigenden Werkzeuge, views: Zustände je ID. */
+  async sync(ids, views, infos = {}) {
+    this.currentIds = ids;
+    this.latest = views;
+    this.removeHidden();
+    for (const id of ids) {
+      const view = views[id];
+      const m = this.mounted.get(id);
+      if (m) {
+        m.api?.update?.(view);
+        continue;
+      }
+      if (this.pending.has(id)) continue;
+      this.pending.add(id);
+      try {
+        const mod = await loadTool(id);
+        const body = h("div", { class: "tool-body" });
+        const el = this.wrap(id, body, infos[id]);
+        const ctx = {
+          action: (action, data) => this.conn.action(id, action, data),
+        };
+        const api = mod.mount(body, this.role, ctx);
+        this.mounted.set(id, { el, api });
+        api?.update?.(this.latest[id]);
+      } catch (e) {
+        console.error(`Werkzeug ${id} konnte nicht geladen werden`, e);
+      } finally {
+        this.pending.delete(id);
+      }
+    }
+    // Während des Ladens kann sich die Auswahl geändert haben.
+    this.removeHidden();
+    // Nur umsortieren, wenn nötig: Verschieben im DOM nimmt Eingabefeldern den Fokus.
+    const wanted = this.currentIds.map((id) => this.mounted.get(id)?.el).filter(Boolean);
+    const actual = Array.from(this.container.children).filter((el) => wanted.includes(el));
+    if (wanted.length !== actual.length || wanted.some((el, i) => el !== actual[i])) {
+      for (const el of wanted) this.container.append(el);
+    }
+  }
+
+  removeHidden() {
+    for (const [id, m] of this.mounted) {
+      if (!this.currentIds.includes(id)) {
+        m.el.remove();
+        m.api?.destroy?.();
+        this.mounted.delete(id);
+      }
+    }
+  }
+}
+
+/** Formatiert Millisekunden als m:ss bzw. h:mm:ss. */
+export function formatDuration(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hh = Math.floor(total / 3600);
+  const mm = Math.floor((total % 3600) / 60);
+  const ss = total % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return hh > 0 ? `${hh}:${pad(mm)}:${pad(ss)}` : `${mm}:${pad(ss)}`;
+}

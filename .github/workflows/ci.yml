@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout kommt mit SHA-256-Repositorys (wie diesem) nicht
+      # zurecht, deshalb wird hier direkt mit git geklont.
+      - name: Checkout
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$BRANCH" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git log -1 --format='%H %s'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Formatierung prüfen
+        run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }   # Raspberry Pi 3/4/5 mit 64-Bit-OS
+          - { goos: linux, goarch: arm, goarm: "7" } # Raspberry Pi mit 32-Bit-OS
+          - { goos: windows, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+    steps:
+      # actions/checkout kommt mit SHA-256-Repositorys (wie diesem) nicht
+      # zurecht, deshalb wird hier direkt mit git geklont.
+      - name: Checkout
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$BRANCH" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git log -1 --format='%H %s'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Bauen
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          CGO_ENABLED: "0"
+        run: |
+          ext=""; [ "$GOOS" = windows ] && ext=".exe"
+          go build -trimpath -ldflags "-s -w -X main.version=${GITHUB_SHA::7}" \
+            -o "dist/digilernbuehne-${GOOS}-${GOARCH}${ext}" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digilernbuehne-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/

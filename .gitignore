@@ -1,0 +1,9 @@
+# Bauergebnisse
+/digilernbuehne
+/digilernbuehne.exe
+/dist/
+# Lokale Daten (PIN-Hash usw.) nie einchecken
+/daten/
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,379 @@
+// Package room verwaltet Räume. Ein Raum entspricht einer Tafel: Die Tafel
+// eröffnet ihn, Lehrkraft und Schüler treten mit dem Raumcode bei.
+//
+// Räume leben nur im Arbeitsspeicher. Wird ein Raum längere Zeit von
+// niemandem genutzt, wird er samt aller Schülerdaten verworfen.
+package room
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"log"
+	"math/big"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
+)
+
+// Client ist ein verbundenes Gerät. Send darf nicht blockieren.
+type Client interface {
+	Actor() tools.Actor
+	Send(msg []byte)
+}
+
+// Message ist eine Nachricht eines Clients an den Raum.
+type Message struct {
+	Type   string          `json:"type"`           // "action"
+	Tool   string          `json:"tool,omitempty"` // leer = Raum selbst
+	Action string          `json:"action"`
+	Data   json.RawMessage `json:"data,omitempty"`
+}
+
+// Room ist ein einzelner Raum.
+type Room struct {
+	Code string
+
+	reg *tools.Registry
+
+	mu         sync.Mutex
+	tools      map[string]tools.Instance
+	shown      []string // freigegebene Werkzeuge in Anzeigereihenfolge
+	clients    map[Client]struct{}
+	lastActive time.Time
+	created    time.Time
+}
+
+func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
+	return &Room{
+		Code:       code,
+		reg:        reg,
+		tools:      map[string]tools.Instance{},
+		clients:    map[Client]struct{}{},
+		lastActive: now,
+		created:    now,
+	}
+}
+
+// Join fügt einen Client hinzu und verschickt den aktuellen Zustand.
+func (r *Room) Join(c Client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.clients[c] = struct{}{}
+	r.lastActive = time.Now()
+	r.broadcastLocked()
+}
+
+// Leave entfernt einen Client. Hat ein Schüler keine weitere Verbindung im
+// Raum, werden seine Daten in allen Werkzeugen gelöscht.
+func (r *Room) Leave(c Client) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.clients, c)
+	r.lastActive = time.Now()
+	a := c.Actor()
+	if a.Role == tools.RoleStudent && !r.hasClientLocked(a.ClientID) {
+		for _, in := range r.tools {
+			in.Leave(a.ClientID)
+		}
+	}
+	r.broadcastLocked()
+}
+
+func (r *Room) hasClientLocked(clientID string) bool {
+	for c := range r.clients {
+		if c.Actor().ClientID == clientID {
+			return true
+		}
+	}
+	return false
+}
+
+// Handle verarbeitet eine Nachricht von c. Bei Fehlern erhält nur c eine
+// Fehlermeldung.
+func (r *Room) Handle(c Client, m Message) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.lastActive = time.Now()
+	a := c.Actor()
+
+	var err error
+	if m.Tool == "" {
+		err = r.handleRoomLocked(a, m)
+	} else {
+		err = r.handleToolLocked(a, m)
+	}
+	if err != nil {
+		c.Send(mustJSON(map[string]any{"type": "error", "message": err.Error()}))
+		return
+	}
+	r.broadcastLocked()
+}
+
+func (r *Room) handleRoomLocked(a tools.Actor, m Message) error {
+	if a.Role != tools.RoleTeacher {
+		return tools.ErrForbidden
+	}
+	var p struct {
+		Tool string `json:"tool"`
+	}
+	if len(m.Data) > 0 {
+		if err := json.Unmarshal(m.Data, &p); err != nil {
+			return errors.New("ungültige Angabe")
+		}
+	}
+	switch m.Action {
+	case "show":
+		if _, ok := r.reg.Get(p.Tool); !ok {
+			return errors.New("unbekanntes Werkzeug")
+		}
+		if !slices.Contains(r.shown, p.Tool) {
+			r.shown = append(r.shown, p.Tool)
+		}
+	case "hide":
+		r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
+	default:
+		return tools.ErrUnknownAction(m.Action)
+	}
+	return nil
+}
+
+func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
+	// Schüler und Tafel dürfen nur freigegebene Werkzeuge bedienen.
+	if a.Role != tools.RoleTeacher && !slices.Contains(r.shown, m.Tool) {
+		return errors.New("dieses Werkzeug ist gerade nicht freigegeben")
+	}
+	in, err := r.instanceLocked(m.Tool)
+	if err != nil {
+		return err
+	}
+	return in.Handle(a, m.Action, m.Data)
+}
+
+func (r *Room) instanceLocked(id string) (tools.Instance, error) {
+	if in, ok := r.tools[id]; ok {
+		return in, nil
+	}
+	t, ok := r.reg.Get(id)
+	if !ok {
+		return nil, errors.New("unbekanntes Werkzeug")
+	}
+	in := t.New()
+	r.tools[id] = in
+	return in, nil
+}
+
+// State ist das, was ein Client als Zustand erhält.
+type State struct {
+	Type       string         `json:"type"` // "state"
+	ServerTime int64          `json:"serverTime"`
+	Room       RoomView       `json:"room"`
+	Tools      map[string]any `json:"tools"`
+	Available  []tools.Info   `json:"available,omitempty"` // nur Lehrkraft
+}
+
+// RoomView enthält die raumweiten Angaben.
+type RoomView struct {
+	Code         string        `json:"code"`
+	Shown        []string      `json:"shown"`
+	StudentCount int           `json:"studentCount"`
+	BoardOnline  bool          `json:"boardOnline"`
+	Students     []StudentInfo `json:"students,omitempty"` // nur Lehrkraft
+	You          *YouInfo      `json:"you,omitempty"`
+}
+
+// StudentInfo beschreibt einen verbundenen Schüler (nur für die Lehrkraft).
+type StudentInfo struct {
+	ClientID string `json:"clientId"`
+	Name     string `json:"name"`
+}
+
+// YouInfo beschreibt den empfangenden Client selbst.
+type YouInfo struct {
+	Role tools.Role `json:"role"`
+	Name string     `json:"name,omitempty"`
+}
+
+func (r *Room) stateLocked(a tools.Actor) State {
+	students := map[string]string{}
+	board := false
+	for c := range r.clients {
+		ca := c.Actor()
+		switch ca.Role {
+		case tools.RoleStudent:
+			students[ca.ClientID] = ca.Name
+		case tools.RoleBoard:
+			board = true
+		}
+	}
+	st := State{
+		Type:       "state",
+		ServerTime: time.Now().UnixMilli(),
+		Room: RoomView{
+			Code:         r.Code,
+			Shown:        slices.Clone(r.shown),
+			StudentCount: len(students),
+			BoardOnline:  board,
+			You:          &YouInfo{Role: a.Role, Name: a.Name},
+		},
+		Tools: map[string]any{},
+	}
+	if st.Room.Shown == nil {
+		st.Room.Shown = []string{}
+	}
+
+	visible := r.shown
+	if a.Role == tools.RoleTeacher {
+		st.Available = r.reg.Infos()
+		visible = nil
+		for _, info := range st.Available {
+			visible = append(visible, info.ID)
+		}
+		for id, name := range students {
+			st.Room.Students = append(st.Room.Students, StudentInfo{id, name})
+		}
+		sort.Slice(st.Room.Students, func(i, j int) bool {
+			return strings.ToLower(st.Room.Students[i].Name) < strings.ToLower(st.Room.Students[j].Name)
+		})
+	}
+	for _, id := range visible {
+		if t, ok := r.reg.Get(id); ok && a.Role == tools.RoleStudent && !t.Info().StudentView {
+			continue
+		}
+		in, err := r.instanceLocked(id)
+		if err != nil {
+			continue
+		}
+		if v := in.View(a); v != nil {
+			st.Tools[id] = v
+		}
+	}
+	return st
+}
+
+func (r *Room) broadcastLocked() {
+	for c := range r.clients {
+		c.Send(mustJSON(r.stateLocked(c.Actor())))
+	}
+}
+
+// Summary ist die Kurzbeschreibung eines Raums für die Raumliste.
+type Summary struct {
+	Code         string `json:"code"`
+	StudentCount int    `json:"studentCount"`
+	BoardOnline  bool   `json:"boardOnline"`
+	Created      int64  `json:"created"`
+}
+
+func (r *Room) summary() Summary {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	st := r.stateLocked(tools.Actor{Role: tools.RoleBoard})
+	return Summary{r.Code, st.Room.StudentCount, st.Room.BoardOnline, r.created.UnixMilli()}
+}
+
+func (r *Room) idleSince() (time.Time, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.lastActive, len(r.clients) == 0
+}
+
+func mustJSON(v any) []byte {
+	b, err := json.Marshal(v)
+	if err != nil {
+		log.Printf("JSON-Fehler: %v", err)
+		return []byte(`{"type":"error","message":"interner Fehler"}`)
+	}
+	return b
+}
+
+// Hub verwaltet alle Räume des Servers.
+type Hub struct {
+	reg *tools.Registry
+
+	mu    sync.Mutex
+	rooms map[string]*Room
+}
+
+// NewHub legt einen Hub an.
+func NewHub(reg *tools.Registry) *Hub {
+	return &Hub{reg: reg, rooms: map[string]*Room{}}
+}
+
+// codeAlphabet vermeidet leicht verwechselbare Zeichen (0/O, 1/I/L).
+const codeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+// CodeLength ist die Länge eines Raumcodes.
+const CodeLength = 5
+
+// Create eröffnet einen Raum mit neuem, zufälligem Code.
+func (h *Hub) Create() *Room {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for {
+		code := randomCode()
+		if _, taken := h.rooms[code]; !taken {
+			r := newRoom(code, h.reg, time.Now())
+			h.rooms[code] = r
+			return r
+		}
+	}
+}
+
+// Get liefert den Raum mit dem Code code (Groß-/Kleinschreibung egal).
+func (h *Hub) Get(code string) (*Room, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r, ok := h.rooms[NormalizeCode(code)]
+	return r, ok
+}
+
+// List liefert alle Räume, neueste zuerst.
+func (h *Hub) List() []Summary {
+	h.mu.Lock()
+	rooms := make([]*Room, 0, len(h.rooms))
+	for _, r := range h.rooms {
+		rooms = append(rooms, r)
+	}
+	h.mu.Unlock()
+	out := make([]Summary, 0, len(rooms))
+	for _, r := range rooms {
+		out = append(out, r.summary())
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
+	return out
+}
+
+// Cleanup verwirft Räume, in denen seit maxIdle niemand mehr verbunden ist.
+func (h *Hub) Cleanup(maxIdle time.Duration) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for code, r := range h.rooms {
+		last, empty := r.idleSince()
+		if empty && time.Since(last) > maxIdle {
+			delete(h.rooms, code)
+		}
+	}
+}
+
+// NormalizeCode bringt eine Eingabe in die Form eines Raumcodes.
+func NormalizeCode(s string) string {
+	return strings.ToUpper(strings.TrimSpace(s))
+}
+
+func randomCode() string {
+	var b strings.Builder
+	n := big.NewInt(int64(len(codeAlphabet)))
+	for range CodeLength {
+		i, err := rand.Int(rand.Reader, n)
+		if err != nil {
+			panic(err)
+		}
+		b.WriteByte(codeAlphabet[i.Int64()])
+	}
+	return b.String()
+}

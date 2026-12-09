@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tafel · DigiLernbühne</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/tafel.js"></script>
+</head>
+<body class="page-board">
+  <section id="welcome" class="board-welcome" hidden>
+    <h1>DigiLernbühne</h1>
+    <div class="join">
+      <img id="qr" alt="QR-Code zum Beitreten" width="320" height="320">
+      <div>
+        <p>Raumcode</p>
+        <p id="code" class="code">·····</p>
+        <p id="joinUrl" class="muted"></p>
+      </div>
+    </div>
+    <p class="muted">Lehrkraft: <strong>/lehrkraft</strong> öffnen und diesen Raum wählen.</p>
+  </section>
+  <main id="tools" class="board-tools"></main>
+  <footer class="board-footer">
+    <span id="status" class="status"></span>
+    <span>Raum <strong id="footerCode">–</strong> · <span id="students">0</span> Schüler</span>
+    <button id="fullscreen" class="small ghost" type="button">Vollbild</button>
+  </footer>
+</body>
+</html>
