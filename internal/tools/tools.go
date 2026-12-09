@@ -1,0 +1,113 @@
+// Package tools definiert die Schnittstelle, über die Werkzeuge (Timer,
+// Meldungen, Zufallsauswahl, …) in die DigiLernbühne eingebunden werden.
+//
+// Ein Werkzeug besteht aus zwei Teilen:
+//
+//   - einem Go-Teil (dieses Paket), der den Zustand pro Raum hält, Aktionen
+//     der Teilnehmenden verarbeitet und für jede Rolle festlegt, was sie sieht;
+//   - einem JavaScript-Modul unter web/static/tools/<id>.js, das die Anzeige
+//     für Tafel, Lehrkraft und Schüler übernimmt.
+//
+// Neue Werkzeuge werden in main.go in der Registry eingetragen.
+package tools
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+)
+
+// Role ist die Rolle eines verbundenen Geräts.
+type Role string
+
+const (
+	RoleBoard   Role = "tafel"
+	RoleTeacher Role = "lehrkraft"
+	RoleStudent Role = "schueler"
+)
+
+// Valid meldet, ob r eine bekannte Rolle ist.
+func (r Role) Valid() bool {
+	return r == RoleBoard || r == RoleTeacher || r == RoleStudent
+}
+
+// Actor beschreibt, wer eine Aktion auslöst oder eine Ansicht erhält.
+type Actor struct {
+	Role     Role
+	ClientID string // stabil pro Gerät/Tab, kein personenbezogenes Merkmal
+	Name     string // bei Schülern: frei gewählter Name oder Kürzel
+}
+
+// Info beschreibt ein Werkzeug für die Werkzeugliste der Lehrkraft.
+type Info struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	// StudentView gibt an, ob das Werkzeug eine Schüleransicht hat.
+	StudentView bool `json:"studentView"`
+}
+
+// Tool ist ein registrierbares Werkzeug. Pro Raum wird mit New eine eigene
+// Instanz angelegt.
+type Tool interface {
+	Info() Info
+	New() Instance
+}
+
+// Instance ist der Zustand eines Werkzeugs in einem Raum. Alle Methoden
+// werden vom Raum unter seiner Sperre aufgerufen; Instanzen müssen daher
+// nicht selbst synchronisieren.
+type Instance interface {
+	// Handle verarbeitet eine Aktion. Fehler werden nur an den Absender
+	// zurückgemeldet.
+	Handle(a Actor, action string, data json.RawMessage) error
+	// View liefert, was a sehen darf. nil bedeutet: nichts anzeigen.
+	View(a Actor) any
+	// Leave wird aufgerufen, wenn ein Schüler den Raum verlässt, damit
+	// keine Daten über die Sitzung hinaus liegen bleiben.
+	Leave(clientID string)
+}
+
+// ErrForbidden wird zurückgegeben, wenn eine Rolle eine Aktion nicht
+// ausführen darf.
+var ErrForbidden = errors.New("diese Aktion ist für deine Rolle nicht erlaubt")
+
+// ErrUnknownAction wird bei unbekannten Aktionen zurückgegeben.
+func ErrUnknownAction(action string) error {
+	return fmt.Errorf("unbekannte Aktion %q", action)
+}
+
+// Registry hält alle verfügbaren Werkzeuge.
+type Registry struct {
+	tools map[string]Tool
+}
+
+// NewRegistry legt eine Registry mit den übergebenen Werkzeugen an.
+func NewRegistry(ts ...Tool) *Registry {
+	r := &Registry{tools: map[string]Tool{}}
+	for _, t := range ts {
+		id := t.Info().ID
+		if _, dup := r.tools[id]; dup {
+			panic("Werkzeug doppelt registriert: " + id)
+		}
+		r.tools[id] = t
+	}
+	return r
+}
+
+// Get liefert das Werkzeug mit der ID id.
+func (r *Registry) Get(id string) (Tool, bool) {
+	t, ok := r.tools[id]
+	return t, ok
+}
+
+// Infos liefert die Beschreibungen aller Werkzeuge, sortiert nach Name.
+func (r *Registry) Infos() []Info {
+	out := make([]Info, 0, len(r.tools))
+	for _, t := range r.tools {
+		out = append(out, t.Info())
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}

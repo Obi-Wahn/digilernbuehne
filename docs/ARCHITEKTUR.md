@@ -1,0 +1,107 @@
+# Architektur
+
+```
+ Tafelrechner        Lehrkraft-Gerät        Schülergeräte
+  /tafel              /lehrkraft             /schueler
+     │                    │                      │
+     └──── WebSocket ─────┼──── WebSocket ───────┘
+                          │
+              ┌───────────┴───────────┐
+              │  digilernbuehne       │   eine Programmdatei
+              │  (Pi oder beliebiger  │   Go, ohne cgo
+              │   PC im Schulnetz)    │
+              │  ├ Räume (RAM)        │
+              │  ├ Werkzeuge          │
+              │  └ SQLite (Einstellungen)
+              └───────────────────────┘
+```
+
+## Technikwahl: Go
+
+- **Eine Datei ohne Abhängigkeiten:** Für den Pi und für Schul-IT ist das am einfachsten. Man muss nur kopieren und starten, ohne Node.js oder eine Laufzeitumgebung.
+- **Cross-Compiling ohne cgo:** SQLite läuft über den reinen Go-Treiber `modernc.org/sqlite`, deshalb lassen sich alle Plattformen von einem Rechner aus bauen.
+- **Wenig Ressourcen:** Ein Pi 3 reicht für mehrere Klassen gleichzeitig.
+- Das Frontend ist reines HTML, CSS und JavaScript mit ES-Modulen und braucht weder Build-Schritt noch npm. Es wird mit `go:embed` eingebettet.
+
+## Ordner
+
+| Pfad | Inhalt |
+|---|---|
+| `main.go` | Start, Optionen, Liste der Werkzeuge |
+| `internal/server` | HTTP, Sicherheits-Header, PIN-Anmeldung, WebSocket, QR-Code |
+| `internal/room` | Räume, Freigaben, Verteilung der Zustände je Rolle |
+| `internal/tools` | Schnittstelle für Werkzeuge und Registry |
+| `internal/tools/<id>` | Server-Teil eines Werkzeugs |
+| `internal/store` | SQLite mit einfachen Migrationen |
+| `web/static` | Seiten, CSS, gemeinsame JS-Helfer |
+| `web/static/tools/<id>.js` | Browser-Teil eines Werkzeugs |
+
+## Räume und Rollen
+
+- Die **Tafel** eröffnet beim Verbinden einen Raum mit einem fünfstelligen Code ohne verwechselbare Zeichen. Sie merkt sich den Code, sodass ein Neuladen denselben Raum behält.
+- Die **Lehrkraft** meldet sich mit PIN an (bcrypt-Hash in SQLite, Sitzungstoken nur im RAM, Sperre nach 5 Fehlversuchen) und wählt einen Raum.
+- **Schüler** treten mit Code und Namen bei. Steuerzeichen werden entfernt, der Name wird auf 24 Zeichen gekürzt.
+- Räume leben nur im Arbeitsspeicher. Ist ein Raum zwei Stunden lang leer, wird er verworfen.
+
+Die Lehrkraft gibt Werkzeuge frei („Auf Tafel zeigen“). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt zum Beispiel nie Schülernamen.
+
+## Protokoll (WebSocket `/ws`)
+
+Der Client schickt zuerst:
+
+```json
+{"type":"hello","role":"tafel|lehrkraft|schueler","room":"ABCDE","token":"…","name":"…","clientId":"…"}
+```
+
+Der Server antwortet mit `welcome` (Raumcode, Client-ID, Beitrittslink) und danach bei jeder Änderung mit:
+
+```json
+{"type":"state","serverTime":1765275000000,
+ "room":{"code":"ABCDE","shown":["timer"],"studentCount":3,"boardOnline":true,"you":{"role":"schueler","name":"Anna"}},
+ "tools":{"timer":{"durationMs":300000,"remainingMs":300000,"running":false}}}
+```
+
+Aktionen:
+
+```json
+{"type":"action","tool":"timer","action":"start","data":{}}
+{"type":"action","tool":"","action":"show","data":{"tool":"timer"}}   // Raum-Aktion, nur Lehrkraft
+```
+
+Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbindet sich der Client nicht neu.
+
+## Ein neues Werkzeug hinzufügen
+
+1. **Server-Teil** `internal/tools/<id>/<id>.go` mit einem Typ, der `tools.Tool` erfüllt:
+   - `Info()` gibt ID, Name, Beschreibung und an, ob es eine Schüleransicht gibt.
+   - `New()` liefert eine `tools.Instance` pro Raum:
+     - `Handle(actor, action, data)` prüft die Rolle und ändert den Zustand.
+     - `View(actor)` legt fest, was diese Rolle sieht (`nil` heißt nichts).
+     - `Leave(clientID)` löscht die Daten eines Schülers, der gegangen ist.
+   - Methoden laufen unter der Sperre des Raums, eigene Mutexe sind also nicht nötig.
+2. **In `main.go`** in `registry()` eintragen.
+3. **Browser-Teil** `web/static/tools/<id>.js`:
+   ```js
+   export function mount(el, role, ctx) {
+     // role: "tafel" | "lehrkraft" | "schueler"
+     // ctx.action(name, data) schickt eine Aktion an das eigene Werkzeug
+     return { update(view) { … }, destroy() { … } };
+   }
+   ```
+   `mount` wird einmal aufgerufen und `update` bei jeder Änderung. Eingabefelder bleiben also erhalten.
+4. **Styles** in `web/static/css/app.css` unter einem eigenen Abschnitt ablegen.
+5. **Tests** neben dem Server-Teil schreiben (siehe `timer_test.go`).
+
+## Datenschutz im Überblick
+
+- Es werden keine externen Ressourcen geladen. Die Content-Security-Policy erlaubt nur den eigenen Server.
+- Der QR-Code wird auf dem Server erzeugt.
+- SQLite enthält derzeit nur den PIN-Hash. Schülerdaten liegen ausschließlich im RAM.
+- Gespeichert wird später nur, was die Lehrkraft ausdrücklich will (z. B. Sitzpläne), und nach Möglichkeit mit Kürzeln.
+
+## Nächste Schritte (Vorschläge)
+
+- Weitere Werkzeuge: Zufallsauswahl und Gruppen, Lautstärkeampel, Sitzplan, Whiteboard, Abstimmung.
+- Erreichbarkeit als `tafel.local` per mDNS.
+- Optional HTTPS mit selbst signiertem Zertifikat.
+- Mehrere Lehrkraft-Konten oder eine PIN pro Raum.

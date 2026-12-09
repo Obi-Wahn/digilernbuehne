@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lehrkraft · DigiLernbühne</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script type="module" src="/js/lehrkraft.js"></script>
+</head>
+<body class="page-teacher">
+  <section id="login" class="panel narrow" hidden>
+    <h1>Anmeldung Lehrkraft</h1>
+    <form id="loginForm">
+      <label>PIN <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">Anmelden</button>
+      <p id="loginError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="rooms" class="panel narrow" hidden>
+    <h1>Raum wählen</h1>
+    <p class="muted">Öffne auf dem Tafelrechner <strong>/tafel</strong>. Der Raum erscheint dann hier.</p>
+    <ul id="roomList" class="room-list"></ul>
+    <form id="codeForm" class="row">
+      <input id="codeInput" placeholder="Raumcode" autocapitalize="characters" maxlength="5" aria-label="Raumcode">
+      <button type="submit">Öffnen</button>
+      <button id="refreshRooms" type="button" class="ghost">Aktualisieren</button>
+    </form>
+    <p class="row"><button id="logout1" class="ghost small" type="button">Abmelden</button></p>
+  </section>
+
+  <section id="control" hidden>
+    <header class="topbar">
+      <strong>DigiLernbühne</strong>
+      <span>Raum <strong id="roomCode">–</strong></span>
+      <span id="boardState" class="pill"></span>
+      <span id="status" class="status"></span>
+      <span class="spacer"></span>
+      <button id="switchRoom" class="ghost small" type="button">Raum wechseln</button>
+      <button id="logout2" class="ghost small" type="button">Abmelden</button>
+    </header>
+    <div class="teacher-layout">
+      <aside class="panel">
+        <h2>Schüler (<span id="studentCount">0</span>)</h2>
+        <ul id="studentList" class="student-list"></ul>
+        <p class="muted small-text">Namen sind frei gewählt und werden nicht gespeichert.</p>
+      </aside>
+      <main id="toolCards" class="tool-cards"></main>
+    </div>
+    <p id="error" class="toast" role="alert" hidden></p>
+  </section>
+</body>
+</html>

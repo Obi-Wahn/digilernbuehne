@@ -1,0 +1,107 @@
+package room
+
+import (
+	"encoding/json"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
+)
+
+type fakeClient struct {
+	actor tools.Actor
+	mu    sync.Mutex
+	msgs  [][]byte
+}
+
+func (f *fakeClient) Actor() tools.Actor { return f.actor }
+func (f *fakeClient) Send(b []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.msgs = append(f.msgs, b)
+}
+func (f *fakeClient) last(t *testing.T) map[string]any {
+	t.Helper()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var m map[string]any
+	if err := json.Unmarshal(f.msgs[len(f.msgs)-1], &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+func act(tool, action, data string) Message {
+	m := Message{Type: "action", Tool: tool, Action: action}
+	if data != "" {
+		m.Data = json.RawMessage(data)
+	}
+	return m
+}
+
+func TestVisibilityAndPermissions(t *testing.T) {
+	hub := NewHub(tools.NewRegistry(timer.Tool{}, meldungen.Tool{}))
+	r := hub.Create()
+	if len(r.Code) != CodeLength {
+		t.Fatalf("Code %q", r.Code)
+	}
+	if got, ok := hub.Get(" " + strings.ToLower(r.Code)); !ok || got != r {
+		t.Fatal("Raum sollte unabhängig von Groß-/Kleinschreibung gefunden werden")
+	}
+
+	board := &fakeClient{actor: tools.Actor{Role: tools.RoleBoard, ClientID: "board"}}
+	teacher := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "teacher"}}
+	student := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Anna"}}
+	r.Join(board)
+	r.Join(teacher)
+	r.Join(student)
+
+	// Vor der Freigabe sehen Tafel und Schüler keine Werkzeuge.
+	if tl := board.last(t)["tools"].(map[string]any); len(tl) != 0 {
+		t.Fatalf("Tafel sieht Werkzeuge vor Freigabe: %v", tl)
+	}
+	// Die Lehrkraft sieht alle Werkzeuge und die Schülernamen.
+	st := teacher.last(t)
+	if tl := st["tools"].(map[string]any); len(tl) != 2 {
+		t.Fatalf("Lehrkraft: %v", tl)
+	}
+	if students := st["room"].(map[string]any)["students"].([]any); len(students) != 1 {
+		t.Fatalf("Schülerliste: %v", students)
+	}
+	// Die Tafel bekommt keine Namen.
+	if _, has := board.last(t)["room"].(map[string]any)["students"]; has {
+		t.Fatal("Tafel darf keine Schülernamen erhalten")
+	}
+
+	// Schüler dürfen nichts freigeben oder nicht freigegebene Werkzeuge nutzen.
+	r.Handle(student, act("", "show", `{"tool":"timer"}`))
+	if student.last(t)["type"] != "error" {
+		t.Fatal("Schüler hätte nicht freigeben dürfen")
+	}
+	r.Handle(student, act("meldungen", "set", `{"status":"hilfe"}`))
+	if student.last(t)["type"] != "error" {
+		t.Fatal("nicht freigegebenes Werkzeug hätte abgelehnt werden müssen")
+	}
+
+	r.Handle(teacher, act("", "show", `{"tool":"meldungen"}`))
+	r.Handle(student, act("meldungen", "set", `{"status":"hilfe"}`))
+	bt := board.last(t)["tools"].(map[string]any)
+	if counts := bt["meldungen"].(map[string]any)["counts"].(map[string]any); counts["hilfe"] != float64(1) {
+		t.Fatalf("Tafel-Anzahl: %v", counts)
+	}
+
+	// Verlässt der Schüler den Raum, ist seine Meldung weg.
+	r.Leave(student)
+	bt = board.last(t)["tools"].(map[string]any)
+	if counts := bt["meldungen"].(map[string]any)["counts"].(map[string]any); counts["hilfe"] != float64(0) {
+		t.Fatalf("nach Verlassen: %v", counts)
+	}
+
+	r.Handle(teacher, act("", "hide", `{"tool":"meldungen"}`))
+	if shown := board.last(t)["room"].(map[string]any)["shown"].([]any); len(shown) != 0 {
+		t.Fatalf("nach hide: %v", shown)
+	}
+}

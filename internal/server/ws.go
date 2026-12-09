@@ -1,0 +1,212 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/coder/websocket"
+
+	"github.com/obi-wahn/digilernbuehne/internal/room"
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
+)
+
+const (
+	maxMessageBytes = 16 << 10
+	sendBuffer      = 32
+	maxNameRunes    = 24
+	helloTimeout    = 10 * time.Second
+	writeTimeout    = 10 * time.Second
+)
+
+// hello ist die erste Nachricht jedes Clients.
+type hello struct {
+	Type     string     `json:"type"`
+	Role     tools.Role `json:"role"`
+	Room     string     `json:"room"`
+	Token    string     `json:"token,omitempty"`    // Lehrkraft
+	Name     string     `json:"name,omitempty"`     // Schüler
+	ClientID string     `json:"clientId,omitempty"` // zum Wiederverbinden
+}
+
+type welcome struct {
+	Type     string     `json:"type"` // "welcome"
+	Role     tools.Role `json:"role"`
+	Room     string     `json:"room"`
+	ClientID string     `json:"clientId"`
+	JoinURL  string     `json:"joinUrl"`
+}
+
+// wsClient ist ein über WebSocket verbundenes Gerät.
+type wsClient struct {
+	actor tools.Actor
+	send  chan []byte
+	// overflow wird geschlossen, wenn der Client nicht mehr hinterherkommt.
+	overflow chan struct{}
+}
+
+func (c *wsClient) Actor() tools.Actor { return c.actor }
+
+func (c *wsClient) Send(msg []byte) {
+	select {
+	case c.send <- msg:
+	default:
+		select {
+		case <-c.overflow:
+		default:
+			close(c.overflow)
+		}
+	}
+}
+
+var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,64}$`)
+
+func newClientID() string {
+	b := make([]byte, 12)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// cleanName entfernt Steuerzeichen und kürzt den Namen.
+func cleanName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return ' '
+		}
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > maxNameRunes {
+		s = string([]rune(s)[:maxNameRunes])
+	}
+	return s
+}
+
+func closeWithError(ctx context.Context, conn *websocket.Conn, msg string) {
+	b, _ := json.Marshal(map[string]any{"type": "error", "fatal": true, "message": msg})
+	conn.Write(ctx, websocket.MessageText, b)
+	conn.Close(websocket.StatusPolicyViolation, "")
+}
+
+func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
+	// Ohne Optionen prüft websocket.Accept, dass die Seite vom selben Host
+	// stammt (Origin), damit fremde Webseiten keine Verbindung aufbauen.
+	conn, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.CloseNow()
+	conn.SetReadLimit(maxMessageBytes)
+	ctx := r.Context()
+
+	helloCtx, cancel := context.WithTimeout(ctx, helloTimeout)
+	_, data, err := conn.Read(helloCtx)
+	cancel()
+	if err != nil {
+		return
+	}
+	var h hello
+	if err := json.Unmarshal(data, &h); err != nil || h.Type != "hello" || !h.Role.Valid() {
+		closeWithError(ctx, conn, "ungültige Anmeldung")
+		return
+	}
+
+	actor := tools.Actor{Role: h.Role, ClientID: h.ClientID}
+	if !clientIDPattern.MatchString(actor.ClientID) {
+		actor.ClientID = newClientID()
+	}
+
+	var rm *room.Room
+	switch h.Role {
+	case tools.RoleBoard:
+		// Die Tafel eröffnet einen Raum oder übernimmt ihren bisherigen.
+		var ok bool
+		if rm, ok = s.hub.Get(h.Room); !ok {
+			rm = s.hub.Create()
+		}
+	case tools.RoleTeacher:
+		if !s.auth.Valid(h.Token) {
+			closeWithError(ctx, conn, "Anmeldung abgelaufen, bitte PIN erneut eingeben")
+			return
+		}
+	case tools.RoleStudent:
+		actor.Name = cleanName(h.Name)
+		if actor.Name == "" {
+			closeWithError(ctx, conn, "Bitte gib einen Namen oder ein Kürzel ein")
+			return
+		}
+	}
+	if rm == nil {
+		var ok bool
+		if rm, ok = s.hub.Get(h.Room); !ok {
+			closeWithError(ctx, conn, "Diesen Raum gibt es nicht (mehr). Bitte Code prüfen.")
+			return
+		}
+	}
+
+	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{})}
+	wb, _ := json.Marshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code)})
+	if err := conn.Write(ctx, websocket.MessageText, wb); err != nil {
+		return
+	}
+
+	ctx, cancelConn := context.WithCancel(ctx)
+	defer cancelConn()
+	go s.writeLoop(ctx, cancelConn, conn, c)
+
+	rm.Join(c)
+	defer rm.Leave(c)
+
+	for {
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			return
+		}
+		var m room.Message
+		if err := json.Unmarshal(data, &m); err != nil || m.Type != "action" {
+			c.Send([]byte(`{"type":"error","message":"ungültige Nachricht"}`))
+			continue
+		}
+		rm.Handle(c, m)
+	}
+}
+
+func (s *Server) writeLoop(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, c *wsClient) {
+	defer cancel()
+	ping := time.NewTicker(30 * time.Second)
+	defer ping.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.overflow:
+			conn.Close(websocket.StatusTryAgainLater, "zu langsam")
+			return
+		case msg := <-c.send:
+			wctx, wcancel := context.WithTimeout(ctx, writeTimeout)
+			err := conn.Write(wctx, websocket.MessageText, msg)
+			wcancel()
+			if err != nil {
+				return
+			}
+		case <-ping.C:
+			pctx, pcancel := context.WithTimeout(ctx, writeTimeout)
+			err := conn.Ping(pctx)
+			pcancel()
+			if err != nil && !errors.Is(err, context.Canceled) {
+				return
+			}
+		}
+	}
+}

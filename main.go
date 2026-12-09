@@ -1,0 +1,131 @@
+// DigiLernbühne: digitale Tafel mit Werkzeugen für Unterricht und
+// Classroom-Management. Läuft offline im Schulnetz auf Windows, Linux,
+// macOS und dem Raspberry Pi.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/obi-wahn/digilernbuehne/internal/room"
+	"github.com/obi-wahn/digilernbuehne/internal/server"
+	"github.com/obi-wahn/digilernbuehne/internal/store"
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
+	"github.com/obi-wahn/digilernbuehne/web"
+)
+
+// version wird beim Bauen mit -ldflags "-X main.version=…" gesetzt.
+var version = "dev"
+
+// registry enthält alle Werkzeuge. Neue Werkzeuge hier eintragen.
+func registry() *tools.Registry {
+	return tools.NewRegistry(
+		timer.Tool{},
+		meldungen.Tool{},
+	)
+}
+
+func main() {
+	addr := flag.String("addr", ":8080", "Adresse und Port, auf dem der Server lauscht")
+	dataDir := flag.String("daten", "daten", "Ordner für die lokale Datenbank")
+	publicURL := flag.String("url", "", "öffentliche Adresse für QR-Code und Beitrittslink, z. B. http://tafel.local:8080")
+	setPIN := flag.String("pin", "", "PIN der Lehrkraft setzen (mindestens 4 Zeichen) und beenden")
+	resetPIN := flag.Bool("neue-pin", false, "neue Zufalls-PIN erzeugen, anzeigen und beenden")
+	showVersion := flag.Bool("version", false, "Version anzeigen")
+	flag.Parse()
+
+	if *showVersion {
+		fmt.Println("DigiLernbühne", version)
+		return
+	}
+	if err := run(*addr, *dataDir, *publicURL, *setPIN, *resetPIN); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(addr, dataDir, publicURL, setPIN string, resetPIN bool) error {
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return fmt.Errorf("Datenordner anlegen: %w", err)
+	}
+	st, err := store.Open(filepath.Join(dataDir, "digilernbuehne.db"))
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+
+	auth := server.NewAuth(st)
+	switch {
+	case setPIN != "":
+		if err := auth.SetPIN(setPIN); err != nil {
+			return err
+		}
+		fmt.Println("Die PIN wurde geändert.")
+		return nil
+	case resetPIN:
+		pin := server.RandomPIN()
+		if err := auth.SetPIN(pin); err != nil {
+			return err
+		}
+		fmt.Println("Neue PIN für die Lehrkraft:", pin)
+		return nil
+	}
+	if ok, err := auth.HasPIN(); err != nil {
+		return err
+	} else if !ok {
+		pin := server.RandomPIN()
+		if err := auth.SetPIN(pin); err != nil {
+			return err
+		}
+		fmt.Println("Erster Start: Die PIN für die Lehrkraft lautet", pin)
+		fmt.Println("Ändern mit: digilernbuehne -pin <neue PIN>")
+	}
+
+	hub := room.NewHub(registry())
+	srv := server.New(server.Config{PublicURL: publicURL}, hub, auth, web.Static())
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go srv.Housekeeping(ctx)
+
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return err
+	}
+	printAddresses(ln.Addr().(*net.TCPAddr))
+
+	hs := &http.Server{Handler: srv, ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		hs.Shutdown(sctx)
+	}()
+	if err := hs.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func printAddresses(addr *net.TCPAddr) {
+	fmt.Printf("DigiLernbühne %s läuft. Im Browser öffnen:\n", version)
+	hosts := []string{addr.IP.String()}
+	if addr.IP.IsUnspecified() {
+		hosts = append([]string{"localhost"}, server.LANAddresses()...)
+	}
+	for _, h := range hosts {
+		base := fmt.Sprintf("http://%s", net.JoinHostPort(h, fmt.Sprint(addr.Port)))
+		fmt.Printf("  %s/tafel      (Tafel)\n  %s/lehrkraft  (Lehrkraft)\n  %s/schueler   (Schüler)\n", base, base, base)
+	}
+}
