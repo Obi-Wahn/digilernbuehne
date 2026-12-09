@@ -29,6 +29,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Gruppen bilden",
 		Description: "Verteilt die verbundenen Schüler zufällig auf Gruppen. Jedes Kind sieht seine Gruppe auf dem eigenen Gerät.",
 		StudentView: true,
+		Size:        [2]float64{10.0 / 24, 6.0 / 12},
 	}
 }
 

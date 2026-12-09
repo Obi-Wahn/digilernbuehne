@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -77,6 +78,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/rooms", s.handleRooms)
 	s.mux.HandleFunc("POST /api/rooms", s.handleCreateRoom)
 	s.mux.HandleFunc("DELETE /api/rooms/{code}", s.handleEndRoom)
+	s.mux.HandleFunc("POST /api/rooms/{code}/hintergrund", s.handleUploadBackground)
+	s.mux.HandleFunc("GET /api/rooms/{code}/hintergrund", s.handleBackground)
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
@@ -177,6 +180,49 @@ func (s *Server) handleEndRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleUploadBackground nimmt ein Hintergrundbild für die Bühne entgegen
+// (nur Lehrkraft). Es bleibt im Arbeitsspeicher, solange die Tafel läuft.
+func (s *Server) handleUploadBackground(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return
+	}
+	rm, ok := s.hub.Get(r.PathValue("code"))
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, room.MaxBackgroundImage+1))
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "das Bild ist zu groß (höchstens 3 MB)"})
+		return
+	}
+	if err := rm.SetBackgroundImage(data); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleBackground liefert das Hintergrundbild eines Raums an Tafel und
+// Lehrkraft (beide kennen den Raumcode).
+func (s *Server) handleBackground(w http.ResponseWriter, r *http.Request) {
+	rm, ok := s.hub.Get(r.PathValue("code"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	data, mime, ok := rm.BackgroundImage()
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Content-Disposition", "inline")
+	w.Write(data)
 }
 
 func (s *Server) handleDisplays(w http.ResponseWriter, r *http.Request) {

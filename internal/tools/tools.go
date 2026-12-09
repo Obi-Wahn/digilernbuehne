@@ -46,6 +46,20 @@ type Info struct {
 	Description string `json:"description"`
 	// StudentView gibt an, ob das Werkzeug eine Schüleransicht hat.
 	StudentView bool `json:"studentView"`
+	// Size ist die Standardgröße auf der Bühne als Anteil von Breite und
+	// Höhe (0 bis 1). Leer heißt DefaultSize.
+	Size [2]float64 `json:"size"`
+}
+
+// DefaultSize ist die Standardgröße eines Werkzeugs ohne eigene Angabe.
+var DefaultSize = [2]float64{6.0 / 24, 4.0 / 12}
+
+// SizeOf liefert die Standardgröße eines Werkzeugs.
+func (i Info) SizeOf() [2]float64 {
+	if i.Size[0] <= 0 || i.Size[1] <= 0 {
+		return DefaultSize
+	}
+	return i.Size
 }
 
 // Tool ist ein registrierbares Werkzeug. Pro Raum wird mit New eine eigene

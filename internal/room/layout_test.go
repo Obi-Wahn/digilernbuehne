@@ -39,23 +39,25 @@ func TestLayoutMoveSnapAndPermissions(t *testing.T) {
 
 	r.Handle(teacher, act("", "show", `{"tool":"timer"}`))
 	r.Handle(teacher, act("", "show", `{"tool":"meldungen"}`))
-	if layoutOf(t, board)["auto"] != true {
-		t.Fatal("neuer Raum sollte automatisch anordnen")
+	// Neue Werkzeuge bekommen ihre Standardgröße, nebeneinander ohne Überlappung.
+	tr, mr := rectOf(t, board, "timer"), rectOf(t, board, "meldungen")
+	if want := (timer.Tool{}).Info().SizeOf(); math.Abs(tr.W-want[0]) > 1e-3 || math.Abs(tr.H-want[1]) > 1e-3 || tr.X != 0 || tr.Y != 0 {
+		t.Fatalf("Timer %v, erwartet Standardgröße %v oben links", tr, want)
+	}
+	if overlapsAny(tr, []Rect{mr}) {
+		t.Fatalf("überlappt: %v und %v", tr, mr)
 	}
 	if _, has := student.last(t)["room"].(map[string]any)["layout"]; has {
 		t.Fatal("Schüler brauchen kein Layout")
 	}
 	studentMsgs := len(student.msgs)
 
-	// Verschieben mit Raster 24×12: rastet ein und friert das Layout ein.
+	// Verschieben mit Raster 24×12: rastet ein.
 	r.Handle(teacher, act("", "move", `{"tool":"timer","x":0.51,"y":0.26,"w":0.3,"h":0.4}`))
 	got := rectOf(t, board, "timer")
 	want := Rect{round(12.0 / 24), round(3.0 / 12), round(7.0 / 24), round(5.0 / 12)}
 	if got != want {
 		t.Fatalf("eingerastet %v, erwartet %v", got, want)
-	}
-	if layoutOf(t, board)["auto"] != false {
-		t.Fatal("nach dem Verschieben sollte das Layout frei sein")
 	}
 	if shown := board.last(t)["room"].(map[string]any)["shown"].([]any); shown[len(shown)-1] != "timer" {
 		t.Fatalf("verschobenes Werkzeug sollte oben liegen: %v", shown)
@@ -110,44 +112,50 @@ func TestLayoutMoveSnapAndPermissions(t *testing.T) {
 		t.Fatalf("Platz nicht behalten: %v statt %v", got, before)
 	}
 
-	// Automatisch anordnen.
+	// Auf die Bühne gezogen: liegt an der Stelle, in Standardgröße, eingerastet.
+	r.Handle(teacher, act("", "hide", `{"tool":"timer"}`))
+	r.Handle(teacher, act("", "show", `{"tool":"timer","at":[0.49,0.51]}`))
+	got = rectOf(t, board, "timer")
+	if want := (Rect{0.5, 0.5, 0.25, round(4.0 / 12)}); got != want {
+		t.Fatalf("abgelegt bei %v, erwartet %v", got, want)
+	}
+	r.Handle(teacher, act("", "show", `{"tool":"timer","at":[0.9,0.9]}`))
+	if got := rectOf(t, board, "timer"); got.X+got.W > 1+1e-9 || got.Y+got.H > 1+1e-9 {
+		t.Fatalf("am Rand nicht begrenzt: %v", got)
+	}
+
+	// Aufräumen: alles in Standardgröße (am Raster 12×6) ohne Überlappung.
+	r.Handle(teacher, act("", "move", `{"tool":"meldungen","x":0.5,"y":0.5,"w":0.5,"h":0.5}`))
 	r.Handle(teacher, act("", "arrange", ""))
-	if layoutOf(t, board)["auto"] != true {
-		t.Fatal("arrange sollte zurück auf automatisch schalten")
+	tr, mr = rectOf(t, board, "timer"), rectOf(t, board, "meldungen")
+	if overlapsAny(tr, []Rect{mr}) || mr.W != 0.25 || mr.H >= 0.5 {
+		t.Fatalf("aufgeräumt: %v und %v", tr, mr)
 	}
 }
 
 func TestLayoutPlacesNewToolInFreeSpot(t *testing.T) {
 	l := newLayout()
-	l.freeze(nil)
-	l.place("a", nil)
-	l.place("b", []string{"a"})
-	l.place("c", []string{"a", "b"})
-	rs := []Rect{l.rects["a"], l.rects["b"], l.rects["c"]}
-	for i := range rs {
-		if rs[i].X+rs[i].W > 1+1e-9 || rs[i].Y+rs[i].H > 1+1e-9 {
-			t.Fatalf("außerhalb: %v", rs[i])
+	size := [2]float64{0.4, 0.5}
+	var shown []string
+	for _, id := range []string{"a", "b", "c", "d", "e"} {
+		if err := l.place(id, shown, size, nil); err != nil {
+			t.Fatal(err)
 		}
-		for j := range i {
-			if overlapsAny(rs[i], []Rect{rs[j]}) {
-				t.Fatalf("überlappt: %v und %v", rs[i], rs[j])
+		shown = append(shown, id)
+	}
+	for i, id := range shown {
+		r := l.rects[id]
+		if r.X+r.W > 1+1e-9 || r.Y+r.H > 1+1e-9 || r.X < 0 || r.Y < 0 {
+			t.Fatalf("außerhalb: %v", r)
+		}
+		// Die ersten vier passen ohne Überlappung, das fünfte liegt in der Mitte.
+		for _, o := range shown[:i] {
+			if i < 4 && overlapsAny(r, []Rect{l.rects[o]}) {
+				t.Fatalf("überlappt: %s %v und %s %v", id, r, o, l.rects[o])
 			}
 		}
 	}
-}
-
-func TestAutoRectsCoverStage(t *testing.T) {
-	for n := 1; n <= 9; n++ {
-		ids := make([]string, n)
-		for i := range ids {
-			ids[i] = string(rune('a' + i))
-		}
-		area := 0.0
-		for _, r := range autoRects(ids, 16.0/9) {
-			area += r.W * r.H
-		}
-		if math.Abs(area-1) > 1e-3 {
-			t.Fatalf("n=%d: Fläche %v", n, area)
-		}
+	if err := l.place("x", nil, size, &[2]float64{math.NaN(), 0}); err == nil {
+		t.Fatal("NaN hätte abgelehnt werden müssen")
 	}
 }

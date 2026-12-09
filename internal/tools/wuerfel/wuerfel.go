@@ -25,6 +25,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Würfel",
 		Description: "Ein bis sechs Würfel. Die Lehrkraft würfelt, die Tafel zeigt den Wurf.",
 		StudentView: true,
+		Size:        [2]float64{5.0 / 24, 4.0 / 12},
 	}
 }
 

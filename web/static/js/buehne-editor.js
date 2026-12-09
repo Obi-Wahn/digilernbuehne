@@ -2,7 +2,7 @@
 // dem die Lehrkraft Werkzeuge verschiebt und in der Größe ändert. Die Tafel
 // übernimmt jede Änderung sofort.
 import { h, ToolHost } from "/js/client.js";
-import { applyLayout, placeSlot, snapRect, stageSlot } from "/js/buehne.js";
+import { applyBackground, applyLayout, placeSlot, snapRect, stageSlot } from "/js/buehne.js";
 
 const SEND_EVERY_MS = 80; // beim Ziehen höchstens so oft an den Server schicken
 const DEFAULT_SCREEN = 1600; // angenommene Breite der Tafel, bis sie ihre meldet
@@ -14,7 +14,7 @@ function sameRect(a, b) {
 
 export class StageEditor {
   /**
-   * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange, mode
+   * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange
    * @param {() => object|null} getConn  aktuelle Verbindung
    * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben
    */
@@ -76,8 +76,8 @@ export class StageEditor {
     els.grid.hidden = !layout.grid.on;
     els.grid.style.setProperty("--cols", layout.grid.cols);
     els.grid.style.setProperty("--rows", layout.grid.rows);
-    els.mode.textContent = layout.auto ? "Wird automatisch angeordnet." : "Frei angeordnet.";
-    els.arrange.disabled = layout.auto;
+    els.arrange.disabled = this.shown.length === 0;
+    applyBackground(els.content, st.room.background);
     els.empty.hidden = this.shown.length > 0;
 
     els.stage.style.aspectRatio = String(layout.aspect);
@@ -94,12 +94,16 @@ export class StageEditor {
     this.renderItems();
   }
 
-  /** Bühne so groß wie möglich, aber ganz im Fenster sichtbar (Platz für den Hinweis darunter). */
+  /**
+   * Bühne so groß wie möglich: ganz im Fenster sichtbar (Platz für den
+   * Hinweis darunter), aber mindestens 60 % der Fensterhöhe; dann scrollt
+   * die Seite lieber, als dass die Bühne schrumpft.
+   */
   fit() {
     const { stage } = this.els;
     if (!this.layout || !stage.offsetParent) return;
     const top = stage.getBoundingClientRect().top + window.scrollY;
-    const free = Math.max(220, window.innerHeight - top - 64);
+    const free = Math.max(window.innerHeight * 0.6, window.innerHeight - top - 64);
     stage.style.maxWidth = `${Math.floor(free * this.layout.aspect)}px`;
   }
 

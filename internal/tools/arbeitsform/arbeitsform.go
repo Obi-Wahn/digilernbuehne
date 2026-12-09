@@ -25,6 +25,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Arbeitsform und Ampel",
 		Description: "Stillarbeit, Partnerarbeit, Gruppenarbeit oder Gespräch und eine Ampel für die Lautstärke.",
 		StudentView: true,
+		Size:        [2]float64{6.0 / 24, 4.0 / 12},
 	}
 }
 

@@ -26,6 +26,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Aufgabe",
 		Description: "Aufgabenstellung auf der Tafel, auf Wunsch auch auf den Schülergeräten.",
 		StudentView: true,
+		Size:        [2]float64{9.0 / 24, 5.0 / 12},
 	}
 }
 

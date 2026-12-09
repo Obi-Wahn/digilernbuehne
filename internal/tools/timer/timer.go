@@ -44,6 +44,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Timer",
 		Description: "Countdown, Stoppuhr oder „bis Uhrzeit“, mit Kreis oder Balken und Gong. Sichtbar auf Tafel und Schülergeräten.",
 		StudentView: true,
+		Size:        [2]float64{6.0 / 24, 4.0 / 12},
 	}
 }
 

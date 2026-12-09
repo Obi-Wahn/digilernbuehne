@@ -53,3 +53,24 @@ export function snapRect(r, grid) {
   const round = (v) => Math.round(v * 10000) / 10000;
   return { x: round(x), y: round(y), w: round(w), h: round(ht) };
 }
+
+/** Wählbare Hintergründe; die Farben selbst stehen in app.css ([data-bg]). */
+export const BG_COLORS = [
+  ["dunkel", "Dunkel"], ["tafelgruen", "Tafelgrün"], ["blau", "Blau"], ["lila", "Lila"],
+  ["hellgrau", "Hellgrau"], ["weiss", "Weiß"], ["sand", "Sand"], ["mint", "Mint"],
+];
+export const BG_PATTERNS = [["", "Keins"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
+const LIGHT = new Set(["hellgrau", "weiss", "sand", "mint"]);
+
+/** Setzt den Hintergrund der Bühne (Farbe, Muster oder eigenes Bild) auf el. */
+export function applyBackground(el, bg) {
+  if (!el) return;
+  const color = bg?.color || "dunkel";
+  el.dataset.bg = color;
+  el.dataset.pattern = bg?.image ? "" : bg?.pattern || "";
+  el.classList.toggle("bg-light", LIGHT.has(color) && !bg?.image);
+  el.classList.toggle("bg-image", !!bg?.image);
+  // Nur eigene Adressen vom Server (/api/rooms/…), nie fremde.
+  const img = bg?.image && bg.image.startsWith("/api/rooms/") ? bg.image : "";
+  el.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, "")}")` : "";
+}
