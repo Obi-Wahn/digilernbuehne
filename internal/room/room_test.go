@@ -176,3 +176,67 @@ func TestHubEnd(t *testing.T) {
 		t.Fatal("doppelt beendet")
 	}
 }
+
+// Werkzeuge lassen sich für Schüler freigeben, ohne dass sie auf der Tafel liegen.
+func TestForStudentsWithoutBoard(t *testing.T) {
+	hub := NewHub(tools.NewRegistry(timer.Tool{}, meldungen.Tool{}))
+	r := hub.Create()
+	board := &fakeClient{actor: tools.Actor{Role: tools.RoleBoard, ClientID: "board"}}
+	teacher := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "teacher"}}
+	student := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Anna"}}
+	r.Join(board)
+	r.Join(teacher)
+	r.Join(student)
+
+	// Nur die Lehrkraft darf freigeben.
+	r.Handle(student, act("", "students", `{"tool":"meldungen","on":true}`))
+	if student.last(t)["type"] != "error" {
+		t.Fatal("Schüler hätte nicht freigeben dürfen")
+	}
+
+	r.Handle(teacher, act("", "students", `{"tool":"meldungen","on":true}`))
+	sr := student.last(t)["room"].(map[string]any)
+	if shown := sr["shown"].([]any); len(shown) != 1 || shown[0] != "meldungen" {
+		t.Fatalf("Schüler sollte Meldungen sehen: %v", shown)
+	}
+	if _, has := sr["forStudents"]; has {
+		t.Fatal("Schüler brauchen forStudents nicht")
+	}
+	if _, has := student.last(t)["tools"].(map[string]any)["meldungen"]; !has {
+		t.Fatal("Schüler bekommt keinen Zustand für Meldungen")
+	}
+	if fs := teacher.last(t)["room"].(map[string]any)["forStudents"].([]any); len(fs) != 1 {
+		t.Fatalf("Lehrkraft forStudents: %v", fs)
+	}
+	// Die Tafel sieht davon nichts.
+	b := board.last(t)
+	if shown := b["room"].(map[string]any)["shown"].([]any); len(shown) != 0 {
+		t.Fatalf("Tafel shown: %v", shown)
+	}
+	if tl := b["tools"].(map[string]any); len(tl) != 0 {
+		t.Fatalf("Tafel sieht Werkzeuge: %v", tl)
+	}
+	// Schüler dürfen das Werkzeug bedienen, die Tafel nicht.
+	r.Handle(student, act("meldungen", "set", `{"status":"fertig"}`))
+	if student.last(t)["type"] == "error" {
+		t.Fatalf("Schüler-Aktion abgelehnt: %v", student.last(t))
+	}
+	r.Handle(board, act("meldungen", "clearAll", ""))
+	if board.last(t)["type"] != "error" {
+		t.Fatal("Tafel hätte nicht freigegebenes Werkzeug nicht bedienen dürfen")
+	}
+
+	// Wieder aus: Schüler sehen und bedienen es nicht mehr.
+	r.Handle(teacher, act("", "students", `{"tool":"meldungen","on":false}`))
+	if shown := student.last(t)["room"].(map[string]any)["shown"].([]any); len(shown) != 0 {
+		t.Fatalf("nach Ausschalten: %v", shown)
+	}
+	r.Handle(student, act("meldungen", "set", `{"status":"hilfe"}`))
+	if student.last(t)["type"] != "error" {
+		t.Fatal("nach Ausschalten hätte die Aktion abgelehnt werden müssen")
+	}
+	r.Handle(teacher, act("", "students", `{"tool":"gibtsnicht","on":true}`))
+	if teacher.last(t)["type"] != "error" {
+		t.Fatal("unbekanntes Werkzeug hätte abgelehnt werden müssen")
+	}
+}

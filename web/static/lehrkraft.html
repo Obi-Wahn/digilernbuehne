@@ -96,7 +96,12 @@
       </div>
       <button id="toolPanelClose" class="ghost icon-btn" type="button" aria-label="Einstellungen schließen" title="Schließen (Esc)">✕</button>
     </header>
-    <p class="row tool-panel-actions"><button id="toolPanelToggle" class="small" type="button"></button></p>
+    <div class="row tool-panel-actions">
+      <button id="toolPanelToggle" class="small" type="button"></button>
+      <label id="toolPanelStudentsRow" class="inline small-text" hidden>
+        <input id="toolPanelStudents" type="checkbox"> Auf Schülergeräten, auch ohne Tafel
+      </label>
+    </div>
     <div id="toolPanelBody" class="tool-panel-body"></div>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
