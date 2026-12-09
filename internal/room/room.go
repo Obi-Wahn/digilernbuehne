@@ -20,10 +20,12 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
-// Client ist ein verbundenes Gerät. Send darf nicht blockieren.
+// Client ist ein verbundenes Gerät. Send und End dürfen nicht blockieren.
 type Client interface {
 	Actor() tools.Actor
 	Send(msg []byte)
+	// End schickt msg als letzte Nachricht und trennt danach die Verbindung.
+	End(msg []byte)
 }
 
 // Message ist eine Nachricht eines Clients an den Raum.
@@ -46,6 +48,7 @@ type Room struct {
 	clients    map[Client]struct{}
 	lastActive time.Time
 	created    time.Time
+	ended      bool
 }
 
 func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
@@ -63,6 +66,10 @@ func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
 func (r *Room) Join(c Client) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.ended {
+		c.End(endMessage(c.Actor().Role))
+		return
+	}
 	r.clients[c] = struct{}{}
 	r.lastActive = time.Now()
 	r.broadcastLocked()
@@ -346,6 +353,40 @@ func (h *Hub) List() []Summary {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
 	return out
+}
+
+// End beendet den Raum mit dem Code code: Alle Werkzeugdaten werden
+// verworfen, Lehrkraft und Schüler werden getrennt, die Tafel kehrt zur
+// wartenden Anzeige zurück. Liefert false, wenn es den Raum nicht gibt.
+func (h *Hub) End(code string) bool {
+	h.mu.Lock()
+	r, ok := h.rooms[NormalizeCode(code)]
+	delete(h.rooms, NormalizeCode(code))
+	h.mu.Unlock()
+	if ok {
+		r.end()
+	}
+	return ok
+}
+
+func (r *Room) end() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ended = true
+	for c := range r.clients {
+		c.End(endMessage(c.Actor().Role))
+	}
+	clear(r.clients)
+	clear(r.tools)
+	r.shown = nil
+}
+
+// endMessage ist die letzte Nachricht an einen Client eines beendeten Raums.
+func endMessage(role tools.Role) []byte {
+	if role == tools.RoleBoard {
+		return []byte(`{"type":"ended"}`)
+	}
+	return []byte(`{"type":"error","fatal":true,"message":"Die Tafel wurde beendet."}`)
 }
 
 // Cleanup verwirft Räume, in denen seit maxIdle niemand mehr verbunden ist.

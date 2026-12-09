@@ -12,7 +12,7 @@ export function serverNow() {
  * Abbruch automatisch neu.
  *
  * @param {() => object} makeHello  liefert die Hello-Nachricht (wird bei jedem Verbindungsaufbau neu erzeugt)
- * @param {object} handlers  onWelcome, onStandby, onState, onError, onStatus
+ * @param {object} handlers  onWelcome, onStandby, onEnded, onState, onError, onStatus
  */
 export function connect(makeHello, handlers) {
   let ws = null;
@@ -43,6 +43,9 @@ export function connect(makeHello, handlers) {
           handlers.onStatus?.("verbunden");
           if (msg.serverTime) clockOffset = msg.serverTime - Date.now();
           handlers.onStandby?.(msg);
+          break;
+        case "ended":
+          handlers.onEnded?.(msg);
           break;
         case "state":
           clockOffset = msg.serverTime - Date.now();
