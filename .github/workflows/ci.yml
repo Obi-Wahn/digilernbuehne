@@ -12,7 +12,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout kommt mit SHA-256-Repositorys (wie diesem) nicht
+      # zurecht, deshalb wird hier direkt mit git geklont.
+      - name: Checkout
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$BRANCH" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git log -1 --format='%H %s'
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -34,7 +43,16 @@ jobs:
           - { goos: darwin, goarch: arm64 }
           - { goos: darwin, goarch: amd64 }
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout kommt mit SHA-256-Repositorys (wie diesem) nicht
+      # zurecht, deshalb wird hier direkt mit git geklont.
+      - name: Checkout
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$BRANCH" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git log -1 --format='%H %s'
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
