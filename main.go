@@ -41,8 +41,12 @@ func main() {
 	addr := flag.String("addr", ":8080", "Adresse und Port, auf dem der Server lauscht")
 	dataDir := flag.String("daten", "daten", "Ordner für die lokale Datenbank")
 	publicURL := flag.String("url", "", "öffentliche Adresse für QR-Code und Beitrittslink, z. B. http://tafel.local:8080")
-	setPIN := flag.String("pin", "", "PIN der Lehrkraft setzen (mindestens 4 Zeichen) und beenden")
-	resetPIN := flag.Bool("neue-pin", false, "neue Zufalls-PIN erzeugen, anzeigen und beenden")
+	var pb pinBefehl
+	flag.StringVar(&pb.setzen, "pin", "", "PIN der Lehrkraft setzen (4 bis 64 Zeichen) und beenden")
+	flag.BoolVar(&pb.stdin, "pin-stdin", false, "PIN der Lehrkraft aus der ersten Zeile der Standardeingabe lesen, setzen und beenden")
+	flag.BoolVar(&pb.neu, "neue-pin", false, "neue Zufalls-PIN erzeugen, anzeigen und beenden")
+	flag.BoolVar(&pb.status, "pin-status", false, "anzeigen, ob eine PIN gesetzt ist, und beenden")
+	flag.BoolVar(&pb.json, "json", false, "Ergebnis der PIN-Befehle als JSON ausgeben")
 	showVersion := flag.Bool("version", false, "Version anzeigen")
 	flag.Parse()
 
@@ -50,37 +54,26 @@ func main() {
 		fmt.Println("DigiLernbühne", version)
 		return
 	}
-	if err := run(*addr, *dataDir, *publicURL, *setPIN, *resetPIN); err != nil {
+	// PIN-Befehle laufen auch, während der Server läuft, und wirken sofort.
+	if pb.aktiv() {
+		os.Exit(pinAusfuehren(pb, *dataDir, os.Stdin, os.Stdout, os.Stderr))
+	}
+	if err := run(*addr, *dataDir, *publicURL); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(addr, dataDir, publicURL, setPIN string, resetPIN bool) error {
+func run(addr, dataDir, publicURL string) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("Datenordner anlegen: %w", err)
 	}
-	st, err := store.Open(filepath.Join(dataDir, "digilernbuehne.db"))
+	st, err := store.Open(filepath.Join(dataDir, dbDateiname))
 	if err != nil {
 		return err
 	}
 	defer st.Close()
 
 	auth := server.NewAuth(st)
-	switch {
-	case setPIN != "":
-		if err := auth.SetPIN(setPIN); err != nil {
-			return err
-		}
-		fmt.Println("Die PIN wurde geändert.")
-		return nil
-	case resetPIN:
-		pin := server.RandomPIN()
-		if err := auth.SetPIN(pin); err != nil {
-			return err
-		}
-		fmt.Println("Neue PIN für die Lehrkraft:", pin)
-		return nil
-	}
 	if ok, err := auth.HasPIN(); err != nil {
 		return err
 	} else if !ok {
