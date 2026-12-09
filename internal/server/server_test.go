@@ -105,21 +105,12 @@ func login(t *testing.T, ts *httptest.Server, pin string) (string, int) {
 func TestEndToEnd(t *testing.T) {
 	ts := newTestServer(t)
 
-	// Tafel eröffnet einen Raum.
+	// Eine neue Tafel wartet als Anzeige mit Datum und Uhrzeit.
 	board := dial(t, ts, map[string]any{"role": "tafel"})
-	welcome := board.read()
-	code, _ := welcome["room"].(string)
-	if welcome["type"] != "welcome" || len(code) != room.CodeLength {
-		t.Fatalf("welcome: %v", welcome)
-	}
-	if !strings.Contains(welcome["joinUrl"].(string), "/schueler?raum="+code) {
-		t.Fatalf("joinUrl: %v", welcome["joinUrl"])
-	}
-
-	// Lehrkraft ohne gültiges Token wird abgewiesen.
-	bad := dial(t, ts, map[string]any{"role": "lehrkraft", "room": code, "token": "falsch"})
-	if m := bad.read(); m["type"] != "error" || m["fatal"] != true {
-		t.Fatalf("erwartet Fehler: %v", m)
+	standby := board.read()
+	display, _ := standby["display"].(string)
+	if standby["type"] != "standby" || len(display) != displayCodeLength {
+		t.Fatalf("standby: %v", standby)
 	}
 
 	if _, status := login(t, ts, "0000"); status != http.StatusUnauthorized {
@@ -130,12 +121,44 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("Login: %d", status)
 	}
 
-	// Raumliste nur mit Token.
-	res, _ := http.Get(ts.URL + "/api/rooms")
-	if res.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("Raumliste ohne Token: %d", res.StatusCode)
+	// Raumliste und Anzeigen nur mit Token.
+	for _, path := range []string{"/api/rooms", "/api/displays"} {
+		res, _ := http.Get(ts.URL + path)
+		if res.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("%s ohne Token: %d", path, res.StatusCode)
+		}
+		res.Body.Close()
 	}
-	res.Body.Close()
+	var displays struct{ Displays []DisplayInfo }
+	if st := apiCall(t, ts, token, http.MethodGet, "/api/displays", "", &displays); st != http.StatusOK ||
+		len(displays.Displays) != 1 || displays.Displays[0].Code != display {
+		t.Fatalf("Anzeigen: %d %+v", st, displays)
+	}
+
+	// Lehrkraft legt eine Tafel an und schickt sie auf die Anzeige.
+	var created map[string]string
+	apiCall(t, ts, token, http.MethodPost, "/api/rooms", "", &created)
+	code := created["code"]
+	if st := apiCall(t, ts, token, http.MethodPost, "/api/displays/"+strings.ToLower(display), `{"room":"`+code+`"}`, nil); st != http.StatusNoContent {
+		t.Fatalf("zuweisen: %d", st)
+	}
+	welcome := board.read()
+	if welcome["type"] != "welcome" || welcome["room"] != code {
+		t.Fatalf("welcome: %v", welcome)
+	}
+	if !strings.Contains(welcome["joinUrl"].(string), "/schueler?raum="+code) {
+		t.Fatalf("joinUrl: %v", welcome["joinUrl"])
+	}
+	// Die Anzeige wartet nicht mehr.
+	if st := apiCall(t, ts, token, http.MethodPost, "/api/displays/"+display, `{"room":"`+code+`"}`, nil); st != http.StatusNotFound {
+		t.Fatalf("doppelt zuweisen: %d", st)
+	}
+
+	// Lehrkraft ohne gültiges Token wird abgewiesen.
+	bad := dial(t, ts, map[string]any{"role": "lehrkraft", "room": code, "token": "falsch"})
+	if m := bad.read(); m["type"] != "error" || m["fatal"] != true {
+		t.Fatalf("erwartet Fehler: %v", m)
+	}
 
 	teacher := dial(t, ts, map[string]any{"role": "lehrkraft", "room": strings.ToLower(code), "token": token})
 	teacher.until(func(m map[string]any) bool { return m["type"] == "welcome" })
@@ -166,6 +189,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 
 	// Unbekannter Raum.
+	var res *http.Response
 	lost := dial(t, ts, map[string]any{"role": "schueler", "room": "ZZZZZ", "name": "Ben"})
 	if m := lost.read(); m["type"] != "error" {
 		t.Fatalf("unbekannter Raum: %v", m)
@@ -177,6 +201,103 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("QR: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
 	res.Body.Close()
+}
+
+func apiCall(t *testing.T, ts *httptest.Server, token, method, path, body string, out any) int {
+	t.Helper()
+	req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if out != nil {
+		json.NewDecoder(res.Body).Decode(out)
+	}
+	return res.StatusCode
+}
+
+func TestDisplayKeepsCodeAfterReload(t *testing.T) {
+	ts := newTestServer(t)
+	first := dial(t, ts, map[string]any{"role": "tafel", "room": "ZZZZZ"})
+	code := first.read()["display"].(string)
+	first.c.Close(websocket.StatusNormalClosure, "")
+
+	// Nach dem Neuladen meldet sich die Anzeige mit ihrem bisherigen Code.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		again := dial(t, ts, map[string]any{"role": "tafel", "display": code})
+		m := again.read()
+		if m["display"] == code {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("Code nicht behalten: %v", m)
+		}
+		again.c.Close(websocket.StatusNormalClosure, "")
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestTeacherCreatesBoard(t *testing.T) {
+	ts := newTestServer(t)
+
+	create := func(token string) *http.Response {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/rooms", nil)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+
+	// Ohne Anmeldung darf niemand Tafeln anlegen.
+	res := create("")
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("ohne Token: %d", res.StatusCode)
+	}
+
+	token, _ := login(t, ts, "1234")
+	res = create(token)
+	var body map[string]string
+	json.NewDecoder(res.Body).Decode(&body)
+	res.Body.Close()
+	code := body["code"]
+	if res.StatusCode != http.StatusCreated || len(code) != room.CodeLength {
+		t.Fatalf("anlegen: %d %v", res.StatusCode, body)
+	}
+	if !strings.HasSuffix(body["boardUrl"], "/tafel?raum="+code) || !strings.HasSuffix(body["joinUrl"], "/schueler?raum="+code) {
+		t.Fatalf("Links: %v", body)
+	}
+
+	// Die neue Tafel steht in der Raumliste, noch ohne Anzeigegerät.
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/rooms", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, _ = http.DefaultClient.Do(req)
+	var list struct{ Rooms []room.Summary }
+	json.NewDecoder(res.Body).Decode(&list)
+	res.Body.Close()
+	if len(list.Rooms) != 1 || list.Rooms[0].Code != code || list.Rooms[0].BoardOnline {
+		t.Fatalf("Raumliste: %+v", list.Rooms)
+	}
+
+	// Lehrkraft verbindet sich, danach übernimmt ein Anzeigegerät den Raum.
+	teacher := dial(t, ts, map[string]any{"role": "lehrkraft", "room": code, "token": token})
+	if w := teacher.read(); w["type"] != "welcome" || !strings.HasSuffix(w["boardUrl"].(string), "/tafel?raum="+code) {
+		t.Fatalf("welcome: %v", w)
+	}
+	board := dial(t, ts, map[string]any{"role": "tafel", "room": strings.ToLower(code)})
+	if w := board.read(); w["room"] != code {
+		t.Fatalf("Tafel hat einen anderen Raum geöffnet: %v", w)
+	}
+	teacher.until(func(m map[string]any) bool {
+		return m["type"] == "state" && m["room"].(map[string]any)["boardOnline"] == true
+	})
 }
 
 func TestPagesAndHeaders(t *testing.T) {

@@ -27,16 +27,17 @@ type Config struct {
 
 // Server ist der HTTP-Server der DigiLernbühne.
 type Server struct {
-	cfg    Config
-	hub    *room.Hub
-	auth   *Auth
-	static fs.FS
-	mux    *http.ServeMux
+	cfg      Config
+	hub      *room.Hub
+	displays *displays
+	auth     *Auth
+	static   fs.FS
+	mux      *http.ServeMux
 }
 
 // New legt den Server an. static enthält die Dateien aus web/static.
 func New(cfg Config, hub *room.Hub, auth *Auth, static fs.FS) *Server {
-	s := &Server{cfg: cfg, hub: hub, auth: auth, static: static, mux: http.NewServeMux()}
+	s := &Server{cfg: cfg, hub: hub, displays: newDisplays(), auth: auth, static: static, mux: http.NewServeMux()}
 	s.routes()
 	return s
 }
@@ -74,6 +75,9 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/login", s.handleLogin)
 	s.mux.HandleFunc("POST /api/logout", s.handleLogout)
 	s.mux.HandleFunc("GET /api/rooms", s.handleRooms)
+	s.mux.HandleFunc("POST /api/rooms", s.handleCreateRoom)
+	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
+	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
 	s.mux.HandleFunc("GET /ws", s.handleWS)
 }
@@ -145,13 +149,73 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"rooms": s.hub.List()})
 }
 
-// joinURL liefert den Link, mit dem Schüler einem Raum beitreten.
-func (s *Server) joinURL(r *http.Request, code string) string {
+// handleCreateRoom legt für die Lehrkraft eine neue Tafel (einen Raum) an.
+// Die Tafel-Ansicht öffnet sie anschließend per Link oder Raumcode.
+func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return
+	}
+	rm := s.hub.Create()
+	writeJSON(w, http.StatusCreated, map[string]string{
+		"code":     rm.Code,
+		"boardUrl": s.boardURL(r, rm.Code),
+		"joinUrl":  s.joinURL(r, rm.Code),
+	})
+}
+
+func (s *Server) handleDisplays(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"displays": s.displays.list()})
+}
+
+// handleAssignDisplay schickt eine Tafel (einen Raum) auf eine wartende
+// Anzeige.
+func (s *Server) handleAssignDisplay(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return
+	}
+	var p struct {
+		Room string `json:"room"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&p); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
+		return
+	}
+	rm, ok := s.hub.Get(p.Room)
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		return
+	}
+	if err := s.displays.assign(r.PathValue("code"), rm.Code); err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// baseURL liefert die Adresse, unter der andere Geräte den Server erreichen.
+func (s *Server) baseURL(r *http.Request) string {
 	base := s.cfg.PublicURL
 	if base == "" {
 		base = "http://" + publicHost(r.Host)
 	}
-	return strings.TrimRight(base, "/") + "/schueler?raum=" + url.QueryEscape(code)
+	return strings.TrimRight(base, "/")
+}
+
+// joinURL liefert den Link, mit dem Schüler einem Raum beitreten.
+func (s *Server) joinURL(r *http.Request, code string) string {
+	return s.baseURL(r) + "/schueler?raum=" + url.QueryEscape(code)
+}
+
+// boardURL liefert den Link, mit dem ein Anzeigegerät die Tafel eines
+// Raums öffnet.
+func (s *Server) boardURL(r *http.Request, code string) string {
+	return s.baseURL(r) + "/tafel?raum=" + url.QueryEscape(code)
 }
 
 // publicHost ersetzt "localhost" durch eine Adresse im lokalen Netz, damit

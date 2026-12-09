@@ -35,6 +35,7 @@ type hello struct {
 	Token    string     `json:"token,omitempty"`    // Lehrkraft
 	Name     string     `json:"name,omitempty"`     // Schüler
 	ClientID string     `json:"clientId,omitempty"` // zum Wiederverbinden
+	Display  string     `json:"display,omitempty"`  // Tafel: bisheriger Anzeigecode
 }
 
 type welcome struct {
@@ -43,6 +44,7 @@ type welcome struct {
 	Room     string     `json:"room"`
 	ClientID string     `json:"clientId"`
 	JoinURL  string     `json:"joinUrl"`
+	BoardURL string     `json:"boardUrl"`
 }
 
 // wsClient ist ein über WebSocket verbundenes Gerät.
@@ -130,11 +132,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	var rm *room.Room
 	switch h.Role {
 	case tools.RoleBoard:
-		// Die Tafel eröffnet einen Raum oder übernimmt ihren bisherigen.
-		var ok bool
-		if rm, ok = s.hub.Get(h.Room); !ok {
-			rm = s.hub.Create()
-		}
+		// Die Tafel übernimmt einen bestehenden Raum (ihren bisherigen oder
+		// einen zugewiesenen). Sonst wartet sie als Anzeige, siehe unten.
+		rm, _ = s.hub.Get(h.Room)
 	case tools.RoleTeacher:
 		if !s.auth.Valid(h.Token) {
 			closeWithError(ctx, conn, "Anmeldung abgelaufen, bitte PIN erneut eingeben")
@@ -147,7 +147,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if rm == nil {
+	if rm == nil && h.Role != tools.RoleBoard {
 		var ok bool
 		if rm, ok = s.hub.Get(h.Room); !ok {
 			closeWithError(ctx, conn, "Diesen Raum gibt es nicht (mehr). Bitte Code prüfen.")
@@ -156,30 +156,78 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{})}
-	wb, _ := json.Marshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code)})
-	if err := conn.Write(ctx, websocket.MessageText, wb); err != nil {
-		return
-	}
-
 	ctx, cancelConn := context.WithCancel(ctx)
 	defer cancelConn()
 	go s.writeLoop(ctx, cancelConn, conn, c)
 
+	// Ein einziger Leser für die ganze Verbindung, damit auch eine wartende
+	// Anzeige ein Trennen sofort bemerkt.
+	incoming := make(chan []byte)
+	go func() {
+		defer cancelConn()
+		for {
+			_, data, err := conn.Read(ctx)
+			if err != nil {
+				return
+			}
+			select {
+			case incoming <- data:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	if rm == nil {
+		// Wartende Anzeige: zeigt Datum und Uhrzeit, bis die Lehrkraft ihr
+		// eine Tafel zuweist.
+		if rm = s.waitForBoard(ctx, c, h.Display, incoming); rm == nil {
+			return
+		}
+	}
+
+	c.Send(mustMarshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code), s.boardURL(r, rm.Code)}))
 	rm.Join(c)
 	defer rm.Leave(c)
 
 	for {
-		_, data, err := conn.Read(ctx)
-		if err != nil {
+		select {
+		case <-ctx.Done():
 			return
+		case data := <-incoming:
+			var m room.Message
+			if err := json.Unmarshal(data, &m); err != nil || m.Type != "action" {
+				c.Send([]byte(`{"type":"error","message":"ungültige Nachricht"}`))
+				continue
+			}
+			rm.Handle(c, m)
 		}
-		var m room.Message
-		if err := json.Unmarshal(data, &m); err != nil || m.Type != "action" {
-			c.Send([]byte(`{"type":"error","message":"ungültige Nachricht"}`))
-			continue
-		}
-		rm.Handle(c, m)
 	}
+}
+
+// waitForBoard meldet c als wartende Anzeige an und liefert den Raum, sobald
+// die Lehrkraft einen zuweist. Bei getrennter Verbindung liefert es nil.
+func (s *Server) waitForBoard(ctx context.Context, c *wsClient, preferred string, incoming <-chan []byte) *room.Room {
+	w := s.displays.add(preferred)
+	defer s.displays.remove(w)
+	c.Send(mustMarshal(map[string]any{"type": "standby", "display": w.code, "serverTime": time.Now().UnixMilli()}))
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-incoming:
+			// Eine wartende Anzeige hat nichts zu sagen.
+		case code := <-w.assign:
+			if rm, ok := s.hub.Get(code); ok {
+				return rm
+			}
+		}
+	}
+}
+
+func mustMarshal(v any) []byte {
+	b, _ := json.Marshal(v)
+	return b
 }
 
 func (s *Server) writeLoop(ctx context.Context, cancel context.CancelFunc, conn *websocket.Conn, c *wsClient) {

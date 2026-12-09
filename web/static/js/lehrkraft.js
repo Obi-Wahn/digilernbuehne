@@ -71,6 +71,67 @@ async function loadRooms() {
       : [h("li", { class: "muted" }, "Noch keine Tafel geöffnet.")]),
   );
 }
+// ---- Wartende Anzeigen ----
+// Tafelrechner ohne Tafel zeigen Datum und Uhrzeit und warten, bis die
+// Lehrkraft ihnen eine Tafel schickt.
+async function loadDisplays() {
+  const { displays } = await api("/api/displays");
+  const roomsOpen = !$("rooms").hidden;
+  $("displayList").replaceChildren(
+    ...(displays.length
+      ? displays.map((d) =>
+          h("li", {},
+            h("button", { class: "card link primary-card", onclick: () => newBoard(d.code) },
+              h("strong", {}, `Neue Tafel auf Anzeige ${d.code}`),
+              h("span", {}, `wartet seit ${new Date(d.since).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`),
+            ),
+          ),
+        )
+      : [h("li", { class: "muted" }, "Gerade wartet keine Anzeige. Öffne auf dem Tafelrechner /tafel.")]),
+  );
+  if (!roomsOpen) {
+    const room = sessionStorage.getItem(ROOM_KEY);
+    $("hintDisplays").replaceChildren(
+      ...(displays.length
+        ? displays.map((d) => h("li", {}, h("button", { class: "primary", onclick: () => sendToDisplay(d.code, room) }, `Auf Anzeige ${d.code} zeigen`)))
+        : [h("li", { class: "muted" }, "Gerade wartet keine Anzeige.")]),
+    );
+  }
+}
+
+function sendToDisplay(display, room) {
+  return api(`/api/displays/${encodeURIComponent(display)}`, { method: "POST", body: JSON.stringify({ room }) });
+}
+
+// Legt eine neue Tafel an und schickt sie auf die Anzeige display (optional).
+async function newBoard(display) {
+  $("roomsError").textContent = "";
+  try {
+    const { code } = await api("/api/rooms", { method: "POST" });
+    if (display) {
+      try {
+        await sendToDisplay(display, code);
+      } catch (err) {
+        alertToast(`Anzeige ${display}: ${err.message}`);
+      }
+    }
+    openRoom(code);
+  } catch (err) {
+    $("roomsError").textContent = err.message;
+  }
+}
+$("newBoard").addEventListener("click", () => newBoard(""));
+
+// Solange die Liste sichtbar ist, regelmäßig aktualisieren.
+setInterval(() => {
+  if (!sessionStorage.getItem(TOKEN_KEY)) return;
+  if (!$("rooms").hidden) {
+    loadDisplays().catch(() => {});
+    loadRooms().catch(() => {});
+  } else if (!$("boardHint").hidden) {
+    loadDisplays().catch(() => {});
+  }
+}, 3000);
 $("refreshRooms").addEventListener("click", () => loadRooms().catch(() => {}));
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -83,6 +144,7 @@ $("switchRoom").addEventListener("click", () => {
   sessionStorage.removeItem(ROOM_KEY);
   show("rooms");
   loadRooms().catch(() => {});
+  loadDisplays().catch(() => {});
 });
 
 // ---- Steuerung ----
@@ -90,6 +152,7 @@ function openRoom(code) {
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
   $("toolCards").replaceChildren();
+  $("boardHint").hidden = true;
   lastState = null;
   show("control");
   conn = connect(
@@ -97,6 +160,10 @@ function openRoom(code) {
     {
       onWelcome(msg) {
         $("roomCode").textContent = msg.room;
+        $("hintCode").textContent = msg.room;
+        $("boardUrl").textContent = msg.boardUrl;
+        // Auf demselben Gerät reicht die relative Adresse.
+        $("openHere").href = `/tafel?raum=${encodeURIComponent(msg.room)}`;
       },
       onState: render,
       onStatus(s) {
@@ -112,6 +179,7 @@ function openRoom(code) {
           } else {
             show("rooms");
             loadRooms().catch(() => {});
+            loadDisplays().catch(() => {});
             alertToast(msg);
           }
           return;
@@ -144,6 +212,9 @@ function render(st) {
   $("roomCode").textContent = st.room.code;
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
+  const hintWasHidden = $("boardHint").hidden;
+  $("boardHint").hidden = st.room.boardOnline;
+  if (hintWasHidden && !st.room.boardOnline) loadDisplays().catch(() => {});
   $("studentCount").textContent = st.room.studentCount;
   const students = st.room.students ?? [];
   $("studentList").replaceChildren(
@@ -177,5 +248,6 @@ function start() {
   if (room) return openRoom(room);
   show("rooms");
   loadRooms().catch(() => {});
+  loadDisplays().catch(() => {});
 }
 start();
