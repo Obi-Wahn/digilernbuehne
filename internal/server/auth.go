@@ -24,12 +24,22 @@ const (
 // Auth prüft die PIN der Lehrkraft und verwaltet Sitzungstokens.
 // Tokens liegen nur im Arbeitsspeicher; nach einem Neustart meldet man
 // sich neu an.
+//
+// Der PIN-Hash wird bei jeder Prüfung aus der Datenbank gelesen. So wirkt
+// eine PIN, die ein zweiter Prozess (z. B. "digilernbuehne -neue-pin")
+// setzt, sofort, ohne Neustart. Jedes Token merkt sich den Hash, unter dem
+// es ausgestellt wurde, und wird ungültig, sobald sich die PIN ändert.
 type Auth struct {
 	st *store.Store
 
 	mu     sync.Mutex
-	tokens map[string]time.Time
+	tokens map[string]session
 	fails  map[string]*failState // nach IP
+}
+
+type session struct {
+	exp     time.Time
+	pinHash string
 }
 
 type failState struct {
@@ -39,7 +49,7 @@ type failState struct {
 
 // NewAuth legt die Anmeldung an.
 func NewAuth(st *store.Store) *Auth {
-	return &Auth{st: st, tokens: map[string]time.Time{}, fails: map[string]*failState{}}
+	return &Auth{st: st, tokens: map[string]session{}, fails: map[string]*failState{}}
 }
 
 // HasPIN meldet, ob bereits eine PIN gesetzt ist.
@@ -51,10 +61,14 @@ func (a *Auth) HasPIN() (bool, error) {
 	return err == nil, err
 }
 
-// SetPIN speichert eine neue PIN (nur als Hash).
+// ErrInvalidPIN bedeutet, dass eine neue PIN die Regeln nicht erfüllt.
+var ErrInvalidPIN = errors.New("die PIN muss 4 bis 64 Zeichen lang sein")
+
+// SetPIN speichert eine neue PIN (nur als Hash). Bestehende Anmeldungen
+// werden dadurch ungültig, auch in einem anderen, laufenden Prozess.
 func (a *Auth) SetPIN(pin string) error {
 	if len(pin) < 4 || len(pin) > 64 {
-		return errors.New("die PIN muss 4 bis 64 Zeichen lang sein")
+		return ErrInvalidPIN
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(pin), bcrypt.DefaultCost)
 	if err != nil {
@@ -116,7 +130,7 @@ func (a *Auth) Login(ip, pin string) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	delete(a.fails, ip)
-	a.tokens[tok] = time.Now().Add(tokenLifetime)
+	a.tokens[tok] = session{exp: time.Now().Add(tokenLifetime), pinHash: hash}
 	return tok, nil
 }
 
@@ -125,14 +139,20 @@ func (a *Auth) Valid(tok string) bool {
 	if tok == "" {
 		return false
 	}
+	// Ohne lesbaren PIN-Hash gilt kein Token (lieber abmelden als
+	// eine geänderte PIN übersehen).
+	hash, err := a.st.Setting(pinSettingKey)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	exp, ok := a.tokens[tok]
-	if ok && time.Now().After(exp) {
+	s, ok := a.tokens[tok]
+	if !ok {
+		return false
+	}
+	if err != nil || s.pinHash != hash || time.Now().After(s.exp) {
 		delete(a.tokens, tok)
 		return false
 	}
-	return ok
+	return true
 }
 
 // Logout macht tok ungültig.
@@ -144,11 +164,12 @@ func (a *Auth) Logout(tok string) {
 
 // cleanup entfernt abgelaufene Tokens und Sperren.
 func (a *Auth) cleanup() {
+	hash, err := a.st.Setting(pinSettingKey)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := time.Now()
-	for t, exp := range a.tokens {
-		if now.After(exp) {
+	for t, s := range a.tokens {
+		if now.After(s.exp) || (err == nil && s.pinHash != hash) {
 			delete(a.tokens, t)
 		}
 	}
