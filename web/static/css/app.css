@@ -27,7 +27,7 @@ h2 { font-size: 1.15rem; }
 .error { color: var(--help); min-height: 1.2em; }
 .spacer { flex: 1; }
 
-button, input {
+button, input, select, textarea {
   font: inherit;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -51,6 +51,14 @@ a.button:hover { border-color: var(--accent); }
 button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 label { display: block; margin-bottom: .75rem; }
 label input { display: block; width: 100%; margin-top: .25rem; }
+label.inline { display: inline-flex; align-items: center; gap: .35rem; margin: 0; }
+label.inline input { display: inline-block; width: auto; margin: 0; }
+textarea { width: 100%; resize: vertical; }
+input.num { width: 5rem; }
+.grow { flex: 1; min-width: 6rem; }
+button.big { font-size: 1.15rem; padding: .75rem 1.25rem; }
+button.active, button.seg.active { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.segmented { gap: .25rem; }
 
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .75rem; }
 .row.stack { flex-direction: column; align-items: stretch; }
@@ -115,8 +123,10 @@ label input { display: block; width: 100%; margin-top: .25rem; }
   align-items: stretch;
 }
 .board-tool {
-  background: #1b2633; border-radius: 20px; padding: 2rem;
+  background: #1b2633; border-radius: 20px; padding: 1.5rem;
   display: flex; align-items: center; justify-content: center; min-height: 0;
+  /* Werkzeuge skalieren mit ihrer Kachel (Einheiten cqw/cqh/cqmin). */
+  container-type: size; overflow: hidden;
 }
 .board-tool .tool-body { width: 100%; }
 .board-footer {
@@ -149,23 +159,44 @@ label input { display: block; width: 100%; margin-top: .25rem; }
 
 /* ---------- Werkzeug: Timer ---------- */
 .timer { text-align: center; }
-.timer-display { font-size: 3rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.timer-tafel .timer-display { font-size: clamp(4rem, 18vw, 16rem); }
+.timer-face { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, 12rem); container-type: inline-size; }
+.timer-tafel .timer-face { width: min(100%, 72cqh); }
+.timer-schueler .timer-face { width: min(100%, 16rem); }
+.timer-ring { width: 100%; height: auto; display: block; }
+.timer-ring-bg { fill: none; stroke: rgba(127, 127, 127, .22); stroke-width: 7; }
+.timer-ring-fill { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray .2s linear; }
+.timer-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.timer-display { font-size: 2.4rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.timer[data-style="kreis"] .timer-display { font-size: 21cqi; }
+.timer[data-style="kreis"] .timer-display.long { font-size: 15cqi; }
+.timer-caption { font-size: .9rem; opacity: .75; }
+.timer[data-style="kreis"] .timer-caption { font-size: 6.5cqi; }
 .timer-bar { height: 10px; background: rgba(127, 127, 127, .25); border-radius: 99px; overflow: hidden; margin: .75rem 0; }
-.timer-tafel .timer-bar { height: 18px; }
+.timer-tafel .timer-bar { height: min(22px, 3cqh); }
 .timer-bar-fill { height: 100%; background: var(--accent); width: 100%; transition: width .2s linear; }
+.timer-ring-fill.full { stroke-linecap: butt; }
+.timer[data-style="kreis"] .timer-bar { display: none; }
+.timer[data-style="balken"] .timer-ring { display: none; }
+.timer[data-style="balken"] .timer-face { width: 100%; }
+.timer[data-style="balken"] .timer-center { position: static; }
+.timer[data-style="balken"].timer-tafel .timer-display { font-size: min(20cqi, 45cqh); }
+.timer[data-style="balken"].timer-tafel .timer-caption { font-size: min(4cqi, 6cqh); }
+.timer[data-mode="stoppuhr"] .timer-bar { visibility: hidden; }
+.timer.warn .timer-ring-fill, .timer.warn .timer-bar-fill { stroke: #f59e0b; background: #f59e0b; }
+.timer.done .timer-ring-fill { stroke: var(--help); }
 .timer-status { min-height: 1.4em; font-weight: 600; }
-.timer-tafel .timer-status { font-size: 2rem; }
+.timer-tafel .timer-status { font-size: min(5cqw, 7cqh); }
 .timer.done .timer-display { color: var(--help); animation: blink 1s steps(2, start) infinite; }
 .timer.paused .timer-display { opacity: .6; }
 .timer .row { justify-content: center; }
+.timer .options { font-size: .9rem; }
 .timer-minutes { width: 6rem; }
 @keyframes blink { to { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .timer.done .timer-display { animation: none; } }
 
 /* ---------- Werkzeug: Meldungen ---------- */
 .meldungen .counts { display: flex; justify-content: center; gap: 3rem; text-align: center; }
-.meldungen .count strong { display: block; font-size: clamp(3rem, 12vw, 10rem); line-height: 1; }
+.meldungen .count strong { display: block; font-size: clamp(3rem, min(20cqw, 45cqh), 10rem); line-height: 1; }
 .meldungen .count span { font-size: 1.5rem; }
 .meldungen .count.fertig strong { color: #4ade80; }
 .meldungen .count.hilfe strong { color: #f87171; }
@@ -177,3 +208,113 @@ label input { display: block; width: 100%; margin-top: .25rem; }
 .meldungen button.big { font-size: 1.25rem; padding: 1rem; }
 .meldungen button.big.active.fertig { background: var(--ok); color: #fff; border-color: var(--ok); }
 .meldungen button.big.active.hilfe { background: var(--help); color: #fff; border-color: var(--help); }
+
+/* ---------- Werkzeug: Zufallsauswahl ---------- */
+.zufall { text-align: center; }
+.zufall-name { font-size: min(40cqh, calc(165cqw / var(--len, 6))); font-weight: 800; line-height: 1.1; min-height: 1.1em; overflow-wrap: anywhere; }
+.zufall-name.empty { opacity: .35; }
+.zufall-name.rolling::after { content: "• • •"; letter-spacing: .1em; animation: pulse .4s ease-in-out infinite alternate; }
+.zufall-name.reveal { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); color: #fbbf24; }
+.zufall-hint { font-size: min(5cqw, 7cqh); }
+.zufall-current { font-size: 2rem; font-weight: 800; margin-top: .5rem; }
+.zufall .row { justify-content: center; }
+.zufall-history { text-align: left; margin: .25rem 0 0; }
+.zufall-you { font-size: 1.25rem; padding: 1rem; border-radius: var(--radius); color: var(--muted); }
+.zufall-you.active { background: #fbbf24; color: #1d2733; font-size: 2rem; font-weight: 800; }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes pulse { from { opacity: .3; } to { opacity: 1; } }
+
+/* ---------- Werkzeug: Gruppen ---------- */
+.gruppen-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.gruppen-list.compact { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; margin-top: .75rem; }
+.gruppe { border-radius: var(--radius); border-top: 8px solid var(--g); background: rgba(127, 127, 127, .1); padding: .6rem .9rem; }
+.gruppe h3 { margin: 0 0 .3rem; color: var(--g); font-size: 1.1rem; }
+.page-board .gruppen-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.page-board .gruppe h3 { filter: brightness(1.5); font-size: clamp(1.1rem, 4.5cqh, 2.2rem); }
+.gruppe ul { list-style: none; padding: 0; margin: 0; }
+.page-board .gruppe li { font-size: clamp(1rem, 3.8cqh, 2rem); }
+.gruppen .late { background: #fff8c5; padding: .5rem; border-radius: 8px; }
+.gruppe-eigene { text-align: center; border-radius: var(--radius); padding: 1rem; background: var(--g); color: #fff; }
+.gruppe-eigene.none { background: transparent; color: inherit; }
+.gruppe-eigene p { margin: 0; }
+.gruppe-eigene .nr { font-size: 5rem; font-weight: 800; line-height: 1; }
+.gruppe-eigene ul { list-style: none; padding: 0; margin: .5rem 0 0; font-size: 1.15rem; }
+
+/* ---------- Werkzeug: Arbeitsform und Ampel ---------- */
+.af-display { display: flex; justify-content: center; align-items: center; gap: 3rem; flex-wrap: wrap; text-align: center; }
+.af-display p { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 700; }
+.arbeitsform-tafel .af-display { gap: 6cqw; }
+.arbeitsform-tafel .af-display p { font-size: min(6cqw, 9cqh); }
+.af-icon { width: 7rem; height: 7rem; fill: currentColor; }
+.arbeitsform-tafel .af-icon { width: min(40cqw, 62cqh); height: auto; display: block; margin: 0 auto; }
+.af-icon .cut { fill: var(--card); }
+.page-board .af-icon .cut { fill: #1b2633; }
+.ampel { width: 3.5rem; height: auto; }
+.arbeitsform-tafel .ampel { height: min(62cqh, 90cqw); width: auto; display: block; margin: 0 auto; }
+.ampel-box { fill: #1f2937; }
+.lamp { fill: #374151; }
+.lamp-rot.on { fill: #ef4444; }
+.lamp-gelb.on { fill: #facc15; }
+.lamp-gruen.on { fill: #22c55e; }
+.af-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: .5rem; }
+.af-btn { display: flex; flex-direction: column; align-items: center; gap: .25rem; font-size: .9rem; }
+.af-btn .af-icon { width: 2.5rem; height: 2.5rem; }
+.af-btn .dot { width: 1.6rem; height: 1.6rem; border-radius: 50%; }
+.dot-rot { background: #ef4444; } .dot-gelb { background: #facc15; } .dot-gruen { background: #22c55e; }
+.arbeitsform-lehrkraft p { margin: .75rem 0 .35rem; }
+
+/* ---------- Werkzeug: Uhr und Ablauf ---------- */
+.uhr-top { display: flex; align-items: center; justify-content: center; gap: 2rem; flex-wrap: wrap; text-align: center; }
+.uhr .analog { width: 9rem; height: 9rem; }
+.uhr-tafel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2cqw 5cqw; }
+.uhr-tafel .uhr-top { flex-direction: column; gap: 1cqh; }
+.uhr-tafel .analog { width: min(36cqw, 55cqh); height: auto; }
+.uhr .face { fill: var(--card); stroke: var(--fg); stroke-width: 4; }
+.page-board .uhr .face { fill: #f8fafc; stroke: #f8fafc; }
+.uhr .tick { stroke: #1d2733; stroke-width: 1.5; }
+.uhr .tick.big { stroke-width: 4; }
+.uhr .hand { stroke: #1d2733; stroke-linecap: round; }
+.uhr .hand.hour { stroke-width: 7; }
+.uhr .hand.minute { stroke-width: 4.5; }
+.uhr .hand.second { stroke: #dc2626; stroke-width: 2; }
+.uhr .pin { fill: #dc2626; }
+.uhr .digital { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.uhr-tafel .digital { font-size: min(11cqw, 17cqh); line-height: 1; }
+.uhr-tafel.no-analog .digital { font-size: min(18cqw, 30cqh); }
+.uhr-tafel .date { font-size: min(3.5cqw, 5cqh); }
+.ablauf { list-style: none; padding: 0; margin: 1rem auto 0; display: grid; gap: .3rem; max-width: 40rem; }
+.ablauf li { display: flex; gap: 1rem; padding: .35rem .75rem; border-radius: 8px; }
+.uhr-tafel .ablauf { margin: 0; }
+.uhr-tafel .ablauf li { font-size: min(3.6cqw, 5.2cqh); padding: .2em .6em; }
+.ablauf .time { font-variant-numeric: tabular-nums; min-width: 7.5em; opacity: .8; }
+.ablauf li.past { opacity: .45; }
+.ablauf li.now { background: var(--accent); color: #fff; font-weight: 700; }
+.uhr-form { margin-top: .75rem; }
+
+/* ---------- Werkzeug: Würfel ---------- */
+.wuerfel { text-align: center; }
+.dice { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem; }
+.die { width: 4.5rem; height: 4.5rem; }
+.wuerfel-tafel .dice { gap: 3cqw; }
+.wuerfel-tafel .die { width: min(calc(80cqw / var(--n, 1)), 55cqh, 32cqw); height: auto; }
+.die-face { fill: #fff; stroke: #1d2733; stroke-width: 4; }
+.pip { fill: #1d2733; }
+.dice.rolling .die { animation: shake .18s linear infinite; }
+.dice-sum { margin-top: .5rem; font-size: 1.25rem; font-weight: 700; min-height: 1.4em; }
+.wuerfel-tafel .dice-sum { font-size: min(6cqw, 9cqh); }
+.wuerfel .row { justify-content: center; }
+@keyframes shake { 0% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } 100% { transform: rotate(-8deg); } }
+
+/* ---------- Werkzeug: Aufgabe ---------- */
+.aufgabe-title { font-size: 1.4rem; }
+.aufgabe-text { white-space: pre-wrap; font-size: 1.15rem; line-height: 1.45; }
+.board-tool.tool-aufgabe { align-items: flex-start; overflow: auto; }
+.aufgabe-tafel .aufgabe-title { font-size: clamp(1.5rem, min(6cqw, 9cqh), 4rem); }
+.aufgabe-tafel .aufgabe-text { font-size: clamp(1.2rem, min(5.2cqw, 7cqh), 3.2rem); }
+.aufgabe-tafel[data-size="s"] .aufgabe-text { font-size: clamp(1rem, min(3.2cqw, 4.5cqh), 2rem); }
+.aufgabe-tafel[data-size="l"] .aufgabe-text { font-size: clamp(1.5rem, min(6.5cqw, 9cqh), 4.5rem); }
+.aufgabe-form input { width: 100%; margin-bottom: .5rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zufall-name.reveal, .zufall-name.rolling::after, .dice.rolling .die { animation: none; }
+}

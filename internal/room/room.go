@@ -72,6 +72,7 @@ func (r *Room) Join(c Client) {
 	}
 	r.clients[c] = struct{}{}
 	r.lastActive = time.Now()
+	r.updateStudentsLocked()
 	r.broadcastLocked()
 }
 
@@ -88,6 +89,7 @@ func (r *Room) Leave(c Client) {
 			in.Leave(a.ClientID)
 		}
 	}
+	r.updateStudentsLocked()
 	r.broadcastLocked()
 }
 
@@ -161,6 +163,43 @@ func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
 	return in.Handle(a, m.Action, m.Data)
 }
 
+// studentsLocked liefert die verbundenen Schüler, einmal je ClientID,
+// sortiert nach Namen.
+func (r *Room) studentsLocked() []tools.Student {
+	seen := map[string]string{}
+	for c := range r.clients {
+		if ca := c.Actor(); ca.Role == tools.RoleStudent {
+			seen[ca.ClientID] = ca.Name
+		}
+	}
+	out := make([]tools.Student, 0, len(seen))
+	for id, name := range seen {
+		out = append(out, tools.Student{ClientID: id, Name: name})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
+		if a != b {
+			return a < b
+		}
+		return out[i].ClientID < out[j].ClientID
+	})
+	return out
+}
+
+// updateStudentsLocked teilt Werkzeugen, die es brauchen, mit, wer gerade
+// verbunden ist.
+func (r *Room) updateStudentsLocked() {
+	var list []tools.Student
+	for _, in := range r.tools {
+		if sa, ok := in.(tools.StudentAware); ok {
+			if list == nil {
+				list = r.studentsLocked()
+			}
+			sa.SetStudents(list)
+		}
+	}
+}
+
 func (r *Room) instanceLocked(id string) (tools.Instance, error) {
 	if in, ok := r.tools[id]; ok {
 		return in, nil
@@ -170,6 +209,9 @@ func (r *Room) instanceLocked(id string) (tools.Instance, error) {
 		return nil, errors.New("unbekanntes Werkzeug")
 	}
 	in := t.New()
+	if sa, ok := in.(tools.StudentAware); ok {
+		sa.SetStudents(r.studentsLocked())
+	}
 	r.tools[id] = in
 	return in, nil
 }

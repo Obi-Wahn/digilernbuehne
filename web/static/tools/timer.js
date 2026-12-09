@@ -1,28 +1,62 @@
-// Frontend des Timer-Werkzeugs. Der Server schickt nur Endzeit bzw.
-// Restzeit; die Anzeige wird hier lokal hochgezählt.
+// Frontend des Timers: Countdown, Stoppuhr und „bis Uhrzeit“.
+// Der Server schickt nur Zeitpunkte bzw. Restzeiten; die Anzeige wird hier
+// lokal hochgezählt. Der Gong wird im Browser erzeugt (siehe /js/klang.js).
 import { h, serverNow, formatDuration } from "/js/client.js";
+import { gong } from "/js/klang.js";
 
 const PRESETS = [1, 3, 5, 10, 15, 20];
+const MODES = [
+  ["countdown", "Countdown"],
+  ["stoppuhr", "Stoppuhr"],
+  ["bis", "Bis Uhrzeit"],
+];
+const SVG = "http://www.w3.org/2000/svg";
+const clockFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+function svg(tag, attrs = {}) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  return el;
+}
+
+/** Stoppuhr: m:ss,z (mit Zehnteln) bzw. ab einer Stunde h:mm:ss. */
+function stopwatchText(ms) {
+  if (ms >= 3600000) return formatDuration(Math.floor(ms / 1000) * 1000);
+  const tenths = Math.floor(ms / 100);
+  const m = Math.floor(tenths / 600);
+  const sec = String(Math.floor((tenths % 600) / 10)).padStart(2, "0");
+  return `${m}:${sec},${tenths % 10}`;
+}
 
 export function mount(el, role, ctx) {
   let view = null;
-  let beepedFor = 0;
+  let gongFor = 0;
+
+  // Kreis: Hintergrundring und Fortschrittsring, die Zahl liegt darüber.
+  const ringFill = svg("circle", { cx: 50, cy: 50, r: 44, pathLength: 100, class: "timer-ring-fill", transform: "rotate(-90 50 50)" });
+  const ring = svg("svg", { viewBox: "0 0 100 100", class: "timer-ring", "aria-hidden": "true" });
+  ring.append(svg("circle", { cx: 50, cy: 50, r: 44, class: "timer-ring-bg" }), ringFill);
 
   const display = h("div", { class: "timer-display", role: "timer", "aria-live": "off" }, "–:––");
+  const caption = h("div", { class: "timer-caption" });
+  const face = h("div", { class: "timer-face" }, ring, h("div", { class: "timer-center" }, display, caption));
   const bar = h("div", { class: "timer-bar-fill" });
+  const barWrap = h("div", { class: "timer-bar" }, bar);
   const status = h("div", { class: "timer-status" });
   el.classList.add("timer", `timer-${role}`);
-  el.append(display, h("div", { class: "timer-bar" }, bar), status);
+  el.append(face, barWrap, status);
 
-  let startBtn, minutesInput;
+  // ---- Bedienung für die Lehrkraft ----
+  let startBtn, resetBtn, modeBtns, countdownBox, untilBox, styleSel, soundBox;
   if (role === "lehrkraft") {
+    modeBtns = MODES.map(([id, label]) =>
+      h("button", { class: "small seg", "data-mode": id, onclick: () => ctx.action("mode", { mode: id }) }, label),
+    );
     startBtn = h("button", { class: "primary", onclick: () => ctx.action(view?.running ? "pause" : "start") }, "Start");
-    minutesInput = h("input", { type: "number", min: "0.5", max: "1440", step: "0.5", value: "5", "aria-label": "Minuten", class: "timer-minutes" });
-    el.append(
-      h("div", { class: "row" },
-        startBtn,
-        h("button", { onclick: () => ctx.action("reset") }, "Zurücksetzen"),
-      ),
+    resetBtn = h("button", { onclick: () => ctx.action("reset") }, "Zurücksetzen");
+
+    const minutesInput = h("input", { type: "number", min: "0.5", max: "1440", step: "0.5", value: "5", "aria-label": "Minuten", class: "timer-minutes" });
+    countdownBox = h("div", {},
       h("div", { class: "row presets" },
         PRESETS.map((m) => h("button", { class: "small", onclick: () => ctx.action("set", { seconds: m * 60 }) }, `${m} min`)),
       ),
@@ -35,34 +69,127 @@ export function mount(el, role, ctx) {
         },
       }, minutesInput, h("span", {}, "Minuten"), h("button", { type: "submit" }, "Setzen")),
     );
+
+    const timeInput = h("input", { type: "time", required: true, "aria-label": "Uhrzeit" });
+    const labelInput = h("input", { placeholder: "z. B. Pause", maxlength: "60", "aria-label": "Beschriftung", class: "grow" });
+    untilBox = h("form", {
+      class: "row",
+      onsubmit: (e) => {
+        e.preventDefault();
+        const [hh, mm] = timeInput.value.split(":").map(Number);
+        if (Number.isNaN(hh) || Number.isNaN(mm)) return;
+        // Uhrzeit des Lehrkraft-Geräts; liegt sie schon hinter uns, ist morgen gemeint.
+        const at = new Date(serverNow());
+        at.setHours(hh, mm, 0, 0);
+        if (at.getTime() <= serverNow()) at.setDate(at.getDate() + 1);
+        ctx.action("until", { at: at.getTime(), label: labelInput.value });
+      },
+    }, h("span", {}, "Bis"), timeInput, labelInput, h("button", { type: "submit" }, "Setzen"));
+
+    styleSel = h("select", { "aria-label": "Darstellung", onchange: (e) => ctx.action("options", { style: e.target.value }) },
+      h("option", { value: "kreis" }, "Kreis"),
+      h("option", { value: "balken" }, "Balken"),
+    );
+    soundBox = h("input", { type: "checkbox", onchange: (e) => ctx.action("options", { sound: e.target.checked }) });
+
+    el.append(
+      h("div", { class: "row segmented" }, modeBtns),
+      h("div", { class: "row" }, startBtn, resetBtn),
+      countdownBox,
+      untilBox,
+      h("div", { class: "row options" },
+        h("label", { class: "inline" }, "Darstellung ", styleSel),
+        h("label", { class: "inline" }, soundBox, " Gong am Ende (auf der Tafel)"),
+        h("button", { class: "small ghost", type: "button", onclick: () => gong() }, "Gong anhören"),
+      ),
+    );
   }
 
   function remaining() {
     if (!view) return 0;
+    if (view.mode === "bis") return view.targetAt ? Math.max(0, view.targetAt - serverNow()) : 0;
     return view.running ? Math.max(0, view.endsAt - serverNow()) : view.remainingMs;
+  }
+
+  function elapsed() {
+    if (!view) return 0;
+    return view.running ? Math.max(0, serverNow() - view.startedAt) : view.elapsedMs;
   }
 
   function render() {
     if (!view) return;
-    const rest = remaining();
-    display.textContent = formatDuration(rest);
-    const pct = view.durationMs > 0 ? (rest / view.durationMs) * 100 : 0;
-    bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-    const done = view.running && rest <= 0;
+    const mode = view.mode || "countdown";
+    el.dataset.mode = mode;
+    el.dataset.style = view.style || "kreis";
+
+    let text, pct, done = false, paused = false, statusText = "", captionText = "";
+    if (mode === "stoppuhr") {
+      const ms = elapsed();
+      text = stopwatchText(ms);
+      pct = ((ms % 60000) / 60000) * 100; // Ring läuft einmal pro Minute herum
+      paused = !view.running && ms > 0;
+      statusText = paused ? "Angehalten" : "";
+    } else if (mode === "bis") {
+      const rest = remaining();
+      text = view.targetAt ? formatDuration(rest) : "–:––";
+      // „Time-Timer“-Prinzip: voller Kreis = eine Stunde.
+      pct = Math.min(100, (rest / 3600000) * 100);
+      done = !!view.targetAt && rest <= 0;
+      captionText = view.targetAt ? `bis ${clockFmt.format(new Date(view.targetAt))} Uhr` : "Uhrzeit wählen";
+      statusText = done ? (view.label ? `${view.label}!` : "Es ist so weit!") : view.label || "";
+    } else {
+      const rest = remaining();
+      text = formatDuration(rest);
+      pct = view.durationMs > 0 ? (rest / view.durationMs) * 100 : 0;
+      done = view.running && rest <= 0;
+      paused = !view.running && rest < view.durationMs && rest > 0;
+      statusText = done ? "Die Zeit ist um!" : paused ? "Pausiert" : "";
+    }
+
+    display.textContent = text;
+    display.classList.toggle("long", text.length > 6);
+    caption.textContent = captionText;
+    pct = Math.max(0, Math.min(100, pct));
+    ringFill.setAttribute("stroke-dasharray", `${pct} 100`);
+    // Bei vollem Kreis würden sich die runden Enden oben überlappen.
+    ringFill.classList.toggle("full", pct >= 99.5);
+    bar.style.width = `${pct}%`;
     el.classList.toggle("done", done);
-    el.classList.toggle("paused", !view.running && rest < view.durationMs && rest > 0);
-    status.textContent = done ? "Die Zeit ist um!" : view.running ? "" : rest < view.durationMs ? "Pausiert" : "";
-    if (startBtn) startBtn.textContent = view.running ? "Pause" : rest < view.durationMs && rest > 0 ? "Weiter" : "Start";
-    if (done && role === "tafel" && beepedFor !== view.endsAt) {
-      beepedFor = view.endsAt;
-      beep();
+    el.classList.toggle("paused", paused);
+    el.classList.toggle("warn", !done && mode !== "stoppuhr" && remaining() > 0 && remaining() <= 60000 && (view.running || mode === "bis"));
+    status.textContent = statusText;
+
+    if (startBtn) {
+      for (const b of modeBtns) b.classList.toggle("active", b.dataset.mode === mode);
+      const canRun = mode !== "bis";
+      startBtn.hidden = !canRun;
+      const fresh = mode === "stoppuhr" ? elapsed() === 0 : remaining() >= view.durationMs || remaining() <= 0;
+      startBtn.textContent = view.running ? "Pause" : fresh ? "Start" : "Weiter";
+      resetBtn.textContent = mode === "bis" ? "Beenden" : "Zurücksetzen";
+      countdownBox.hidden = mode !== "countdown";
+      untilBox.hidden = mode !== "bis";
+      if (document.activeElement !== styleSel) styleSel.value = view.style || "kreis";
+      soundBox.checked = !!view.sound;
+    }
+
+    // Gong nur auf der Tafel, einmal pro Ablauf.
+    const endKey = mode === "bis" ? view.targetAt : view.endsAt;
+    if (done && role === "tafel" && view.sound && endKey && gongFor !== endKey) {
+      gongFor = endKey;
+      gong({ times: 2 });
     }
   }
 
-  const interval = setInterval(render, 200);
+  const interval = setInterval(render, 100);
 
   return {
     update(v) {
+      // Beim ersten Zustand nicht nachträglich gongen, wenn die Zeit schon lange um ist.
+      if (!view && v) {
+        const key = v.mode === "bis" ? v.targetAt : v.endsAt;
+        const ended = v.mode === "bis" ? v.targetAt && v.targetAt < serverNow() - 5000 : v.running && v.endsAt < serverNow() - 5000;
+        if (ended) gongFor = key;
+      }
       view = v;
       render();
     },
@@ -71,27 +198,3 @@ export function mount(el, role, ctx) {
     },
   };
 }
-
-// Kurzer Signalton, lokal erzeugt (keine Audiodateien, keine externen Quellen).
-// Browser erlauben Ton oft erst nach einem Klick auf die Seite.
-let audioCtx;
-function beep() {
-  try {
-    audioCtx ??= new AudioContext();
-    const t = audioCtx.currentTime;
-    for (let i = 0; i < 3; i++) {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.0001, t + i * 0.4);
-      gain.gain.exponentialRampToValueAtTime(0.3, t + i * 0.4 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.4 + 0.3);
-      osc.connect(gain).connect(audioCtx.destination);
-      osc.start(t + i * 0.4);
-      osc.stop(t + i * 0.4 + 0.32);
-    }
-  } catch {
-    /* Ton ist optional */
-  }
-}
-document.addEventListener("click", () => audioCtx?.resume?.(), { once: false });
