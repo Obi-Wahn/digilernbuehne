@@ -39,6 +39,7 @@
 ## Räume und Rollen
 
 - Die **Tafel** eröffnet beim Verbinden einen Raum mit einem fünfstelligen Code ohne verwechselbare Zeichen. Sie merkt sich den Code, sodass ein Neuladen denselben Raum behält.
+- Alternativ legt die **Lehrkraft** einen Raum an (`POST /api/rooms`, nur mit Token). Die Tafel übernimmt ihn über `/tafel?raum=CODE` oder die Code-Eingabe. Gibt es den Code nicht (mehr), eröffnet die Tafel einen neuen Raum und weist darauf hin.
 - Die **Lehrkraft** meldet sich mit PIN an (bcrypt-Hash in SQLite, Sitzungstoken nur im RAM, Sperre nach 5 Fehlversuchen) und wählt einen Raum.
 - **Schüler** treten mit Code und Namen bei. Steuerzeichen werden entfernt, der Name wird auf 24 Zeichen gekürzt.
 - Räume leben nur im Arbeitsspeicher. Ist ein Raum zwei Stunden lang leer, wird er verworfen.
@@ -53,7 +54,7 @@ Der Client schickt zuerst:
 {"type":"hello","role":"tafel|lehrkraft|schueler","room":"ABCDE","token":"…","name":"…","clientId":"…"}
 ```
 
-Der Server antwortet mit `welcome` (Raumcode, Client-ID, Beitrittslink) und danach bei jeder Änderung mit:
+Der Server antwortet mit `welcome` (Raumcode, Client-ID, Beitrittslink, Tafel-Link) und danach bei jeder Änderung mit:
 
 ```json
 {"type":"state","serverTime":1765275000000,

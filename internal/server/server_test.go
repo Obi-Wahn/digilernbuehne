@@ -179,6 +179,66 @@ func TestEndToEnd(t *testing.T) {
 	res.Body.Close()
 }
 
+func TestTeacherCreatesBoard(t *testing.T) {
+	ts := newTestServer(t)
+
+	create := func(token string) *http.Response {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/rooms", nil)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+
+	// Ohne Anmeldung darf niemand Tafeln anlegen.
+	res := create("")
+	res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("ohne Token: %d", res.StatusCode)
+	}
+
+	token, _ := login(t, ts, "1234")
+	res = create(token)
+	var body map[string]string
+	json.NewDecoder(res.Body).Decode(&body)
+	res.Body.Close()
+	code := body["code"]
+	if res.StatusCode != http.StatusCreated || len(code) != room.CodeLength {
+		t.Fatalf("anlegen: %d %v", res.StatusCode, body)
+	}
+	if !strings.HasSuffix(body["boardUrl"], "/tafel?raum="+code) || !strings.HasSuffix(body["joinUrl"], "/schueler?raum="+code) {
+		t.Fatalf("Links: %v", body)
+	}
+
+	// Die neue Tafel steht in der Raumliste, noch ohne Anzeigegerät.
+	req, _ := http.NewRequest(http.MethodGet, ts.URL+"/api/rooms", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res, _ = http.DefaultClient.Do(req)
+	var list struct{ Rooms []room.Summary }
+	json.NewDecoder(res.Body).Decode(&list)
+	res.Body.Close()
+	if len(list.Rooms) != 1 || list.Rooms[0].Code != code || list.Rooms[0].BoardOnline {
+		t.Fatalf("Raumliste: %+v", list.Rooms)
+	}
+
+	// Lehrkraft verbindet sich, danach übernimmt ein Anzeigegerät den Raum.
+	teacher := dial(t, ts, map[string]any{"role": "lehrkraft", "room": code, "token": token})
+	if w := teacher.read(); w["type"] != "welcome" || !strings.HasSuffix(w["boardUrl"].(string), "/tafel?raum="+code) {
+		t.Fatalf("welcome: %v", w)
+	}
+	board := dial(t, ts, map[string]any{"role": "tafel", "room": strings.ToLower(code)})
+	if w := board.read(); w["room"] != code {
+		t.Fatalf("Tafel hat einen anderen Raum geöffnet: %v", w)
+	}
+	teacher.until(func(m map[string]any) bool {
+		return m["type"] == "state" && m["room"].(map[string]any)["boardOnline"] == true
+	})
+}
+
 func TestPagesAndHeaders(t *testing.T) {
 	ts := newTestServer(t)
 	for _, p := range []string{"/", "/tafel", "/lehrkraft", "/schueler", "/js/client.js", "/tools/timer.js", "/css/app.css"} {

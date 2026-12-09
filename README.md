@@ -10,8 +10,8 @@ Eine digitale Tafel für den Unterricht, mit Werkzeugen für Unterricht und Clas
 
 | Ansicht | Adresse | Zweck |
 |---|---|---|
-| Tafel | `/tafel` | Großanzeige im Klassenraum. Eröffnet einen Raum und zeigt Raumcode und QR-Code. Zeigt nur, was die Lehrkraft freigibt. |
-| Lehrkraft | `/lehrkraft` | Steuerung aller Werkzeuge, mit PIN geschützt. |
+| Tafel | `/tafel` | Großanzeige im Klassenraum. Eröffnet einen Raum (oder übernimmt eine von der Lehrkraft angelegte Tafel) und zeigt Raumcode und QR-Code. Zeigt nur, was die Lehrkraft freigibt. |
+| Lehrkraft | `/lehrkraft` | Steuerung aller Werkzeuge, mit PIN geschützt. Kann direkt eine neue Tafel anlegen. |
 | Schüler | `/schueler` | Beitritt per Raumcode oder QR-Code mit frei gewähltem Namen oder Kürzel. |
 
 ## Starten
@@ -25,6 +25,8 @@ Beim ersten Start wird eine sechsstellige PIN für die Lehrkraft erzeugt und ang
 1. Auf dem Tafelrechner `http://<server>:8080/tafel`.
 2. Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft`, die PIN eingeben und den Raum wählen.
 3. Schüler scannen den QR-Code oder öffnen `/schueler` und geben den Raumcode ein.
+
+Alternativ legt die Lehrkraft unter `/lehrkraft` mit „Neue Tafel anlegen“ selbst einen Raum an. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt unter `/tafel` den Raumcode ein und klickt „Übernehmen“.
 
 ### Optionen
 

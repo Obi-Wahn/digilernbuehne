@@ -19,6 +19,12 @@
       </div>
     </div>
     <p class="muted">Lehrkraft: <strong>/lehrkraft</strong> öffnen und diesen Raum wählen.</p>
+    <p id="notice" class="board-notice" role="status" hidden></p>
+    <form id="takeOver" class="row board-takeover">
+      <span class="muted">Tafel schon in der Lehrkraft-Ansicht angelegt?</span>
+      <input id="takeOverCode" placeholder="Raumcode" autocapitalize="characters" autocomplete="off" maxlength="5" aria-label="Raumcode der angelegten Tafel">
+      <button type="submit">Übernehmen</button>
+    </form>
   </section>
   <main id="tools" class="board-tools"></main>
   <footer class="board-footer">

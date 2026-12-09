@@ -5,10 +5,23 @@ import { connect, h, tabClientId, ToolHost } from "/js/client.js";
 const ROOM_KEY = "dlb-tafel-raum";
 const $ = (id) => document.getElementById(id);
 
+// Eine Tafel, die die Lehrkraft angelegt hat, wird per Link
+// (/tafel?raum=CODE) oder durch Eingabe des Raumcodes übernommen.
+const params = new URLSearchParams(location.search);
+const requested = (params.get("raum") || "").trim().toUpperCase();
+if (requested) {
+  localStorage.setItem(ROOM_KEY, requested);
+  history.replaceState(null, "", "/tafel");
+}
+
 const conn = connect(
   () => ({ role: "tafel", room: localStorage.getItem(ROOM_KEY) || "", clientId: tabClientId("dlb-tafel-id") }),
   {
     onWelcome(msg) {
+      if (requested && msg.room !== requested) {
+        $("notice").textContent = `Den Raum ${requested} gibt es nicht (mehr). Es wurde eine neue Tafel eröffnet.`;
+        $("notice").hidden = false;
+      }
       localStorage.setItem(ROOM_KEY, msg.room);
       $("code").textContent = msg.room;
       $("footerCode").textContent = msg.room;
@@ -38,4 +51,10 @@ const host = new ToolHost($("tools"), "tafel", conn, {
 $("fullscreen").addEventListener("click", () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.();
+});
+
+$("takeOver").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const code = $("takeOverCode").value.trim().toUpperCase();
+  if (code) location.assign(`/tafel?raum=${encodeURIComponent(code)}`);
 });

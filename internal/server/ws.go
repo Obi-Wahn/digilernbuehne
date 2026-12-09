@@ -43,6 +43,7 @@ type welcome struct {
 	Room     string     `json:"room"`
 	ClientID string     `json:"clientId"`
 	JoinURL  string     `json:"joinUrl"`
+	BoardURL string     `json:"boardUrl"`
 }
 
 // wsClient ist ein über WebSocket verbundenes Gerät.
@@ -130,7 +131,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	var rm *room.Room
 	switch h.Role {
 	case tools.RoleBoard:
-		// Die Tafel eröffnet einen Raum oder übernimmt ihren bisherigen.
+		// Die Tafel übernimmt einen bestehenden Raum (ihren bisherigen oder
+		// einen, den die Lehrkraft angelegt hat) oder eröffnet einen neuen.
 		var ok bool
 		if rm, ok = s.hub.Get(h.Room); !ok {
 			rm = s.hub.Create()
@@ -156,7 +158,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{})}
-	wb, _ := json.Marshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code)})
+	wb, _ := json.Marshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code), s.boardURL(r, rm.Code)})
 	if err := conn.Write(ctx, websocket.MessageText, wb); err != nil {
 		return
 	}

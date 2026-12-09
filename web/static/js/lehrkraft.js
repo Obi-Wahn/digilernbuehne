@@ -71,6 +71,18 @@ async function loadRooms() {
       : [h("li", { class: "muted" }, "Noch keine Tafel geöffnet.")]),
   );
 }
+$("newBoard").addEventListener("click", async () => {
+  $("newBoard").disabled = true;
+  $("roomsError").textContent = "";
+  try {
+    const { code } = await api("/api/rooms", { method: "POST" });
+    openRoom(code);
+  } catch (err) {
+    $("roomsError").textContent = err.message;
+  } finally {
+    $("newBoard").disabled = false;
+  }
+});
 $("refreshRooms").addEventListener("click", () => loadRooms().catch(() => {}));
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -90,6 +102,7 @@ function openRoom(code) {
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
   $("toolCards").replaceChildren();
+  $("boardHint").hidden = true;
   lastState = null;
   show("control");
   conn = connect(
@@ -97,6 +110,10 @@ function openRoom(code) {
     {
       onWelcome(msg) {
         $("roomCode").textContent = msg.room;
+        $("hintCode").textContent = msg.room;
+        $("boardUrl").textContent = msg.boardUrl;
+        // Auf demselben Gerät reicht die relative Adresse.
+        $("openHere").href = `/tafel?raum=${encodeURIComponent(msg.room)}`;
       },
       onState: render,
       onStatus(s) {
@@ -144,6 +161,7 @@ function render(st) {
   $("roomCode").textContent = st.room.code;
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
+  $("boardHint").hidden = st.room.boardOnline;
   $("studentCount").textContent = st.room.studentCount;
   const students = st.room.students ?? [];
   $("studentList").replaceChildren(
