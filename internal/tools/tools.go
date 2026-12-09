@@ -111,3 +111,17 @@ func (r *Registry) Infos() []Info {
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
+
+// Student ist ein gerade verbundener Schüler.
+type Student struct {
+	ClientID string
+	Name     string
+}
+
+// StudentAware können Werkzeuge implementieren, die wissen müssen, wer
+// gerade verbunden ist (z. B. Zufallsauswahl, Gruppen). Der Raum ruft
+// SetStudents beim Anlegen sowie bei jedem Beitritt und Verlassen auf.
+// Die Liste ist nach Namen sortiert und liegt nur im Arbeitsspeicher.
+type StudentAware interface {
+	SetStudents([]Student)
+}

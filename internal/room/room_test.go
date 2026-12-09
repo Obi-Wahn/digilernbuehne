@@ -105,3 +105,41 @@ func TestVisibilityAndPermissions(t *testing.T) {
 		t.Fatalf("nach hide: %v", shown)
 	}
 }
+
+// Werkzeuge mit StudentAware kennen immer die gerade verbundenen Schüler.
+type rosterTool struct{ got *[]tools.Student }
+
+func (rosterTool) Info() tools.Info      { return tools.Info{ID: "roster", Name: "Roster"} }
+func (t rosterTool) New() tools.Instance { return &rosterInstance{got: t.got} }
+
+type rosterInstance struct{ got *[]tools.Student }
+
+func (r *rosterInstance) SetStudents(l []tools.Student)                     { *r.got = l }
+func (r *rosterInstance) Handle(tools.Actor, string, json.RawMessage) error { return nil }
+func (r *rosterInstance) View(tools.Actor) any                              { return nil }
+func (r *rosterInstance) Leave(string)                                      {}
+
+func TestStudentAwareGetsRoster(t *testing.T) {
+	var got []tools.Student
+	hub := NewHub(tools.NewRegistry(rosterTool{&got}))
+	r := hub.Create()
+	teacher := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "t"}}
+	bo := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "b", Name: "Bo"}}
+	bo2 := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "b", Name: "Bo"}}
+	alex := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "a", Name: "alex"}}
+	r.Join(teacher) // legt die Instanz an (Lehrkraft sieht alle Werkzeuge)
+	r.Join(bo)
+	r.Join(bo2) // zweiter Tab desselben Schülers
+	r.Join(alex)
+	if len(got) != 2 || got[0].Name != "alex" || got[1].Name != "Bo" {
+		t.Fatalf("Liste: %+v", got)
+	}
+	r.Leave(bo)
+	if len(got) != 2 {
+		t.Fatalf("Bo ist noch mit einem Tab da: %+v", got)
+	}
+	r.Leave(bo2)
+	if len(got) != 1 || got[0].Name != "alex" {
+		t.Fatalf("nach Verlassen: %+v", got)
+	}
+}

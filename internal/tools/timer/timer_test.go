@@ -61,3 +61,67 @@ func TestTimerRejects(t *testing.T) {
 		t.Error("unbekannte Aktion sollte abgelehnt werden")
 	}
 }
+
+func TestStopwatch(t *testing.T) {
+	now := time.Unix(1000, 0)
+	in := Tool{Now: func() time.Time { return now }}.New()
+	for _, s := range []struct{ action, data string }{{"mode", `{"mode":"stoppuhr"}`}, {"start", ""}} {
+		if err := in.Handle(teacher, s.action, json.RawMessage(s.data)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	now = now.Add(30 * time.Second)
+	if err := in.Handle(teacher, "pause", nil); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Hour)
+	if err := in.Handle(teacher, "start", nil); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(15 * time.Second)
+	v := in.View(teacher).(view)
+	if v.Mode != ModeStopwatch || !v.Running || v.ElapsedMs != 45000 || v.StartedAt != time.Unix(1000+3600, 0).UnixMilli() {
+		t.Fatalf("Stoppuhr: %+v", v)
+	}
+	if err := in.Handle(teacher, "reset", nil); err != nil {
+		t.Fatal(err)
+	}
+	if v := in.View(teacher).(view); v.Running || v.ElapsedMs != 0 {
+		t.Fatalf("nach reset: %+v", v)
+	}
+}
+
+func TestUntil(t *testing.T) {
+	now := time.Unix(1000, 0)
+	in := Tool{Now: func() time.Time { return now }}.New()
+	at := now.Add(10 * time.Minute).UnixMilli()
+	data, _ := json.Marshal(map[string]any{"at": at, "label": "Pause"})
+	if err := in.Handle(teacher, "until", data); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(4 * time.Minute)
+	v := in.View(teacher).(view)
+	if v.Mode != ModeUntil || v.TargetAt != at || v.RemainingMs != 6*60000 || v.Label != "Pause" {
+		t.Fatalf("bis Uhrzeit: %+v", v)
+	}
+	past, _ := json.Marshal(map[string]any{"at": now.Add(-time.Minute).UnixMilli()})
+	if err := in.Handle(teacher, "until", past); err == nil {
+		t.Fatal("Zeitpunkt in der Vergangenheit sollte abgelehnt werden")
+	}
+}
+
+func TestOptions(t *testing.T) {
+	in := Tool{}.New()
+	if err := in.Handle(teacher, "options", json.RawMessage(`{"style":"balken","sound":false}`)); err != nil {
+		t.Fatal(err)
+	}
+	if v := in.View(teacher).(view); v.Style != "balken" || v.Sound {
+		t.Fatalf("Optionen: %+v", v)
+	}
+	if err := in.Handle(teacher, "options", json.RawMessage(`{"style":"spirale"}`)); err == nil {
+		t.Fatal("unbekannte Darstellung sollte abgelehnt werden")
+	}
+	if err := in.Handle(teacher, "mode", json.RawMessage(`{"mode":"sanduhr"}`)); err == nil {
+		t.Fatal("unbekannte Art sollte abgelehnt werden")
+	}
+}

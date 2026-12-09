@@ -21,8 +21,14 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/server"
 	"github.com/obi-wahn/digilernbuehne/internal/store"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/arbeitsform"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/aufgabe"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/gruppen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/uhr"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/wuerfel"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/zufall"
 	"github.com/obi-wahn/digilernbuehne/web"
 )
 
@@ -34,6 +40,12 @@ func registry() *tools.Registry {
 	return tools.NewRegistry(
 		timer.Tool{},
 		meldungen.Tool{},
+		zufall.Tool{},
+		gruppen.Tool{},
+		arbeitsform.Tool{},
+		uhr.Tool{},
+		wuerfel.Tool{},
+		aufgabe.Tool{},
 	)
 }
 
