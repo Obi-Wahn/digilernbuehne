@@ -72,6 +72,24 @@ Aktionen:
 
 Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbindet sich der Client nicht neu.
 
+### Bühne: Werkzeuge frei anordnen
+
+Die Werkzeuge liegen auf der Tafel frei auf einer Fläche, der Bühne. Position und Größe sind Anteile der Bühne (0 bis 1), damit das Layout auf jedem Bildschirm gleich aussieht. Das Layout gehört zum Raum und lebt wie alles andere nur im Arbeitsspeicher (`internal/room/layout.go`).
+
+- Solange die Lehrkraft nichts verschiebt, ordnet der Raum die Werkzeuge automatisch in Kacheln an (`"auto":true`). Das erste Verschieben friert diese Anordnung ein, danach gilt sie frei. Neu eingeblendete Werkzeuge suchen sich einen freien Platz, ausgeblendete behalten ihren.
+- Das Raster (grob 12 × 6, mittel 24 × 12, fein 48 × 24) ist ein- und ausschaltbar. Ist es an, rasten Position und Größe auf dem Server ein.
+- Die Reihenfolge in `shown` ist der Stapel: Das zuletzt verschobene Werkzeug liegt oben.
+- Tafel und Lehrkraft erhalten `room.layout` mit `auto`, `grid`, `rects`, `aspect` und `screen`. Schüler erhalten kein Layout, und Layout-Änderungen werden nicht an Schülergeräte geschickt.
+- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`).
+
+```json
+{"type":"action","tool":"","action":"move","data":{"tool":"timer","x":0.5,"y":0,"w":0.25,"h":0.5}}  // Lehrkraft
+{"type":"action","tool":"","action":"front","data":{"tool":"timer"}}                                   // Lehrkraft
+{"type":"action","tool":"","action":"grid","data":{"on":true,"cols":24,"rows":12}}                     // Lehrkraft
+{"type":"action","tool":"","action":"arrange"}                                                         // Lehrkraft: wieder automatisch
+{"type":"action","tool":"","action":"screen","data":{"w":1576,"h":840}}                                // nur Tafel: Größe der Bühne
+```
+
 ## Ein neues Werkzeug hinzufügen
 
 1. **Server-Teil** `internal/tools/<id>/<id>.go` mit einem Typ, der `tools.Tool` erfüllt:

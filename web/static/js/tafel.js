@@ -1,7 +1,8 @@
 // Tafel-Ansicht: Großanzeige ohne Bedienelemente. Solange keine Tafel
 // zugewiesen ist, zeigt sie Datum und Uhrzeit (wartende Anzeige). Danach
 // zeigt sie nur, was die Lehrkraft freigibt.
-import { connect, h, serverNow, tabClientId, ToolHost } from "/js/client.js";
+import { connect, serverNow, tabClientId, ToolHost } from "/js/client.js";
+import { applyLayout, stageSlot } from "/js/buehne.js";
 
 const ROOM_KEY = "dlb-tafel-raum";
 const DISPLAY_KEY = "dlb-tafel-anzeige";
@@ -54,12 +55,14 @@ const conn = connect(
     },
     onWelcome(msg) {
       setStandby(false);
+      lastScreen = "";
       $("notice").hidden = true;
       localStorage.setItem(ROOM_KEY, msg.room);
       $("code").textContent = msg.room;
       $("footerCode").textContent = msg.room;
       $("joinUrl").textContent = msg.joinUrl;
       $("qr").src = `/qr.png?raum=${encodeURIComponent(msg.room)}`;
+      reportScreen();
     },
     onState(st) {
       if (standby) return;
@@ -67,7 +70,9 @@ const conn = connect(
       $("welcome").hidden = shown.length > 0;
       $("students").textContent = st.room.studentCount;
       document.body.dataset.count = shown.length;
-      host.sync(shown, st.tools);
+      const layout = st.room.layout;
+      applyLayout(host, shown, layout);
+      host.sync(shown, st.tools).then(() => applyLayout(host, shown, layout));
     },
     onStatus(s) {
       $("status").textContent = s === "verbunden" ? "" : s === "verbinde" ? "Verbinde …" : "Verbindung getrennt";
@@ -78,8 +83,23 @@ const conn = connect(
   },
 );
 
-const host = new ToolHost($("tools"), "tafel", conn, {
-  wrap: (id, body) => h("section", { class: `board-tool tool-${id}` }, body),
+const host = new ToolHost($("tools"), "tafel", conn, { wrap: stageSlot });
+
+// Die Tafel meldet die Größe ihrer Bühne, damit die Vorschau der Lehrkraft
+// dasselbe Seitenverhältnis und dieselben Schriftgrößen zeigt.
+let lastScreen = "";
+function reportScreen() {
+  if (standby) return;
+  const r = $("tools").getBoundingClientRect();
+  const key = `${Math.round(r.width)}x${Math.round(r.height)}`;
+  if (r.width < 100 || r.height < 100 || key === lastScreen) return;
+  lastScreen = key;
+  conn.action("", "screen", { w: Math.round(r.width), h: Math.round(r.height) });
+}
+let resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(reportScreen, 300);
 });
 
 // ---- Datum und Uhrzeit der wartenden Anzeige ----

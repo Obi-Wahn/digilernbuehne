@@ -44,7 +44,8 @@ type Room struct {
 
 	mu         sync.Mutex
 	tools      map[string]tools.Instance
-	shown      []string // freigegebene Werkzeuge in Anzeigereihenfolge
+	shown      []string // freigegebene Werkzeuge; die letzten liegen oben
+	layout     layout
 	clients    map[Client]struct{}
 	lastActive time.Time
 	created    time.Time
@@ -56,6 +57,7 @@ func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
 		Code:       code,
 		reg:        reg,
 		tools:      map[string]tools.Instance{},
+		layout:     newLayout(),
 		clients:    map[Client]struct{}{},
 		lastActive: now,
 		created:    now,
@@ -111,8 +113,9 @@ func (r *Room) Handle(c Client, m Message) {
 	a := c.Actor()
 
 	var err error
+	layoutOnly := false
 	if m.Tool == "" {
-		err = r.handleRoomLocked(a, m)
+		layoutOnly, err = r.handleRoomLocked(a, m)
 	} else {
 		err = r.handleToolLocked(a, m)
 	}
@@ -120,35 +123,88 @@ func (r *Room) Handle(c Client, m Message) {
 		c.Send(mustJSON(map[string]any{"type": "error", "message": err.Error()}))
 		return
 	}
+	if layoutOnly {
+		// Die Anordnung betrifft nur Tafel und Lehrkraft. Beim Ziehen kommen
+		// viele Nachrichten, die Schülergeräte nicht brauchen.
+		r.broadcastLocked(tools.RoleBoard, tools.RoleTeacher)
+		return
+	}
 	r.broadcastLocked()
 }
 
-func (r *Room) handleRoomLocked(a tools.Actor, m Message) error {
-	if a.Role != tools.RoleTeacher {
-		return tools.ErrForbidden
-	}
+// handleRoomLocked verarbeitet Aktionen, die den Raum selbst betreffen.
+// layoutOnly meldet, dass sich nur die Anordnung geändert hat.
+func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err error) {
 	var p struct {
-		Tool string `json:"tool"`
+		Tool string  `json:"tool"`
+		X    float64 `json:"x"`
+		Y    float64 `json:"y"`
+		W    float64 `json:"w"`
+		H    float64 `json:"h"`
+		On   bool    `json:"on"`
+		Cols int     `json:"cols"`
+		Rows int     `json:"rows"`
 	}
 	if len(m.Data) > 0 {
 		if err := json.Unmarshal(m.Data, &p); err != nil {
-			return errors.New("ungültige Angabe")
+			return false, errors.New("ungültige Angabe")
 		}
+	}
+	// Die Tafel meldet nur ihre Bildschirmgröße, alles andere darf nur die Lehrkraft.
+	if m.Action == "screen" {
+		if a.Role != tools.RoleBoard {
+			return false, tools.ErrForbidden
+		}
+		return true, r.layout.setScreen(p.W, p.H)
+	}
+	if a.Role != tools.RoleTeacher {
+		return false, tools.ErrForbidden
 	}
 	switch m.Action {
 	case "show":
 		if _, ok := r.reg.Get(p.Tool); !ok {
-			return errors.New("unbekanntes Werkzeug")
+			return false, errors.New("unbekanntes Werkzeug")
 		}
 		if !slices.Contains(r.shown, p.Tool) {
+			r.layout.place(p.Tool, r.shown)
 			r.shown = append(r.shown, p.Tool)
 		}
 	case "hide":
 		r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
+	case "move":
+		// Verschieben oder Größe ändern. Das Werkzeug kommt nach vorn.
+		if !slices.Contains(r.shown, p.Tool) {
+			return false, errors.New("dieses Werkzeug ist gerade nicht auf der Tafel")
+		}
+		r.layout.freeze(r.shown)
+		if err := r.layout.set(p.Tool, Rect{p.X, p.Y, p.W, p.H}); err != nil {
+			return false, err
+		}
+		r.toFrontLocked(p.Tool)
+		return true, nil
+	case "front":
+		if !slices.Contains(r.shown, p.Tool) {
+			return false, errors.New("dieses Werkzeug ist gerade nicht auf der Tafel")
+		}
+		r.layout.freeze(r.shown)
+		r.toFrontLocked(p.Tool)
+		return true, nil
+	case "grid":
+		return true, r.layout.setGrid(Grid{On: p.On, Cols: p.Cols, Rows: p.Rows})
+	case "arrange":
+		r.layout.arrange()
+		return true, nil
 	default:
-		return tools.ErrUnknownAction(m.Action)
+		return false, tools.ErrUnknownAction(m.Action)
 	}
-	return nil
+	return false, nil
+}
+
+// toFrontLocked legt ein angezeigtes Werkzeug über alle anderen.
+func (r *Room) toFrontLocked(id string) {
+	if i := slices.Index(r.shown, id); i >= 0 && i != len(r.shown)-1 {
+		r.shown = append(slices.Delete(r.shown, i, i+1), id)
+	}
 }
 
 func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
@@ -223,6 +279,9 @@ type State struct {
 	Room       RoomView       `json:"room"`
 	Tools      map[string]any `json:"tools"`
 	Available  []tools.Info   `json:"available,omitempty"` // nur Lehrkraft
+	// BoardTools ist, was die Tafel gerade zeigt (nur Lehrkraft, für die
+	// Vorschau der Bühne).
+	BoardTools map[string]any `json:"boardTools,omitempty"`
 }
 
 // RoomView enthält die raumweiten Angaben.
@@ -231,6 +290,7 @@ type RoomView struct {
 	Shown        []string      `json:"shown"`
 	StudentCount int           `json:"studentCount"`
 	BoardOnline  bool          `json:"boardOnline"`
+	Layout       *LayoutView   `json:"layout,omitempty"`   // nur Tafel und Lehrkraft
 	Students     []StudentInfo `json:"students,omitempty"` // nur Lehrkraft
 	You          *YouInfo      `json:"you,omitempty"`
 }
@@ -274,9 +334,21 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	if st.Room.Shown == nil {
 		st.Room.Shown = []string{}
 	}
+	if a.Role != tools.RoleStudent {
+		st.Room.Layout = r.layout.view(r.shown)
+	}
 
 	visible := r.shown
 	if a.Role == tools.RoleTeacher {
+		st.BoardTools = map[string]any{}
+		boardActor := tools.Actor{Role: tools.RoleBoard}
+		for _, id := range r.shown {
+			if in, err := r.instanceLocked(id); err == nil {
+				if v := in.View(boardActor); v != nil {
+					st.BoardTools[id] = v
+				}
+			}
+		}
 		st.Available = r.reg.Infos()
 		visible = nil
 		for _, info := range st.Available {
@@ -304,8 +376,13 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	return st
 }
 
-func (r *Room) broadcastLocked() {
+// broadcastLocked schickt allen Clients ihren Zustand, oder nur den
+// genannten Rollen.
+func (r *Room) broadcastLocked(only ...tools.Role) {
 	for c := range r.clients {
+		if len(only) > 0 && !slices.Contains(only, c.Actor().Role) {
+			continue
+		}
 		c.Send(mustJSON(r.stateLocked(c.Actor())))
 	}
 }
@@ -421,6 +498,7 @@ func (r *Room) end() {
 	clear(r.clients)
 	clear(r.tools)
 	r.shown = nil
+	r.layout = newLayout()
 }
 
 // endMessage ist die letzte Nachricht an einen Client eines beendeten Raums.

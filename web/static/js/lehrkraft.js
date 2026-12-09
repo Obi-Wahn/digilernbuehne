@@ -1,5 +1,11 @@
 // Lehrkraft-Ansicht: Anmeldung, Raumwahl und Steuerung der Werkzeuge.
 import { connect, h, ToolHost } from "/js/client.js";
+import { StageEditor } from "/js/buehne-editor.js";
+import { stumm } from "/js/klang.js";
+
+// Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
+// aber nur auf die Tafel.
+stumm();
 
 const TOKEN_KEY = "dlb-token";
 const ROOM_KEY = "dlb-lehrkraft-raum";
@@ -8,6 +14,20 @@ const $ = (id) => document.getElementById(id);
 let conn = null;
 let host = null;
 let lastState = null;
+const stage = new StageEditor(
+  {
+    stage: $("stage"),
+    content: $("stageContent"),
+    grid: $("stageGrid"),
+    items: $("stageItems"),
+    empty: $("stageEmpty"),
+    gridOn: $("gridOn"),
+    gridSize: $("gridSize"),
+    arrange: $("arrange"),
+    mode: $("layoutMode"),
+  },
+  () => conn,
+);
 
 function show(section) {
   for (const id of ["login", "rooms", "control"]) $(id).hidden = id !== section;
@@ -177,6 +197,7 @@ function openRoom(code) {
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
   $("toolCards").replaceChildren();
+  stage.reset();
   $("boardHint").hidden = true;
   lastState = null;
   show("control");
@@ -245,6 +266,8 @@ function render(st) {
   $("studentList").replaceChildren(
     ...(students.length ? students.map((s) => h("li", {}, s.name)) : [h("li", { class: "muted" }, "Noch niemand beigetreten.")]),
   );
+
+  stage.update(st);
 
   const infos = Object.fromEntries((st.available ?? []).map((i) => [i.id, i]));
   const ids = (st.available ?? []).map((i) => i.id);

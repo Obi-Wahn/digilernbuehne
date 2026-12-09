@@ -5,6 +5,12 @@
 // Deshalb wird der AudioContext beim ersten Klick vorbereitet.
 
 let ctx = null;
+let muted = false;
+
+/** Schaltet alle Töne dieser Seite ab (z. B. für die Vorschau der Lehrkraft). */
+export function stumm() {
+  muted = true;
+}
 
 function audio() {
   try {
@@ -24,6 +30,7 @@ document.addEventListener("keydown", () => audio());
  * die unterschiedlich schnell ausklingen.
  */
 export function gong({ times = 1, base = 220 } = {}) {
+  if (muted) return;
   const ac = audio();
   if (!ac) return;
   const partials = [
@@ -56,6 +63,7 @@ export function gong({ times = 1, base = 220 } = {}) {
 
 /** Kurzer, heller Ton, z. B. wenn ein Name gezogen wurde. */
 export function ping(freq = 880) {
+  if (muted) return;
   const ac = audio();
   if (!ac) return;
   const t0 = ac.currentTime + 0.02;
