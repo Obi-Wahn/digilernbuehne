@@ -148,9 +148,6 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .teacher-layout aside { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); align-self: start; }
 .student-list, .room-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
 .room-list { gap: .5rem; margin: 1rem 0; }
-.tool-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); align-content: start; }
-.tool-card > header { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; margin-bottom: .75rem; }
-.tool-card.shown { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* Bühne in der Lehrkraft-Ansicht: verkleinertes Abbild der Tafel zum Anordnen. */
 .teacher-main { display: grid; gap: 1rem; align-content: start; min-width: 0; }
 .stage-panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
@@ -177,7 +174,7 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .stage-item:hover, .stage-item:focus-visible, .stage-item.dragging { border-color: var(--accent); background: rgba(31, 111, 235, .12); outline: none; }
 .stage-item.dragging { cursor: grabbing; }
 .stage-label {
-  position: absolute; left: 4px; top: 4px; max-width: calc(100% - 8px);
+  position: absolute; left: 4px; top: 4px; max-width: calc(100% - 40px);
   font-size: .75rem; line-height: 1.2; padding: .1rem .4rem; border-radius: 6px;
   background: rgba(15, 23, 32, .8); color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
@@ -186,8 +183,49 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
   background: linear-gradient(135deg, transparent 50%, var(--accent) 50%); border-bottom-right-radius: 8px;
 }
 .stage-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #94a3b8; text-align: center; padding: 1rem; }
-.switch { display: flex; align-items: center; gap: .4rem; margin: 0; white-space: nowrap; font-size: .9rem; }
-.switch input { width: auto; margin: 0; }
+.stage-item.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 0 0 4px var(--accent); }
+.stage-remove {
+  position: absolute; right: 4px; top: 4px; width: 28px; height: 28px; padding: 0;
+  display: grid; place-items: center; font-size: .9rem; line-height: 1;
+  border-radius: 50%; border: 0; background: rgba(15, 23, 32, .8); color: #f1f5f9;
+}
+.stage-remove:hover { background: var(--help); }
+.stage-help { margin: .5rem 0 0; }
+
+/* Werkzeugleiste über der Bühne: ein Symbol je Werkzeug. */
+.toolbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .75rem; }
+.tool-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem;
+  min-width: 4.6rem; min-height: 3.6rem; padding: .35rem .5rem; font-size: .8rem; line-height: 1.1;
+}
+.tool-btn .symbol { width: 1.6rem; height: 1.6rem; }
+.tool-btn.on { background: #ddf4ff; border-color: var(--accent); color: #0a3069; }
+.tool-btn.open { box-shadow: 0 0 0 2px var(--accent); }
+.symbol { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.symbol .filled { fill: currentColor; stroke: none; }
+.symbol-letter { fill: currentColor; stroke: none; font-size: 15px; font-weight: 700; }
+
+/* Schwebendes Einstellungsfenster eines Werkzeugs. */
+.tool-panel {
+  position: fixed; z-index: 50; left: 0; top: 0;
+  width: min(24rem, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 32, .25), 0 2px 6px rgba(15, 23, 32, .12);
+  padding: .75rem 1rem 1rem;
+}
+.tool-panel > header { display: flex; align-items: flex-start; gap: .5rem; }
+.tool-panel-head { flex: 1; min-width: 0; }
+.tool-panel-head h2 { margin: .2rem 0 .1rem; }
+.tool-panel-head p { margin: 0; }
+.tool-panel-actions { margin: .5rem 0 .75rem; }
+.icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; font-size: 1.1rem; flex: none; }
+@media (max-width: 700px) {
+  .tool-panel {
+    left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto;
+    max-height: 60vh; border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .tool-btn { min-width: 4rem; }
+}
 
 /* Schüler */
 .student-tools { display: grid; gap: 1rem; padding: 1rem; max-width: 36rem; margin: 0 auto; }

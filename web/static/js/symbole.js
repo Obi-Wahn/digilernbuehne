@@ -1,0 +1,93 @@
+// Selbst gezeichnete Symbole für die Werkzeugleiste der Lehrkraft.
+// Jedes Symbol ist eine Liste einfacher SVG-Formen in einem 24×24-Raster,
+// gezeichnet mit der Textfarbe (currentColor).
+
+const NS = "http://www.w3.org/2000/svg";
+
+// [Form, Attribute]; "fill" in den Attributen füllt die Form statt sie nur zu umranden.
+const SYMBOLE = {
+  // Zufallsauswahl: zwei sich kreuzende Pfeile
+  zufall: [
+    ["path", { d: "M3 7h4c4 0 6 10 10 10h4" }],
+    ["path", { d: "M3 17h4c4 0 6-10 10-10h4" }],
+    ["path", { d: "M18 4l3 3-3 3" }],
+    ["path", { d: "M18 14l3 3-3 3" }],
+  ],
+  // Gruppen: drei Köpfe mit Schultern
+  gruppen: [
+    ["circle", { cx: 12, cy: 7, r: 3 }],
+    ["path", { d: "M6.5 19c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6" }],
+    ["circle", { cx: 5, cy: 9.5, r: 2.2 }],
+    ["path", { d: "M1.5 18c0-2.5 1.5-4.5 3.5-4.5" }],
+    ["circle", { cx: 19, cy: 9.5, r: 2.2 }],
+    ["path", { d: "M22.5 18c0-2.5-1.5-4.5-3.5-4.5" }],
+  ],
+  // Arbeitsform/Ampel: Ampelgehäuse mit drei Lampen
+  arbeitsform: [
+    ["rect", { x: 7, y: 2, width: 10, height: 20, rx: 3 }],
+    ["circle", { cx: 12, cy: 7, r: 2, fill: true }],
+    ["circle", { cx: 12, cy: 12, r: 2 }],
+    ["circle", { cx: 12, cy: 17, r: 2 }],
+  ],
+  // Uhr: Zifferblatt mit zwei Zeigern
+  uhr: [
+    ["circle", { cx: 12, cy: 12, r: 9.5 }],
+    ["path", { d: "M12 6.5V12l3.5 2.5" }],
+  ],
+  // Timer: Stoppuhr mit Knopf oben
+  timer: [
+    ["circle", { cx: 12, cy: 13.5, r: 8 }],
+    ["path", { d: "M10 2.5h4M12 2.5v3" }],
+    ["path", { d: "M12 13.5l3-3" }],
+    ["path", { d: "M19 5.5l1.5 1.5" }],
+  ],
+  // Würfel: Fläche mit fünf Augen
+  wuerfel: [
+    ["rect", { x: 3, y: 3, width: 18, height: 18, rx: 4 }],
+    ["circle", { cx: 8, cy: 8, r: 1.4, fill: true }],
+    ["circle", { cx: 16, cy: 8, r: 1.4, fill: true }],
+    ["circle", { cx: 12, cy: 12, r: 1.4, fill: true }],
+    ["circle", { cx: 8, cy: 16, r: 1.4, fill: true }],
+    ["circle", { cx: 16, cy: 16, r: 1.4, fill: true }],
+  ],
+  // Aufgabe: Blatt mit Zeilen
+  aufgabe: [
+    ["path", { d: "M6 2.5h8.5L19 7v14.5H6z" }],
+    ["path", { d: "M14.5 2.5V7H19" }],
+    ["path", { d: "M9 11h7M9 14.5h7M9 18h4.5" }],
+  ],
+  // Meldungen: Sprechblase mit Ausrufezeichen
+  meldungen: [
+    ["path", { d: "M4 4h16a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 20 17h-9l-5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 4 4z" }],
+    ["path", { d: "M12 7.5v4.5" }],
+    ["circle", { cx: 12, cy: 14.3, r: 1, fill: true }],
+  ],
+};
+
+/** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */
+export function symbol(id) {
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "symbol");
+  svg.setAttribute("aria-hidden", "true");
+  const shapes = SYMBOLE[id];
+  if (!shapes) {
+    const t = document.createElementNS(NS, "text");
+    t.setAttribute("x", "12");
+    t.setAttribute("y", "17");
+    t.setAttribute("text-anchor", "middle");
+    t.setAttribute("class", "symbol-letter");
+    t.textContent = (id[0] || "?").toUpperCase();
+    svg.append(t);
+    return svg;
+  }
+  for (const [tag, attrs] of shapes) {
+    const el = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "fill") el.setAttribute("class", "filled");
+      else el.setAttribute(k, String(v));
+    }
+    svg.append(el);
+  }
+  return svg;
+}
