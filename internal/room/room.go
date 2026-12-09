@@ -42,14 +42,17 @@ type Room struct {
 
 	reg *tools.Registry
 
-	mu         sync.Mutex
-	tools      map[string]tools.Instance
-	shown      []string // freigegebene Werkzeuge; die letzten liegen oben
-	layout     layout
-	clients    map[Client]struct{}
-	lastActive time.Time
-	created    time.Time
-	ended      bool
+	mu    sync.Mutex
+	tools map[string]tools.Instance
+	shown []string // freigegebene Werkzeuge; die letzten liegen oben
+	// forStudents: Werkzeuge, die Schüler auch sehen, wenn sie nicht auf der
+	// Tafel liegen (z. B. Zufallsauswahl nur für den gezogenen Schüler).
+	forStudents []string
+	layout      layout
+	clients     map[Client]struct{}
+	lastActive  time.Time
+	created     time.Time
+	ended       bool
 }
 
 func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
@@ -171,6 +174,19 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		}
 	case "hide":
 		r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
+	case "students":
+		// Auf Schülergeräten zeigen, unabhängig von der Tafel.
+		t, ok := r.reg.Get(p.Tool)
+		if !ok {
+			return false, errors.New("unbekanntes Werkzeug")
+		}
+		if !t.Info().StudentView {
+			return false, errors.New("dieses Werkzeug hat keine Schüleransicht")
+		}
+		r.forStudents = slices.DeleteFunc(r.forStudents, func(id string) bool { return id == p.Tool })
+		if p.On {
+			r.forStudents = append(r.forStudents, p.Tool)
+		}
 	case "move":
 		// Verschieben oder Größe ändern. Das Werkzeug kommt nach vorn.
 		if !slices.Contains(r.shown, p.Tool) {
@@ -209,7 +225,9 @@ func (r *Room) toFrontLocked(id string) {
 
 func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
 	// Schüler und Tafel dürfen nur freigegebene Werkzeuge bedienen.
-	if a.Role != tools.RoleTeacher && !slices.Contains(r.shown, m.Tool) {
+	released := slices.Contains(r.shown, m.Tool) ||
+		(a.Role == tools.RoleStudent && slices.Contains(r.forStudents, m.Tool))
+	if a.Role != tools.RoleTeacher && !released {
 		return errors.New("dieses Werkzeug ist gerade nicht freigegeben")
 	}
 	in, err := r.instanceLocked(m.Tool)
@@ -286,8 +304,11 @@ type State struct {
 
 // RoomView enthält die raumweiten Angaben.
 type RoomView struct {
-	Code         string        `json:"code"`
-	Shown        []string      `json:"shown"`
+	Code  string   `json:"code"`
+	Shown []string `json:"shown"`
+	// ForStudents: auch ohne Tafel für Schüler freigegeben (nur Lehrkraft).
+	// Schüler finden diese Werkzeuge direkt in Shown.
+	ForStudents  []string      `json:"forStudents,omitempty"`
 	StudentCount int           `json:"studentCount"`
 	BoardOnline  bool          `json:"boardOnline"`
 	Layout       *LayoutView   `json:"layout,omitempty"`   // nur Tafel und Lehrkraft
@@ -339,7 +360,16 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	}
 
 	visible := r.shown
+	if a.Role == tools.RoleStudent {
+		for _, id := range r.forStudents {
+			if !slices.Contains(st.Room.Shown, id) {
+				st.Room.Shown = append(st.Room.Shown, id)
+			}
+		}
+		visible = st.Room.Shown
+	}
 	if a.Role == tools.RoleTeacher {
+		st.Room.ForStudents = slices.Clone(r.forStudents)
 		st.BoardTools = map[string]any{}
 		boardActor := tools.Actor{Role: tools.RoleBoard}
 		for _, id := range r.shown {
@@ -498,6 +528,7 @@ func (r *Room) end() {
 	clear(r.clients)
 	clear(r.tools)
 	r.shown = nil
+	r.forStudents = nil
 	r.layout = newLayout()
 }
 

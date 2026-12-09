@@ -31,10 +31,11 @@ const stage = new StageEditor(
   { onSelect: (id) => openPanel(id), onPlace: () => placePanel() },
 );
 
-// Werkzeuge mit Aufgaben für die Lehrkraft (z. B. Gruppen bilden, Meldungen
-// lesen): Ein Klick in der Werkzeugleiste öffnet nur die Einstellungen, auch
-// wenn das Werkzeug nicht auf der Tafel liegt.
-const SETTINGS_ONLY = new Set(["gruppen", "meldungen"]);
+// Werkzeuge, die auch ohne Tafel etwas tun (Gruppen bilden, Meldungen lesen,
+// einen Namen nur für sich ziehen): Ein Klick in der Werkzeugleiste öffnet nur
+// die Einstellungen. Im Fenster lassen sie sich auch ohne Tafel für die
+// Schülergeräte freigeben.
+const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "zufall"]);
 
 function show(section) {
   for (const id of ["login", "rooms", "control"]) $(id).hidden = id !== section;
@@ -293,6 +294,7 @@ function render(st) {
 }
 
 const isShown = (id) => !!lastState?.room.shown.includes(id);
+const isForStudents = (id) => !!lastState?.room.forStudents?.includes(id);
 
 // ---- Werkzeugleiste ----
 let pendingOpen = null;
@@ -314,6 +316,7 @@ function renderToolbar(st) {
   for (const btn of bar.children) {
     const id = btn.dataset.tool;
     const on = st.room.shown.includes(id);
+    btn.classList.toggle("students", !on && isForStudents(id));
     const name = available.find((i) => i.id === id)?.name ?? id;
     btn.classList.toggle("on", on);
     btn.classList.toggle("open", panel.id === id);
@@ -380,7 +383,13 @@ function updatePanelHead() {
   $("toolPanelDesc").textContent = info?.description ?? "";
   $("toolPanelToggle").textContent = isShown(id) ? "Von der Tafel nehmen" : "Auf die Tafel legen";
   $("toolPanelToggle").classList.toggle("primary", !isShown(id));
+  $("toolPanelStudentsRow").hidden = !(SETTINGS_ONLY.has(id) && info?.studentView);
+  $("toolPanelStudents").checked = isForStudents(id);
 }
+
+$("toolPanelStudents").addEventListener("change", (e) => {
+  if (panel.id) conn.action("", "students", { tool: panel.id, on: e.target.checked });
+});
 
 $("toolPanelToggle").addEventListener("click", () => {
   const id = panel.id;

@@ -80,7 +80,9 @@ Die Werkzeuge liegen auf der Tafel frei auf einer Fläche, der Bühne. Position 
 - Das Raster (grob 12 × 6, mittel 24 × 12, fein 48 × 24) ist ein- und ausschaltbar. Ist es an, rasten Position und Größe auf dem Server ein.
 - Die Reihenfolge in `shown` ist der Stapel: Das zuletzt verschobene Werkzeug liegt oben.
 - Tafel und Lehrkraft erhalten `room.layout` mit `auto`, `grid`, `rects`, `aspect` und `screen`. Schüler erhalten kein Layout, und Layout-Änderungen werden nicht an Schülergeräte geschickt.
-- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`). Ein Klick auf ein Werkzeug öffnet daneben ein schwebendes Fenster mit seinen Einstellungen (dem Lehrkraft-Teil des Werkzeugs). Alle Lehrkraft-Teile bleiben dafür eingebunden, das Fenster zeigt nur das gewählte. Gruppen und Meldungen lassen sich auch einstellen, wenn sie nicht auf der Tafel liegen.
+- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`). Ein Klick auf ein Werkzeug öffnet daneben ein schwebendes Fenster mit seinen Einstellungen (dem Lehrkraft-Teil des Werkzeugs). Alle Lehrkraft-Teile bleiben dafür eingebunden, das Fenster zeigt nur das gewählte. Gruppen, Meldungen und Zufallsauswahl lassen sich auch einstellen, wenn sie nicht auf der Tafel liegen.
+
+Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schülergeräte freigeben (Raum-Aktion `students` mit `{"tool":"zufall","on":true}`). Dann zieht sie zum Beispiel einen Namen nur für sich, und nur der gezogene Schüler sieht „Du bist dran“. Schüler finden solche Werkzeuge direkt in `room.shown`, die Lehrkraft zusätzlich in `room.forStudents`. Die Tafel sieht davon nichts.
 
 ```json
 {"type":"action","tool":"","action":"move","data":{"tool":"timer","x":0.5,"y":0,"w":0.25,"h":0.5}}  // Lehrkraft
