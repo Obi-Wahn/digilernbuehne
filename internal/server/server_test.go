@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -369,5 +370,53 @@ func TestCleanName(t *testing.T) {
 		if got := cleanName(in); got != want {
 			t.Errorf("cleanName(%q) = %q, erwartet %q", in, got, want)
 		}
+	}
+}
+
+func TestBackgroundImage(t *testing.T) {
+	ts := newTestServer(t)
+	token, _ := login(t, ts, "1234")
+	var created map[string]string
+	apiCall(t, ts, token, http.MethodPost, "/api/rooms", "", &created)
+	code := created["code"]
+	board := dial(t, ts, map[string]any{"role": "tafel", "room": code})
+	board.until(func(m map[string]any) bool { return m["type"] == "state" })
+	path := "/api/rooms/" + code + "/hintergrund"
+	png := "\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 64)
+
+	if st := apiCall(t, ts, "falsch", http.MethodPost, path, png, nil); st != http.StatusUnauthorized {
+		t.Fatalf("ohne Anmeldung hochgeladen: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodPost, path, "<svg></svg>", nil); st != http.StatusBadRequest {
+		t.Fatalf("falscher Dateityp: %d", st)
+	}
+	big := "\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 3<<20)
+	if st := apiCall(t, ts, token, http.MethodPost, path, big, nil); st != http.StatusRequestEntityTooLarge {
+		t.Fatalf("zu groß: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodPost, path, png, nil); st != http.StatusNoContent {
+		t.Fatalf("hochladen: %d", st)
+	}
+	m := board.until(func(m map[string]any) bool {
+		bg, _ := m["room"].(map[string]any)["background"].(map[string]any)
+		return bg != nil && bg["image"] != nil
+	})
+	url := m["room"].(map[string]any)["background"].(map[string]any)["image"].(string)
+	res, err := http.Get(ts.URL + url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/png" || string(body) != png {
+		t.Fatalf("Bild abrufen: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+
+	// Mit „Tafel beenden“ ist das Bild weg.
+	apiCall(t, ts, token, http.MethodDelete, "/api/rooms/"+code, "", nil)
+	res, _ = http.Get(ts.URL + url)
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotFound {
+		t.Fatalf("nach dem Beenden noch abrufbar: %d", res.StatusCode)
 	}
 }

@@ -2,7 +2,7 @@
 // zugewiesen ist, zeigt sie Datum und Uhrzeit (wartende Anzeige). Danach
 // zeigt sie nur, was die Lehrkraft freigibt.
 import { connect, serverNow, tabClientId, ToolHost } from "/js/client.js";
-import { applyLayout, stageSlot } from "/js/buehne.js";
+import { applyBackground, applyLayout, stageSlot } from "/js/buehne.js";
 
 const ROOM_KEY = "dlb-tafel-raum";
 const DISPLAY_KEY = "dlb-tafel-anzeige";
@@ -25,6 +25,7 @@ function setStandby(on) {
   $("roomInfo").hidden = on;
   if (on) {
     $("welcome").hidden = true;
+    applyBackground(document.body, null);
     host.sync([], {});
     tick();
   }
@@ -70,6 +71,7 @@ const conn = connect(
       $("welcome").hidden = shown.length > 0;
       $("students").textContent = st.room.studentCount;
       document.body.dataset.count = shown.length;
+      applyBackground(document.body, st.room.background);
       const layout = st.room.layout;
       applyLayout(host, shown, layout);
       host.sync(shown, st.tools).then(() => applyLayout(host, shown, layout));

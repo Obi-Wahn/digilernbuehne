@@ -45,19 +45,21 @@
       <button id="endBoard" class="small danger" type="button">Tafel beenden</button>
       <button id="logout2" class="ghost small" type="button">Abmelden</button>
     </header>
-    <section id="boardHint" class="card board-hint" hidden>
-      <h2>Tafel öffnen</h2>
-      <p>Noch ist kein Anzeigegerät verbunden. Schicke die Tafel auf eine wartende Anzeige:</p>
+    <section id="boardHint" class="board-hint" hidden>
+      <strong>Noch keine Tafel verbunden.</strong>
+      <span>Auf Anzeige zeigen:</span>
       <ul id="hintDisplays" class="display-buttons"></ul>
-      <p>Oder öffne auf dem Tafelrechner diesen Link bzw. gib dort den Raumcode <strong id="hintCode">–</strong> ein:</p>
-      <p><code id="boardUrl" class="select-all"></code></p>
-      <p class="row">
-        <a id="openHere" class="button" href="#" target="_blank" rel="noopener">Auf diesem Gerät als Tafel öffnen</a>
-      </p>
+      <span>oder auf dem Tafelrechner Raumcode <strong id="hintCode">–</strong> eingeben bzw.
+        <code id="boardUrl" class="select-all"></code> öffnen.</span>
+      <a id="openHere" class="button small" href="#" target="_blank" rel="noopener">Hier als Tafel öffnen</a>
     </section>
     <div class="teacher-layout">
-      <aside class="panel">
-        <h2>Schüler (<span id="studentCount">0</span>)</h2>
+      <aside class="panel students-panel">
+        <header class="students-head">
+          <h2>Schüler <span class="students-count">(<span id="studentCount">0</span>)</span></h2>
+          <button id="toggleStudents" class="ghost icon-btn small-icon" type="button" aria-expanded="true"
+            aria-controls="studentList" title="Schülerliste einklappen">‹</button>
+        </header>
         <ul id="studentList" class="student-list"></ul>
         <p class="muted small-text">Namen sind frei gewählt und werden nicht gespeichert.</p>
       </aside>
@@ -71,17 +73,20 @@
               <option value="24x12">mittel (24 × 12)</option>
               <option value="48x24">fein (48 × 24)</option>
             </select>
-            <button id="arrange" class="small" type="button">Automatisch anordnen</button>
-            <span id="layoutMode" class="muted small-text"></span>
+            <button id="arrange" class="small" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
+            <button id="bgButton" class="small" type="button" aria-expanded="false" aria-controls="bgPanel">Hintergrund</button>
           </header>
-          <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge"></div>
+          <div class="stage-wrap">
+          <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
           <div id="stage" class="stage">
             <div id="stageContent" class="stage-content page-board"></div>
             <div id="stageGrid" class="stage-grid" hidden></div>
             <div id="stageItems" class="stage-items"></div>
-            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Wähle oben ein Werkzeug aus.</p>
+            <div id="dropGhost" class="drop-ghost" hidden></div>
+            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug aus der Leiste links auf die Bühne oder tippe es an.</p>
           </div>
-          <p class="muted small-text stage-help">Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
+          </div>
+          <p class="muted small-text stage-help">Werkzeuge aus der Leiste auf die Bühne ziehen. Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
             Doppelklick schaltet auf ganze Bühne, ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
             Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
         </section>
@@ -103,6 +108,23 @@
       </label>
     </div>
     <div id="toolPanelBody" class="tool-panel-body"></div>
+  </section>
+  <section id="bgPanel" class="bg-panel" role="dialog" aria-label="Hintergrund der Bühne" hidden>
+    <h2>Hintergrund</h2>
+    <p class="bg-label">Farbe</p>
+    <div id="bgColors" class="swatches"></div>
+    <p class="bg-label">Muster</p>
+    <div id="bgPatterns" class="swatches"></div>
+    <p class="bg-label">Eigenes Bild</p>
+    <div class="row bg-image-row">
+      <label class="button small file-button">Bild wählen …
+        <input id="bgFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+      </label>
+      <button id="bgNoImage" class="small" type="button" hidden>Bild entfernen</button>
+    </div>
+    <p class="muted small-text">PNG, JPEG oder WebP bis 3 MB. Bitte keine Fotos von Personen.
+      Das Bild bleibt nur im Arbeitsspeicher des Servers und ist mit „Tafel beenden“ gelöscht.</p>
+    <p id="bgError" class="error small-text" role="alert"></p>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
 </body>

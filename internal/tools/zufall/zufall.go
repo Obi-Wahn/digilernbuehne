@@ -29,6 +29,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Zufallsauswahl",
 		Description: "Zieht einen Namen aus den gerade verbundenen Schülern. Es wird keine Namensliste gespeichert.",
 		StudentView: true,
+		Size:        [2]float64{8.0 / 24, 4.0 / 12},
 	}
 }
 

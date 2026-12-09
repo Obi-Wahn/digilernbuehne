@@ -49,6 +49,7 @@ type Room struct {
 	// Tafel liegen (z. B. Zufallsauswahl nur für den gezogenen Schüler).
 	forStudents []string
 	layout      layout
+	bg          background
 	clients     map[Client]struct{}
 	lastActive  time.Time
 	created     time.Time
@@ -61,6 +62,7 @@ func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
 		reg:        reg,
 		tools:      map[string]tools.Instance{},
 		layout:     newLayout(),
+		bg:         newBackground(),
 		clients:    map[Client]struct{}{},
 		lastActive: now,
 		created:    now,
@@ -147,6 +149,11 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		On   bool    `json:"on"`
 		Cols int     `json:"cols"`
 		Rows int     `json:"rows"`
+		// At ist die Stelle (linke obere Ecke), an der die Lehrkraft ein
+		// Werkzeug auf die Bühne gezogen hat.
+		At      *[2]float64 `json:"at"`
+		Color   string      `json:"color"`
+		Pattern string      `json:"pattern"`
 	}
 	if len(m.Data) > 0 {
 		if err := json.Unmarshal(m.Data, &p); err != nil {
@@ -165,11 +172,16 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 	}
 	switch m.Action {
 	case "show":
-		if _, ok := r.reg.Get(p.Tool); !ok {
+		t, ok := r.reg.Get(p.Tool)
+		if !ok {
 			return false, errors.New("unbekanntes Werkzeug")
 		}
-		if !slices.Contains(r.shown, p.Tool) {
-			r.layout.place(p.Tool, r.shown)
+		if err := r.layout.place(p.Tool, r.shown, t.Info().SizeOf(), p.At); err != nil {
+			return false, err
+		}
+		if slices.Contains(r.shown, p.Tool) {
+			r.toFrontLocked(p.Tool)
+		} else {
 			r.shown = append(r.shown, p.Tool)
 		}
 	case "hide":
@@ -192,7 +204,6 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		if !slices.Contains(r.shown, p.Tool) {
 			return false, errors.New("dieses Werkzeug ist gerade nicht auf der Tafel")
 		}
-		r.layout.freeze(r.shown)
 		if err := r.layout.set(p.Tool, Rect{p.X, p.Y, p.W, p.H}); err != nil {
 			return false, err
 		}
@@ -202,18 +213,33 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		if !slices.Contains(r.shown, p.Tool) {
 			return false, errors.New("dieses Werkzeug ist gerade nicht auf der Tafel")
 		}
-		r.layout.freeze(r.shown)
 		r.toFrontLocked(p.Tool)
 		return true, nil
 	case "grid":
 		return true, r.layout.setGrid(Grid{On: p.On, Cols: p.Cols, Rows: p.Rows})
 	case "arrange":
-		r.layout.arrange()
+		r.layout.arrange(r.shown, r.sizeOf)
+		return true, nil
+	case "background":
+		if err := r.bg.set(p.Color, p.Pattern); err != nil {
+			return false, err
+		}
+		return true, nil
+	case "noImage":
+		r.bg.clearImage()
 		return true, nil
 	default:
 		return false, tools.ErrUnknownAction(m.Action)
 	}
 	return false, nil
+}
+
+// sizeOf liefert die Standardgröße eines Werkzeugs.
+func (r *Room) sizeOf(id string) [2]float64 {
+	if t, ok := r.reg.Get(id); ok {
+		return t.Info().SizeOf()
+	}
+	return tools.DefaultSize
 }
 
 // toFrontLocked legt ein angezeigtes Werkzeug über alle anderen.
@@ -308,12 +334,13 @@ type RoomView struct {
 	Shown []string `json:"shown"`
 	// ForStudents: auch ohne Tafel für Schüler freigegeben (nur Lehrkraft).
 	// Schüler finden diese Werkzeuge direkt in Shown.
-	ForStudents  []string      `json:"forStudents,omitempty"`
-	StudentCount int           `json:"studentCount"`
-	BoardOnline  bool          `json:"boardOnline"`
-	Layout       *LayoutView   `json:"layout,omitempty"`   // nur Tafel und Lehrkraft
-	Students     []StudentInfo `json:"students,omitempty"` // nur Lehrkraft
-	You          *YouInfo      `json:"you,omitempty"`
+	ForStudents  []string        `json:"forStudents,omitempty"`
+	StudentCount int             `json:"studentCount"`
+	BoardOnline  bool            `json:"boardOnline"`
+	Layout       *LayoutView     `json:"layout,omitempty"`     // nur Tafel und Lehrkraft
+	Background   *BackgroundView `json:"background,omitempty"` // nur Tafel und Lehrkraft
+	Students     []StudentInfo   `json:"students,omitempty"`   // nur Lehrkraft
+	You          *YouInfo        `json:"you,omitempty"`
 }
 
 // StudentInfo beschreibt einen verbundenen Schüler (nur für die Lehrkraft).
@@ -357,6 +384,7 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	}
 	if a.Role != tools.RoleStudent {
 		st.Room.Layout = r.layout.view(r.shown)
+		st.Room.Background = r.bg.view(r.Code)
 	}
 
 	visible := r.shown
@@ -530,6 +558,7 @@ func (r *Room) end() {
 	r.shown = nil
 	r.forStudents = nil
 	r.layout = newLayout()
+	r.bg = newBackground()
 }
 
 // endMessage ist die letzte Nachricht an einen Client eines beendeten Raums.

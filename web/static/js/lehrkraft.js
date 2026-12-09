@@ -3,6 +3,7 @@ import { connect, h, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { symbol } from "/js/symbole.js";
+import { BG_COLORS, BG_PATTERNS, snapRect } from "/js/buehne.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
 // aber nur auf die Tafel.
@@ -25,7 +26,6 @@ const stage = new StageEditor(
     gridOn: $("gridOn"),
     gridSize: $("gridSize"),
     arrange: $("arrange"),
-    mode: $("layoutMode"),
   },
   () => conn,
   { onSelect: (id) => openPanel(id), onPlace: () => placePanel() },
@@ -270,6 +270,7 @@ function render(st) {
 
   renderToolbar(st);
   stage.update(st);
+  if (!$("bgPanel").hidden) renderBgPanel();
 
   const infos = Object.fromEntries((st.available ?? []).map((i) => [i.id, i]));
   const ids = (st.available ?? []).map((i) => i.id);
@@ -306,10 +307,7 @@ function renderToolbar(st) {
   if (existing.size !== available.length || available.some((i) => !existing.has(i.id))) {
     bar.replaceChildren(
       ...available.map((info) =>
-        h("button", { type: "button", class: "tool-btn", "data-tool": info.id, onclick: () => toolbarClick(info.id) },
-          symbol(info.id),
-          h("span", {}, info.name),
-        ),
+        toolButton(info),
       ),
     );
   }
@@ -325,6 +323,93 @@ function renderToolbar(st) {
       ? `${name}: Einstellungen öffnen`
       : on ? `${name}: liegt auf der Tafel, Einstellungen öffnen` : `${name} auf die Tafel legen`;
   }
+}
+
+function toolButton(info) {
+  const btn = h("button", {
+    type: "button", class: "tool-btn", "data-tool": info.id,
+    onclick: () => {
+      // Nach dem Draufziehen kommt noch ein click: den ignorieren.
+      if (btn._dragged) btn._dragged = false;
+      else toolbarClick(info.id);
+    },
+  }, symbol(info.id), h("span", {}, info.name));
+  btn.addEventListener("pointerdown", (e) => startToolDrag(e, info, btn));
+  return btn;
+}
+
+// ---- Werkzeug aus der Leiste auf die Bühne ziehen ----
+// Ein Umriss in Standardgröße folgt dem Zeiger und rastet am Raster ein.
+// Beim Loslassen über der Bühne liegt das Werkzeug genau dort.
+function startToolDrag(e, info, btn) {
+  if (e.button !== 0) return;
+  const id = info.id;
+  const sx = e.clientX;
+  const sy = e.clientY;
+  const ghost = $("dropGhost");
+  let dragging = false;
+  let target = null; // Rechteck auf der Bühne (Anteile) oder null
+
+  const sizeOf = () => {
+    const r = isShown(id) ? stage.layout?.rects[id] : null;
+    if (r) return [r.w, r.h];
+    const s = info.size;
+    return s && s[0] > 0 && s[1] > 0 ? s : [0.25, 1 / 3];
+  };
+  const move = (ev) => {
+    if (!dragging) {
+      if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
+      dragging = true;
+      btn.classList.add("dragging");
+      document.body.classList.add("tool-dragging");
+      try { btn.setPointerCapture(ev.pointerId); } catch {}
+      closePanel();
+    }
+    const box = $("stage").getBoundingClientRect();
+    const inside = ev.clientX >= box.left && ev.clientX <= box.right && ev.clientY >= box.top && ev.clientY <= box.bottom;
+    if (!inside || !stage.layout) {
+      target = null;
+      ghost.hidden = true;
+      return;
+    }
+    const [w, hh] = sizeOf();
+    // Zeiger in der Mitte des Umrisses.
+    const x = (ev.clientX - box.left) / box.width - w / 2;
+    const y = (ev.clientY - box.top) / box.height - hh / 2;
+    target = snapRect({ x, y, w, h: hh }, stage.layout.grid);
+    ghost.hidden = false;
+    ghost.textContent = info.name;
+    ghost.style.left = `${target.x * 100}%`;
+    ghost.style.top = `${target.y * 100}%`;
+    ghost.style.width = `${target.w * 100}%`;
+    ghost.style.height = `${target.h * 100}%`;
+  };
+  const end = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", cancel);
+    ghost.hidden = true;
+    btn.classList.remove("dragging");
+    document.body.classList.remove("tool-dragging");
+    if (!dragging) return;
+    btn._dragged = true;
+    setTimeout(() => (btn._dragged = false), 0);
+    if (!target) return;
+    if (isShown(id)) {
+      conn.action("", "move", { tool: id, ...target });
+      openPanel(id);
+    } else {
+      pendingOpen = id;
+      conn.action("", "show", { tool: id, at: [target.x, target.y] });
+    }
+  };
+  const cancel = () => {
+    target = null;
+    end();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", cancel);
 }
 
 function toolbarClick(id) {
@@ -410,8 +495,15 @@ document.addEventListener("pointerdown", (e) => {
   if (e.target.closest("#toolPanel, .stage-item, #toolbar")) return;
   closePanel();
 }, true);
+document.addEventListener("pointerdown", (e) => {
+  if (!$("bgPanel").hidden && !e.target.closest("#bgPanel, #bgButton")) closeBgPanel();
+}, true);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && panel.id) {
+  if (e.key === "Escape" && !$("bgPanel").hidden) {
+    e.preventDefault();
+    closeBgPanel();
+    $("bgButton").focus();
+  } else if (e.key === "Escape" && panel.id) {
     e.preventDefault();
     closePanel({ focus: true });
   }
@@ -462,6 +554,107 @@ function placePanel() {
   el.style.left = `${Math.round(pos[0])}px`;
   el.style.top = `${Math.round(pos[1])}px`;
 }
+
+// ---- Hintergrund der Bühne ----
+$("bgColors").replaceChildren(
+  ...BG_COLORS.map(([key, name]) =>
+    h("button", { type: "button", class: "swatch", "data-bg": key, title: name, "aria-label": name, onclick: () => sendBackground({ color: key }) }),
+  ),
+);
+$("bgPatterns").replaceChildren(
+  ...BG_PATTERNS.map(([key, name]) =>
+    h("button", { type: "button", class: "swatch pattern", "data-bg": "hellgrau", "data-pattern": key, title: name, onclick: () => sendBackground({ pattern: key }) },
+      h("span", {}, name)),
+  ),
+);
+
+function currentBackground() {
+  return lastState?.room.background ?? { color: "dunkel", pattern: "" };
+}
+
+function sendBackground(change) {
+  const bg = { ...currentBackground(), ...change };
+  conn.action("", "background", { color: bg.color, pattern: bg.pattern || "" });
+  // Farbe oder Muster gewählt: ein eigenes Bild würde sie verdecken.
+  if (currentBackground().image) conn.action("", "noImage");
+}
+
+function renderBgPanel() {
+  const bg = currentBackground();
+  for (const b of $("bgColors").children) {
+    b.classList.toggle("chosen", !bg.image && b.dataset.bg === bg.color);
+    b.setAttribute("aria-pressed", String(!bg.image && b.dataset.bg === bg.color));
+  }
+  for (const b of $("bgPatterns").children) {
+    b.classList.toggle("chosen", !bg.image && b.dataset.pattern === (bg.pattern || ""));
+    b.setAttribute("aria-pressed", String(!bg.image && b.dataset.pattern === (bg.pattern || "")));
+  }
+  $("bgNoImage").hidden = !bg.image;
+}
+
+function openBgPanel() {
+  closePanel();
+  const el = $("bgPanel");
+  el.hidden = false;
+  $("bgButton").setAttribute("aria-expanded", "true");
+  $("bgError").textContent = "";
+  renderBgPanel();
+  const a = $("bgButton").getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  if (window.matchMedia("(max-width: 700px)").matches) {
+    el.style.left = "";
+    el.style.top = "";
+    return;
+  }
+  el.style.left = `${Math.round(Math.min(Math.max(8, a.left), vw - el.offsetWidth - 8))}px`;
+  el.style.top = `${Math.round(Math.min(a.bottom + 8, window.innerHeight - el.offsetHeight - 8))}px`;
+}
+
+function closeBgPanel() {
+  $("bgPanel").hidden = true;
+  $("bgButton").setAttribute("aria-expanded", "false");
+}
+
+$("bgButton").addEventListener("click", () => ($("bgPanel").hidden ? openBgPanel() : closeBgPanel()));
+$("bgNoImage").addEventListener("click", () => conn.action("", "noImage"));
+$("bgFile").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  $("bgError").textContent = "";
+  if (file.size > 3 * 1024 * 1024) {
+    $("bgError").textContent = "Das Bild ist zu groß (höchstens 3 MB).";
+    return;
+  }
+  try {
+    const res = await fetch(`/api/rooms/${encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "")}/hintergrund`, {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream", Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}` },
+      body: file,
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || "Hochladen fehlgeschlagen");
+    }
+  } catch (err) {
+    $("bgError").textContent = err.message;
+  }
+});
+
+// ---- Schülerliste einklappen ----
+const COLLAPSE_KEY = "dlb-schuelerliste-eingeklappt";
+function setStudentsCollapsed(on) {
+  document.querySelector(".teacher-layout").classList.toggle("students-collapsed", on);
+  $("toggleStudents").setAttribute("aria-expanded", String(!on));
+  $("toggleStudents").textContent = on ? "›" : "‹";
+  $("toggleStudents").title = on ? "Schülerliste ausklappen" : "Schülerliste einklappen";
+  localStorage.setItem(COLLAPSE_KEY, on ? "1" : "");
+  stage.fit();
+}
+$("toggleStudents").addEventListener("click", () =>
+  setStudentsCollapsed(!document.querySelector(".teacher-layout").classList.contains("students-collapsed")),
+);
+setStudentsCollapsed(!!localStorage.getItem(COLLAPSE_KEY));
 
 let toastTimer;
 function alertToast(msg) {

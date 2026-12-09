@@ -10,9 +10,9 @@ import (
 // und Größe eines Werkzeugs werden als Anteil der Bühne angegeben (0 bis 1),
 // damit das Layout auf jeder Bildschirmgröße gleich aussieht.
 //
-// Solange die Lehrkraft nichts verschiebt, ordnet der Raum die Werkzeuge
-// automatisch in Kacheln an. Sobald sie ein Werkzeug verschiebt oder in der
-// Größe ändert, wird das aktuelle Layout eingefroren und gilt frei.
+// Die Lehrkraft legt die Werkzeuge frei ab. Ein neues Werkzeug bekommt seine
+// Standardgröße und den ersten freien Platz oder die Stelle, an der sie es
+// auf die Bühne gezogen hat.
 
 // Rect ist Position und Größe eines Werkzeugs auf der Bühne.
 type Rect struct {
@@ -46,7 +46,6 @@ const (
 // LayoutView ist der Teil des Zustands, den Tafel und Lehrkraft für die
 // Anordnung brauchen.
 type LayoutView struct {
-	Auto   bool            `json:"auto"`
 	Grid   Grid            `json:"grid"`
 	Rects  map[string]Rect `json:"rects"`
 	Aspect float64         `json:"aspect"`
@@ -56,7 +55,6 @@ type LayoutView struct {
 }
 
 type layout struct {
-	manual bool
 	grid   Grid
 	rects  map[string]Rect // auch für ausgeblendete Werkzeuge, damit sie an ihren Platz zurückkehren
 	aspect float64
@@ -69,39 +67,28 @@ func newLayout() layout {
 
 // view liefert die Rechtecke aller angezeigten Werkzeuge.
 func (l *layout) view(shown []string) *LayoutView {
-	v := &LayoutView{Auto: !l.manual, Grid: l.grid, Rects: map[string]Rect{}, Aspect: round(l.aspect), Screen: l.screen}
-	if l.manual {
-		for _, id := range shown {
-			if r, ok := l.rects[id]; ok {
-				v.Rects[id] = r
-			}
+	v := &LayoutView{Grid: l.grid, Rects: map[string]Rect{}, Aspect: round(l.aspect), Screen: l.screen}
+	for _, id := range shown {
+		if r, ok := l.rects[id]; ok {
+			v.Rects[id] = r
 		}
-	} else {
-		v.Rects = autoRects(shown, l.aspect)
 	}
 	return v
 }
 
-// freeze übernimmt die automatische Anordnung als freies Layout.
-func (l *layout) freeze(shown []string) {
-	if l.manual {
-		return
-	}
-	l.manual = true
-	clear(l.rects)
-	for id, r := range autoRects(shown, l.aspect) {
-		l.rects[id] = l.snap(r)
-	}
-}
-
-// place sucht für ein neu angezeigtes Werkzeug einen Platz, falls es noch
-// keinen hat. others sind die bereits angezeigten Werkzeuge.
-func (l *layout) place(id string, others []string) {
-	if !l.manual {
-		return
+// place gibt einem neu angezeigten Werkzeug einen Platz in seiner
+// Standardgröße size: an der Stelle at (linke obere Ecke), sonst den alten
+// Platz, sonst den ersten freien. others sind die bereits angezeigten Werkzeuge.
+func (l *layout) place(id string, others []string, size [2]float64, at *[2]float64) error {
+	if at != nil {
+		if !finite(at[0], at[1]) {
+			return errors.New("ungültige Position")
+		}
+		l.rects[id] = l.snap(Rect{at[0], at[1], size[0], size[1]})
+		return nil
 	}
 	if _, ok := l.rects[id]; ok {
-		return
+		return nil
 	}
 	var taken []Rect
 	for _, o := range others {
@@ -109,34 +96,56 @@ func (l *layout) place(id string, others []string) {
 			taken = append(taken, r)
 		}
 	}
+	l.rects[id] = l.freeSpot(size, taken)
+	return nil
+}
+
+// freeSpot sucht Zeile für Zeile von oben links den ersten Platz der Größe
+// size, der nichts überdeckt. Ist keiner frei, liegt das Werkzeug leicht
+// versetzt in der Mitte.
+func (l *layout) freeSpot(size [2]float64, taken []Rect) Rect {
 	cols, rows := l.grid.Cols, l.grid.Rows
 	if !l.grid.On {
 		cols, rows = 48, 24
 	}
-	for _, size := range [][2]float64{{1.0 / 3, 1.0 / 2}, {1.0 / 4, 1.0 / 3}, {1.0 / 6, 1.0 / 4}} {
-		w := math.Max(1, math.Round(size[0]*float64(cols))) / float64(cols)
-		h := math.Max(1, math.Round(size[1]*float64(rows))) / float64(rows)
-		for y := 0; float64(y)/float64(rows)+h <= 1+1e-9; y++ {
-			for x := 0; float64(x)/float64(cols)+w <= 1+1e-9; x++ {
-				r := Rect{float64(x) / float64(cols), float64(y) / float64(rows), w, h}
-				if !overlapsAny(r, taken) {
-					l.rects[id] = roundRect(r)
-					return
-				}
+	w := math.Min(1, math.Max(1, math.Round(size[0]*float64(cols)))/float64(cols))
+	h := math.Min(1, math.Max(1, math.Round(size[1]*float64(rows)))/float64(rows))
+	for y := 0; float64(y)/float64(rows)+h <= 1+1e-9; y++ {
+		for x := 0; float64(x)/float64(cols)+w <= 1+1e-9; x++ {
+			r := Rect{float64(x) / float64(cols), float64(y) / float64(rows), w, h}
+			if !overlapsAny(r, taken) {
+				return roundRect(r)
 			}
 		}
 	}
-	// Kein freier Platz: leicht versetzt in die Mitte legen.
 	off := float64(len(taken)%5) * 0.03
-	l.rects[id] = l.snap(Rect{0.3 + off, 0.25 + off, 0.4, 0.5})
+	return l.snap(Rect{(1-w)/2 + off, (1-h)/2 + off, w, h})
+}
+
+// arrange legt alle angezeigten Werkzeuge einmal in Standardgröße ohne
+// Überlappung neben- und untereinander. Danach bleiben sie frei verschiebbar.
+func (l *layout) arrange(shown []string, sizeOf func(string) [2]float64) {
+	var taken []Rect
+	for _, id := range shown {
+		r := l.freeSpot(sizeOf(id), taken)
+		l.rects[id] = r
+		taken = append(taken, r)
+	}
+}
+
+func finite(vs ...float64) bool {
+	for _, v := range vs {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return false
+		}
+	}
+	return true
 }
 
 // set setzt Position und Größe eines Werkzeugs.
 func (l *layout) set(id string, r Rect) error {
-	for _, v := range []float64{r.X, r.Y, r.W, r.H} {
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return errors.New("ungültige Position")
-		}
+	if !finite(r.X, r.Y, r.W, r.H) {
+		return errors.New("ungültige Position")
 	}
 	l.rects[id] = l.snap(r)
 	return nil
@@ -154,12 +163,6 @@ func (l *layout) setGrid(g Grid) error {
 		}
 	}
 	return nil
-}
-
-// arrange schaltet zurück auf automatische Anordnung.
-func (l *layout) arrange() {
-	l.manual = false
-	clear(l.rects)
 }
 
 // setScreen merkt sich Größe und Seitenverhältnis der Bühne auf der Tafel.
@@ -188,45 +191,6 @@ func (l *layout) snap(r Rect) Rect {
 	r.X = math.Min(1-r.W, math.Max(0, r.X))
 	r.Y = math.Min(1-r.H, math.Max(0, r.Y))
 	return roundRect(r)
-}
-
-// autoRects verteilt die Werkzeuge in gleich großen Kacheln, Zeile für
-// Zeile. In einer unvollständigen letzten Zeile werden die Kacheln breiter.
-func autoRects(ids []string, aspect float64) map[string]Rect {
-	out := map[string]Rect{}
-	n := len(ids)
-	if n == 0 {
-		return out
-	}
-	rows := autoRows(n, aspect)
-	perRow := (n + rows - 1) / rows
-	h := 1 / float64(rows)
-	for i, id := range ids {
-		row := i / perRow
-		inRow := perRow
-		if row == rows-1 {
-			inRow = n - row*perRow
-		}
-		col := i - row*perRow
-		w := 1 / float64(inRow)
-		out[id] = roundRect(Rect{float64(col) * w, float64(row) * h, w, h})
-	}
-	return out
-}
-
-// autoRows wählt die Zeilenzahl so, dass die Kacheln möglichst wenig von
-// einem Seitenverhältnis von etwa 4:3 abweichen.
-func autoRows(n int, aspect float64) int {
-	best, bestScore := 1, math.Inf(1)
-	for rows := 1; rows <= n; rows++ {
-		cols := (n + rows - 1) / rows
-		tile := aspect * float64(rows) / float64(cols)
-		score := math.Abs(math.Log(tile / (4.0 / 3.0)))
-		if score < bestScore-1e-9 {
-			best, bestScore = rows, score
-		}
-	}
-	return best
 }
 
 func overlapsAny(r Rect, others []Rect) bool {

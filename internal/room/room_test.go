@@ -240,3 +240,52 @@ func TestForStudentsWithoutBoard(t *testing.T) {
 		t.Fatal("unbekanntes Werkzeug hätte abgelehnt werden müssen")
 	}
 }
+
+func TestBackground(t *testing.T) {
+	hub := NewHub(tools.NewRegistry(timer.Tool{}))
+	r := hub.Create()
+	board := &fakeClient{actor: tools.Actor{Role: tools.RoleBoard, ClientID: "board"}}
+	teacher := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "teacher"}}
+	student := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Kim"}}
+	r.Join(board)
+	r.Join(teacher)
+	r.Join(student)
+	bg := func(c *fakeClient) map[string]any {
+		b, _ := c.last(t)["room"].(map[string]any)["background"].(map[string]any)
+		return b
+	}
+	if b := bg(board); b["color"] != "dunkel" || b["pattern"] != nil {
+		t.Fatalf("Standard-Hintergrund: %v", b)
+	}
+	if bg(student) != nil {
+		t.Fatal("Schüler brauchen keinen Hintergrund")
+	}
+	r.Handle(teacher, act("", "background", `{"color":"tafelgruen","pattern":"karo"}`))
+	if b := bg(board); b["color"] != "tafelgruen" || b["pattern"] != "karo" {
+		t.Fatalf("Hintergrund: %v", b)
+	}
+	for _, bad := range []string{`{"color":"#ff0000"}`, `{"color":"weiss","pattern":"url(x)"}`} {
+		r.Handle(teacher, act("", "background", bad))
+		if teacher.last(t)["type"] != "error" {
+			t.Fatalf("%s hätte abgelehnt werden müssen", bad)
+		}
+	}
+	r.Handle(board, act("", "background", `{"color":"weiss"}`))
+	if board.last(t)["type"] != "error" {
+		t.Fatal("nur die Lehrkraft wählt den Hintergrund")
+	}
+
+	if err := r.SetBackgroundImage([]byte("kein Bild")); err == nil {
+		t.Fatal("Text hätte abgelehnt werden müssen")
+	}
+	if err := r.SetBackgroundImage(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 32)...)); err != nil {
+		t.Fatal(err)
+	}
+	if b := bg(board); b["image"] == nil {
+		t.Fatalf("Bild fehlt: %v", b)
+	}
+	r.Handle(teacher, act("", "noImage", ""))
+	if _, _, ok := r.BackgroundImage(); ok || bg(board)["image"] != nil {
+		t.Fatal("Bild hätte entfernt werden müssen")
+	}
+}

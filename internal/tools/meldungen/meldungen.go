@@ -36,6 +36,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Meldungen",
 		Description: "Schüler melden „fertig“ oder „Hilfe“. Die Tafel zeigt nur Anzahlen.",
 		StudentView: true,
+		Size:        [2]float64{6.0 / 24, 3.0 / 12},
 	}
 }
 

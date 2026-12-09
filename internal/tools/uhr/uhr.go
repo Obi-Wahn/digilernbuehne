@@ -30,6 +30,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Uhr und Ablauf",
 		Description: "Analoge oder digitale Uhr mit einfachem Stunden- oder Tagesablauf.",
 		StudentView: true,
+		Size:        [2]float64{6.0 / 24, 5.0 / 12},
 	}
 }
 
