@@ -1,10 +1,18 @@
 name: Release
 
-# Ein Tag wie v0.1.0 erzeugt ein GitHub-Release mit fertigen Programmdateien
-# für alle Plattformen. So kann man die DigiLernbühne ohne Go installieren.
+# Erzeugt ein GitHub-Release mit fertigen Programmdateien für alle
+# Plattformen. So kann man die DigiLernbühne ohne Go installieren.
+#
+# Start entweder per Tag (git push origin v0.1.0) oder ohne Git über
+# GitHub: Actions → Release → „Run workflow“ und Version eintragen.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, z. B. v0.1.0"
+        required: true
 
 permissions:
   contents: write
@@ -12,7 +20,13 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
     steps:
+      - name: Version prüfen
+        run: |
+          echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
+            || { echo "Ungültige Version: $VERSION (erwartet z. B. v0.1.0)"; exit 1; }
       # actions/checkout kommt mit SHA-256-Repositorys nicht zurecht.
       - name: Checkout
         env:
@@ -34,7 +48,7 @@ jobs:
           while read -r os arch arm name; do
             [ "$arm" = "-" ] && arm=""
             GOOS=$os GOARCH=$arch GOARM=$arm go build -trimpath \
-              -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" \
+              -ldflags "-s -w -X main.version=${VERSION}" \
               -o "dist/$name" .
           done <<'LIST'
           linux   amd64 -  digilernbuehne-linux-amd64
@@ -49,5 +63,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" --title "DigiLernbühne $GITHUB_REF_NAME" --generate-notes
+          # Bei Start über „Run workflow“ legt gh das Tag auf dem gebauten Commit an.
+          gh release create "$VERSION" dist/* --target "$(git rev-parse HEAD)" \
+            --repo "$GITHUB_REPOSITORY" --title "DigiLernbühne $VERSION" --generate-notes
