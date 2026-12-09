@@ -16,10 +16,13 @@ export class StageEditor {
   /**
    * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange, mode
    * @param {() => object|null} getConn  aktuelle Verbindung
+   * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben
    */
-  constructor(els, getConn) {
+  constructor(els, getConn, hooks = {}) {
     this.els = els;
     this.getConn = getConn;
+    this.hooks = hooks;
+    this.selected = null;
     this.layout = null;
     this.shown = [];
     this.infos = {};
@@ -28,7 +31,11 @@ export class StageEditor {
     this.before = new Map(); // id -> Rechteck vor „ganze Bühne“
     this.preview = new ToolHost(els.content, "tafel", { action: (...a) => getConn()?.action(...a) }, { wrap: stageSlot });
 
-    new ResizeObserver(() => this.scale()).observe(els.stage);
+    new ResizeObserver(() => {
+      this.scale();
+      this.hooks.onPlace?.();
+    }).observe(els.stage);
+    window.addEventListener("resize", () => this.fit());
     els.gridOn.addEventListener("change", () => this.sendGrid());
     els.gridSize.addEventListener("change", () => this.sendGrid());
     els.arrange.addEventListener("click", () => this.send("arrange"));
@@ -47,6 +54,7 @@ export class StageEditor {
   reset() {
     this.layout = null;
     this.shown = [];
+    this.selected = null;
     this.drag = null;
     this.pending = null;
     this.before.clear();
@@ -73,8 +81,7 @@ export class StageEditor {
     els.empty.hidden = this.shown.length > 0;
 
     els.stage.style.aspectRatio = String(layout.aspect);
-    // Auf flachen Bildschirmen nicht höher als gut die Hälfte des Fensters.
-    els.stage.style.maxWidth = `calc(55vh * ${layout.aspect})`;
+    this.fit();
     this.scale();
 
     const p = this.pending;
@@ -85,6 +92,26 @@ export class StageEditor {
       applyLayout(this.preview, this.shown, this.layout, skip());
     });
     this.renderItems();
+  }
+
+  /** Bühne so groß wie möglich, aber ganz im Fenster sichtbar (Platz für den Hinweis darunter). */
+  fit() {
+    const { stage } = this.els;
+    if (!this.layout || !stage.offsetParent) return;
+    const top = stage.getBoundingClientRect().top + window.scrollY;
+    const free = Math.max(220, window.innerHeight - top - 64);
+    stage.style.maxWidth = `${Math.floor(free * this.layout.aspect)}px`;
+  }
+
+  /** Markiert das Werkzeug, dessen Einstellungen offen sind. */
+  select(id) {
+    this.selected = id;
+    for (const el of this.els.items.children) el.classList.toggle("selected", el.dataset.tool === id);
+  }
+
+  /** Overlay eines Werkzeugs auf der Bühne. */
+  itemEl(id) {
+    return this.els.items.querySelector(`[data-tool="${CSS.escape(id)}"]`);
   }
 
   /** Inhalt in Originalgröße der Tafel zeichnen und verkleinern. */
@@ -120,16 +147,31 @@ export class StageEditor {
       }
       const name = this.infos[id]?.name ?? id;
       el.querySelector(".stage-label").textContent = name;
-      el.setAttribute("aria-label", `${name} verschieben`);
+      el.setAttribute("aria-label", `${name}: Einstellungen und Position`);
+      el.querySelector(".stage-remove").setAttribute("aria-label", `${name} von der Tafel nehmen`);
+      el.classList.toggle("selected", id === this.selected);
       el.style.zIndex = String(i + 1);
       placeSlot(el, this.rectOf(id));
     });
+    this.hooks.onPlace?.();
   }
 
   makeItem(id) {
     const handle = h("div", { class: "stage-resize", title: "Größe ändern" });
-    const el = h("div", { class: "stage-item", "data-tool": id, tabindex: "0", role: "button" }, h("span", { class: "stage-label" }), handle);
-    el.addEventListener("pointerdown", (e) => this.startDrag(e, id, e.target === handle ? "resize" : "move", el));
+    const remove = h("button", {
+      type: "button",
+      class: "stage-remove",
+      title: "Von der Tafel nehmen",
+      onclick: (e) => {
+        e.stopPropagation();
+        this.send("hide", { tool: id });
+      },
+    }, "✕");
+    const el = h("div", { class: "stage-item", "data-tool": id, tabindex: "0", role: "button" }, h("span", { class: "stage-label" }), remove, handle);
+    el.addEventListener("pointerdown", (e) => {
+      if (e.target === remove) return;
+      this.startDrag(e, id, e.target === handle ? "resize" : "move", el);
+    });
     el.addEventListener("dblclick", () => this.toggleFull(id));
     el.addEventListener("keydown", (e) => this.onKey(e, id));
     return el;
@@ -173,7 +215,10 @@ export class StageEditor {
         this.pending = { id, rect: d.rect, until: performance.now() + 1500 };
         this.sendMove(id, d.rect);
       }
-      else if (this.shown.at(-1) !== id) this.send("front", { tool: id });
+      else {
+        if (this.shown.at(-1) !== id) this.send("front", { tool: id });
+        this.hooks.onSelect?.(id);
+      }
     };
     el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", end);
@@ -199,7 +244,8 @@ export class StageEditor {
   /** Zeigt ein Rechteck sofort an, ohne auf den Server zu warten. */
   showLocal(id, r) {
     placeSlot(this.preview.mounted.get(id)?.el, r);
-    placeSlot(this.els.items.querySelector(`[data-tool="${CSS.escape(id)}"]`), r);
+    placeSlot(this.itemEl(id), r);
+    this.hooks.onPlace?.();
   }
 
   toTop(id) {
@@ -227,6 +273,12 @@ export class StageEditor {
   /** Pfeiltasten verschieben, mit Umschalt ändern sie die Größe. */
   onKey(e, id) {
     const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    if (e.target !== e.currentTarget) return;
+    if (e.key === " ") {
+      e.preventDefault();
+      this.hooks.onSelect?.(id);
+      return;
+    }
     if (e.key === "Enter") {
       e.preventDefault();
       this.toggleFull(id);

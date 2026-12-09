@@ -45,7 +45,7 @@
 - Räume leben nur im Arbeitsspeicher. Ist ein Raum zwei Stunden lang leer, wird er verworfen.
 - „Tafel beenden“ (`DELETE /api/rooms/{code}`, nur mit Token) verwirft den Raum sofort samt Werkzeugdaten. Lehrkraft und Schüler werden getrennt, die Tafel erhält `{"type":"ended"}` und wird wieder zur wartenden Anzeige.
 
-Die Lehrkraft gibt Werkzeuge frei („Auf Tafel zeigen“). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
+Die Lehrkraft gibt Werkzeuge frei (Werkzeugleiste über der Bühne, Aktion `show`/`hide`). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
 
 ## Protokoll (WebSocket `/ws`)
 
@@ -80,7 +80,7 @@ Die Werkzeuge liegen auf der Tafel frei auf einer Fläche, der Bühne. Position 
 - Das Raster (grob 12 × 6, mittel 24 × 12, fein 48 × 24) ist ein- und ausschaltbar. Ist es an, rasten Position und Größe auf dem Server ein.
 - Die Reihenfolge in `shown` ist der Stapel: Das zuletzt verschobene Werkzeug liegt oben.
 - Tafel und Lehrkraft erhalten `room.layout` mit `auto`, `grid`, `rects`, `aspect` und `screen`. Schüler erhalten kein Layout, und Layout-Änderungen werden nicht an Schülergeräte geschickt.
-- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`).
+- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`). Ein Klick auf ein Werkzeug öffnet daneben ein schwebendes Fenster mit seinen Einstellungen (dem Lehrkraft-Teil des Werkzeugs). Alle Lehrkraft-Teile bleiben dafür eingebunden, das Fenster zeigt nur das gewählte. Gruppen und Meldungen lassen sich auch einstellen, wenn sie nicht auf der Tafel liegen.
 
 ```json
 {"type":"action","tool":"","action":"move","data":{"tool":"timer","x":0.5,"y":0,"w":0.25,"h":0.5}}  // Lehrkraft

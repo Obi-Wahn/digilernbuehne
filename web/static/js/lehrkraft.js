@@ -2,6 +2,7 @@
 import { connect, h, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
+import { symbol } from "/js/symbole.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
 // aber nur auf die Tafel.
@@ -27,7 +28,13 @@ const stage = new StageEditor(
     mode: $("layoutMode"),
   },
   () => conn,
+  { onSelect: (id) => openPanel(id), onPlace: () => placePanel() },
 );
+
+// Werkzeuge mit Aufgaben für die Lehrkraft (z. B. Gruppen bilden, Meldungen
+// lesen): Ein Klick in der Werkzeugleiste öffnet nur die Einstellungen, auch
+// wenn das Werkzeug nicht auf der Tafel liegt.
+const SETTINGS_ONLY = new Set(["gruppen", "meldungen"]);
 
 function show(section) {
   for (const id of ["login", "rooms", "control"]) $(id).hidden = id !== section;
@@ -196,7 +203,9 @@ function openRoom(code) {
   disarmEnd();
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
-  $("toolCards").replaceChildren();
+  closePanel();
+  $("toolPanelBody").replaceChildren();
+  $("toolbar").replaceChildren();
   stage.reset();
   $("boardHint").hidden = true;
   lastState = null;
@@ -234,23 +243,14 @@ function openRoom(code) {
       },
     },
   );
-  host = new ToolHost($("toolCards"), "lehrkraft", conn, { wrap: toolCard });
+  // Alle Lehrkraft-Teile bleiben eingebunden; das Einstellungsfenster zeigt
+  // nur das gewählte. Die Reihenfolge ist fest, damit der ToolHost nie
+  // umsortiert (das nähme Eingabefeldern den Fokus).
+  host = new ToolHost($("toolPanelBody"), "lehrkraft", conn, { wrap: panelItem });
 }
 
-function toolCard(id, body, info) {
-  const toggle = h("input", {
-    type: "checkbox",
-    onchange: (e) => conn.action("", e.target.checked ? "show" : "hide", { tool: id }),
-  });
-  const card = h("section", { class: "card tool-card", "data-tool": id },
-    h("header", {},
-      h("div", {}, h("h2", {}, info?.name ?? id), h("p", { class: "muted small-text" }, info?.description ?? "")),
-      h("label", { class: "switch" }, toggle, h("span", {}, "Auf Tafel zeigen")),
-    ),
-    body,
-  );
-  card._toggle = toggle;
-  return card;
+function panelItem(id, body) {
+  return h("div", { class: "tool-panel-item", "data-tool": id, hidden: true }, body);
 }
 
 function render(st) {
@@ -267,17 +267,191 @@ function render(st) {
     ...(students.length ? students.map((s) => h("li", {}, s.name)) : [h("li", { class: "muted" }, "Noch niemand beigetreten.")]),
   );
 
+  renderToolbar(st);
   stage.update(st);
 
   const infos = Object.fromEntries((st.available ?? []).map((i) => [i.id, i]));
   const ids = (st.available ?? []).map((i) => i.id);
   host.sync(ids, st.tools, infos).then(() => {
-    for (const card of $("toolCards").children) {
-      const on = st.room.shown.includes(card.dataset.tool);
-      card._toggle.checked = on;
-      card.classList.toggle("shown", on);
-    }
+    if (panel.id) showPanelItem(panel.id);
   });
+
+  // Gerade per Werkzeugleiste auf die Tafel gelegt: Einstellungen öffnen,
+  // sobald es auf der Bühne liegt.
+  if (pendingOpen && stage.shown.includes(pendingOpen)) {
+    const id = pendingOpen;
+    pendingOpen = null;
+    openPanel(id);
+  } else if (panel.id && !isShown(panel.id) && panel.anchor === "item") {
+    // Von der Tafel genommen: Werkzeuge mit Lehrkraft-Aufgaben bleiben offen.
+    if (SETTINGS_ONLY.has(panel.id)) openPanel(panel.id, "button");
+    else closePanel();
+  } else {
+    updatePanelHead();
+    placePanel();
+  }
+}
+
+const isShown = (id) => !!lastState?.room.shown.includes(id);
+
+// ---- Werkzeugleiste ----
+let pendingOpen = null;
+
+function renderToolbar(st) {
+  const bar = $("toolbar");
+  const available = st.available ?? [];
+  const existing = new Map(Array.from(bar.children, (el) => [el.dataset.tool, el]));
+  if (existing.size !== available.length || available.some((i) => !existing.has(i.id))) {
+    bar.replaceChildren(
+      ...available.map((info) =>
+        h("button", { type: "button", class: "tool-btn", "data-tool": info.id, onclick: () => toolbarClick(info.id) },
+          symbol(info.id),
+          h("span", {}, info.name),
+        ),
+      ),
+    );
+  }
+  for (const btn of bar.children) {
+    const id = btn.dataset.tool;
+    const on = st.room.shown.includes(id);
+    const name = available.find((i) => i.id === id)?.name ?? id;
+    btn.classList.toggle("on", on);
+    btn.classList.toggle("open", panel.id === id);
+    btn.setAttribute("aria-pressed", String(on));
+    btn.title = SETTINGS_ONLY.has(id)
+      ? `${name}: Einstellungen öffnen`
+      : on ? `${name}: liegt auf der Tafel, Einstellungen öffnen` : `${name} auf die Tafel legen`;
+  }
+}
+
+function toolbarClick(id) {
+  if (isShown(id)) {
+    if (stage.shown.at(-1) !== id) conn.action("", "front", { tool: id });
+    openPanel(id);
+  } else if (SETTINGS_ONLY.has(id)) {
+    if (panel.id === id) closePanel();
+    else openPanel(id, "button");
+  } else {
+    pendingOpen = id;
+    conn.action("", "show", { tool: id });
+  }
+}
+
+// ---- Schwebendes Einstellungsfenster ----
+// anchor: "item" = neben dem Werkzeug auf der Bühne, "button" = unter dem Symbol.
+const panel = { id: null, anchor: "item" };
+
+function openPanel(id, anchor = isShown(id) ? "item" : "button") {
+  const wasClosed = !panel.id;
+  panel.id = id;
+  panel.anchor = anchor;
+  $("toolPanel").hidden = false;
+  showPanelItem(id);
+  updatePanelHead();
+  stage.select(anchor === "item" ? id : null);
+  for (const btn of $("toolbar").children) btn.classList.toggle("open", btn.dataset.tool === id);
+  placePanel();
+  if (wasClosed) $("toolPanel").scrollTop = 0;
+}
+
+function closePanel({ focus = false } = {}) {
+  const id = panel.id;
+  if (!id) return;
+  panel.id = null;
+  pendingOpen = null;
+  $("toolPanel").hidden = true;
+  stage.select(null);
+  for (const btn of $("toolbar").children) btn.classList.remove("open");
+  if (focus) {
+    const target = (isShown(id) && stage.itemEl(id)) || $("toolbar").querySelector(`[data-tool="${CSS.escape(id)}"]`);
+    target?.focus();
+  }
+}
+
+function showPanelItem(id) {
+  for (const el of $("toolPanelBody").children) el.hidden = el.dataset.tool !== id;
+}
+
+function updatePanelHead() {
+  const id = panel.id;
+  if (!id) return;
+  const info = (lastState?.available ?? []).find((i) => i.id === id);
+  $("toolPanelTitle").textContent = info?.name ?? id;
+  $("toolPanelDesc").textContent = info?.description ?? "";
+  $("toolPanelToggle").textContent = isShown(id) ? "Von der Tafel nehmen" : "Auf die Tafel legen";
+  $("toolPanelToggle").classList.toggle("primary", !isShown(id));
+}
+
+$("toolPanelToggle").addEventListener("click", () => {
+  const id = panel.id;
+  if (!id) return;
+  if (isShown(id)) {
+    conn.action("", "hide", { tool: id });
+  } else {
+    pendingOpen = id;
+    conn.action("", "show", { tool: id });
+  }
+});
+$("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }));
+
+// Klick ins Leere schließt; Klicks aufs Fenster, auf Werkzeuge der Bühne und
+// auf die Werkzeugleiste nicht (die entscheiden selbst).
+document.addEventListener("pointerdown", (e) => {
+  if (!panel.id) return;
+  if (e.target.closest("#toolPanel, .stage-item, #toolbar")) return;
+  closePanel();
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && panel.id) {
+    e.preventDefault();
+    closePanel({ focus: true });
+  }
+});
+window.addEventListener("resize", () => placePanel());
+window.addEventListener("scroll", () => placePanel(), { passive: true });
+
+const NARROW = window.matchMedia("(max-width: 700px)");
+NARROW.addEventListener("change", () => placePanel());
+
+/**
+ * Legt das Fenster neben seinen Anker, ohne dass es aus dem Bildschirm ragt:
+ * neben dem Werkzeug zuerst rechts, dann links, darunter, darüber; unter dem
+ * Symbol zuerst darunter. Passt es nirgends, liegt es innen am Rand.
+ * Auf schmalen Bildschirmen ist es eine Leiste am unteren Rand (nur CSS).
+ */
+function placePanel() {
+  const el = $("toolPanel");
+  if (!panel.id || el.hidden) return;
+  if (NARROW.matches) {
+    el.style.left = "";
+    el.style.top = "";
+    return;
+  }
+  const anchorEl = panel.anchor === "item"
+    ? stage.itemEl(panel.id)
+    : $("toolbar").querySelector(`[data-tool="${CSS.escape(panel.id)}"]`);
+  if (!anchorEl) return;
+  const m = 8;
+  const vw = document.documentElement.clientWidth;
+  const vh = window.innerHeight;
+  const a = anchorEl.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const ph = el.offsetHeight;
+  const clampX = (x) => Math.min(Math.max(m, x), vw - w - m);
+  const clampY = (y) => Math.min(Math.max(m, y), vh - ph - m);
+  const tries = {
+    right: () => (a.right + m + w <= vw - m ? [a.right + m, clampY(a.top)] : null),
+    left: () => (a.left - m - w >= m ? [a.left - m - w, clampY(a.top)] : null),
+    below: () => (a.bottom + m + ph <= vh - m ? [clampX(a.left), a.bottom + m] : null),
+    above: () => (a.top - m - ph >= m ? [clampX(a.left), a.top - m - ph] : null),
+  };
+  const order = panel.anchor === "item" ? ["right", "left", "below", "above"] : ["below", "above", "right", "left"];
+  let pos = null;
+  for (const k of order) if ((pos = tries[k]())) break;
+  // Kein Platz daneben (z. B. Werkzeug über die ganze Bühne): oben rechts im Werkzeug.
+  if (!pos) pos = [clampX(Math.min(a.right, vw) - w - m), clampY(Math.max(a.top, 0) + m)];
+  el.style.left = `${Math.round(pos[0])}px`;
+  el.style.top = `${Math.round(pos[1])}px`;
 }
 
 let toastTimer;

@@ -74,18 +74,30 @@
             <button id="arrange" class="small" type="button">Automatisch anordnen</button>
             <span id="layoutMode" class="muted small-text"></span>
           </header>
+          <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge"></div>
           <div id="stage" class="stage">
             <div id="stageContent" class="stage-content page-board"></div>
             <div id="stageGrid" class="stage-grid" hidden></div>
             <div id="stageItems" class="stage-items"></div>
-            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Schalte unten „Auf Tafel zeigen“ ein.</p>
+            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Wähle oben ein Werkzeug aus.</p>
           </div>
-          <p class="muted small-text">Werkzeug ziehen zum Verschieben, an der Ecke unten rechts ziehen für die Größe,
-            Doppelklick für ganze Bühne. Mit der Tastatur: Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe.</p>
+          <p class="muted small-text stage-help">Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
+            Doppelklick schaltet auf ganze Bühne, ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
+            Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
         </section>
-        <div id="toolCards" class="tool-cards"></div>
       </main>
     </div>
+  </section>
+  <section id="toolPanel" class="tool-panel" role="dialog" aria-labelledby="toolPanelTitle" hidden>
+    <header>
+      <div class="tool-panel-head">
+        <h2 id="toolPanelTitle"></h2>
+        <p id="toolPanelDesc" class="muted small-text"></p>
+      </div>
+      <button id="toolPanelClose" class="ghost icon-btn" type="button" aria-label="Einstellungen schließen" title="Schließen (Esc)">✕</button>
+    </header>
+    <p class="row tool-panel-actions"><button id="toolPanelToggle" class="small" type="button"></button></p>
+    <div id="toolPanelBody" class="tool-panel-body"></div>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
 </body>
