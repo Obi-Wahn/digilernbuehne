@@ -8,6 +8,20 @@
   <script type="module" src="/js/tafel.js"></script>
 </head>
 <body class="page-board">
+  <section id="standby" class="board-standby" hidden>
+    <p id="clock" class="board-clock">--:--</p>
+    <p id="date" class="board-date"></p>
+    <p id="notice" class="board-notice" role="status" hidden></p>
+    <div class="board-standby-info">
+      <p>Anzeige <strong id="displayCode" class="display-code">···</strong></p>
+      <p class="muted">Lehrkraft: unter <strong>/lehrkraft</strong> eine neue Tafel anlegen und diese Anzeige wählen.</p>
+      <form id="takeOver" class="row board-takeover">
+        <span class="muted">Oder Raumcode eingeben:</span>
+        <input id="takeOverCode" placeholder="Raumcode" autocapitalize="characters" autocomplete="off" maxlength="5" aria-label="Raumcode der angelegten Tafel">
+        <button type="submit">Übernehmen</button>
+      </form>
+    </div>
+  </section>
   <section id="welcome" class="board-welcome" hidden>
     <h1>DigiLernbühne</h1>
     <div class="join">
@@ -18,18 +32,11 @@
         <p id="joinUrl" class="muted"></p>
       </div>
     </div>
-    <p class="muted">Lehrkraft: <strong>/lehrkraft</strong> öffnen und diesen Raum wählen.</p>
-    <p id="notice" class="board-notice" role="status" hidden></p>
-    <form id="takeOver" class="row board-takeover">
-      <span class="muted">Tafel schon in der Lehrkraft-Ansicht angelegt?</span>
-      <input id="takeOverCode" placeholder="Raumcode" autocapitalize="characters" autocomplete="off" maxlength="5" aria-label="Raumcode der angelegten Tafel">
-      <button type="submit">Übernehmen</button>
-    </form>
   </section>
   <main id="tools" class="board-tools"></main>
   <footer class="board-footer">
     <span id="status" class="status"></span>
-    <span>Raum <strong id="footerCode">–</strong> · <span id="students">0</span> Schüler</span>
+    <span id="roomInfo" hidden>Raum <strong id="footerCode">–</strong> · <span id="students">0</span> Schüler</span>
     <button id="fullscreen" class="small ghost" type="button">Vollbild</button>
   </footer>
 </body>

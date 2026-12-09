@@ -18,10 +18,13 @@
   </section>
 
   <section id="rooms" class="panel narrow" hidden>
-    <h1>Raum wählen</h1>
-    <p class="row"><button id="newBoard" class="primary" type="button">Neue Tafel anlegen</button></p>
+    <h1>Neue Tafel</h1>
+    <p class="muted">Wartende Anzeigen zeigen Datum, Uhrzeit und einen dreistelligen Anzeigecode.
+      Wähle die Anzeige in deinem Raum, dann erscheint die neue Tafel dort sofort.</p>
+    <ul id="displayList" class="room-list"></ul>
+    <p class="row"><button id="newBoard" type="button">Neue Tafel ohne Anzeige anlegen</button></p>
     <p id="roomsError" class="error" role="alert"></p>
-    <p class="muted">Oder öffne auf dem Tafelrechner <strong>/tafel</strong>. Der Raum erscheint dann hier.</p>
+    <h2>Laufende Tafeln</h2>
     <ul id="roomList" class="room-list"></ul>
     <form id="codeForm" class="row">
       <input id="codeInput" placeholder="Raumcode" autocapitalize="characters" maxlength="5" aria-label="Raumcode">
@@ -43,8 +46,9 @@
     </header>
     <section id="boardHint" class="card board-hint" hidden>
       <h2>Tafel öffnen</h2>
-      <p>Noch ist kein Anzeigegerät verbunden. Öffne auf dem Tafelrechner diesen Link
-        oder gib dort unter <strong>/tafel</strong> den Raumcode <strong id="hintCode">–</strong> ein:</p>
+      <p>Noch ist kein Anzeigegerät verbunden. Schicke die Tafel auf eine wartende Anzeige:</p>
+      <ul id="hintDisplays" class="display-buttons"></ul>
+      <p>Oder öffne auf dem Tafelrechner diesen Link bzw. gib dort den Raumcode <strong id="hintCode">–</strong> ein:</p>
       <p><code id="boardUrl" class="select-all"></code></p>
       <p class="row">
         <a id="openHere" class="button" href="#" target="_blank" rel="noopener">Auf diesem Gerät als Tafel öffnen</a>
@@ -58,7 +62,7 @@
       </aside>
       <main id="toolCards" class="tool-cards"></main>
     </div>
-    <p id="error" class="toast" role="alert" hidden></p>
   </section>
+  <p id="error" class="toast" role="alert" hidden></p>
 </body>
 </html>

@@ -1,12 +1,14 @@
-// Tafel-Ansicht: Großanzeige ohne Bedienelemente. Zeigt nur, was die
-// Lehrkraft freigibt.
-import { connect, h, tabClientId, ToolHost } from "/js/client.js";
+// Tafel-Ansicht: Großanzeige ohne Bedienelemente. Solange keine Tafel
+// zugewiesen ist, zeigt sie Datum und Uhrzeit (wartende Anzeige). Danach
+// zeigt sie nur, was die Lehrkraft freigibt.
+import { connect, h, serverNow, tabClientId, ToolHost } from "/js/client.js";
 
 const ROOM_KEY = "dlb-tafel-raum";
+const DISPLAY_KEY = "dlb-tafel-anzeige";
 const $ = (id) => document.getElementById(id);
 
-// Eine Tafel, die die Lehrkraft angelegt hat, wird per Link
-// (/tafel?raum=CODE) oder durch Eingabe des Raumcodes übernommen.
+// Eine Tafel kann auch per Link (/tafel?raum=CODE) oder durch Eingabe des
+// Raumcodes übernommen werden.
 const params = new URLSearchParams(location.search);
 const requested = (params.get("raum") || "").trim().toUpperCase();
 if (requested) {
@@ -14,14 +16,40 @@ if (requested) {
   history.replaceState(null, "", "/tafel");
 }
 
+let standby = false;
+
+function setStandby(on) {
+  standby = on;
+  $("standby").hidden = !on;
+  $("roomInfo").hidden = on;
+  if (on) {
+    $("welcome").hidden = true;
+    host.sync([], {});
+    tick();
+  }
+}
+
 const conn = connect(
-  () => ({ role: "tafel", room: localStorage.getItem(ROOM_KEY) || "", clientId: tabClientId("dlb-tafel-id") }),
+  () => ({
+    role: "tafel",
+    room: localStorage.getItem(ROOM_KEY) || "",
+    display: localStorage.getItem(DISPLAY_KEY) || "",
+    clientId: tabClientId("dlb-tafel-id"),
+  }),
   {
-    onWelcome(msg) {
-      if (requested && msg.room !== requested) {
-        $("notice").textContent = `Den Raum ${requested} gibt es nicht (mehr). Es wurde eine neue Tafel eröffnet.`;
+    onStandby(msg) {
+      if (requested && localStorage.getItem(ROOM_KEY) === requested) {
+        $("notice").textContent = `Den Raum ${requested} gibt es nicht (mehr).`;
         $("notice").hidden = false;
       }
+      localStorage.removeItem(ROOM_KEY);
+      localStorage.setItem(DISPLAY_KEY, msg.display);
+      $("displayCode").textContent = msg.display;
+      setStandby(true);
+    },
+    onWelcome(msg) {
+      setStandby(false);
+      $("notice").hidden = true;
       localStorage.setItem(ROOM_KEY, msg.room);
       $("code").textContent = msg.room;
       $("footerCode").textContent = msg.room;
@@ -29,6 +57,7 @@ const conn = connect(
       $("qr").src = `/qr.png?raum=${encodeURIComponent(msg.room)}`;
     },
     onState(st) {
+      if (standby) return;
       const shown = st.room.shown.filter((id) => id in st.tools);
       $("welcome").hidden = shown.length > 0;
       $("students").textContent = st.room.studentCount;
@@ -48,13 +77,24 @@ const host = new ToolHost($("tools"), "tafel", conn, {
   wrap: (id, body) => h("section", { class: `board-tool tool-${id}` }, body),
 });
 
-$("fullscreen").addEventListener("click", () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen?.();
-});
+// ---- Datum und Uhrzeit der wartenden Anzeige ----
+const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+function tick() {
+  if (!standby) return;
+  const now = new Date(serverNow());
+  $("clock").textContent = timeFmt.format(now);
+  $("date").textContent = dateFmt.format(now);
+}
+setInterval(tick, 1000);
 
 $("takeOver").addEventListener("submit", (e) => {
   e.preventDefault();
   const code = $("takeOverCode").value.trim().toUpperCase();
   if (code) location.assign(`/tafel?raum=${encodeURIComponent(code)}`);
+});
+
+$("fullscreen").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
 });

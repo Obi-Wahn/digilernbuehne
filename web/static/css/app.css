@@ -94,6 +94,15 @@ label input { display: block; width: 100%; margin-top: .25rem; }
 .board-welcome .join { display: flex; align-items: center; gap: 3rem; }
 .board-welcome img { background: #fff; padding: 12px; border-radius: var(--radius); width: min(40vh, 320px); height: auto; }
 .board-welcome .code { font-size: clamp(3rem, 10vw, 8rem); font-weight: 800; letter-spacing: .15em; margin: 0; font-variant-numeric: tabular-nums; }
+.board-standby {
+  height: calc(100vh - 3rem); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; gap: .5rem;
+}
+.board-standby p { margin: 0; }
+.board-clock { font-size: clamp(5rem, 22vw, 18rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.board-date { font-size: clamp(1.5rem, 4vw, 3rem); color: #cbd5e1; }
+.board-standby-info { margin-top: 3rem; display: grid; gap: .75rem; justify-items: center; color: #94a3b8; }
+.display-code { color: #f1f5f9; font-size: 1.5rem; letter-spacing: .15em; }
 .board-notice { color: #fbbf24; font-size: 1.1rem; margin: 0; }
 .board-takeover { justify-content: center; margin: 0; }
 .board-takeover input { width: 8rem; text-transform: uppercase; background: #1b2633; color: #f1f5f9; border-color: #334155; }
@@ -119,6 +128,9 @@ label input { display: block; width: 100%; margin-top: .25rem; }
 /* Lehrkraft */
 .board-hint { margin: 1rem 1rem 0; border-color: var(--accent); }
 .board-hint p { margin: .4rem 0; }
+.display-buttons { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.card.link.primary-card { border-color: var(--accent); }
+.card.link.primary-card strong { color: var(--accent); }
 .teacher-layout { display: grid; grid-template-columns: 16rem 1fr; gap: 1rem; padding: 1rem; }
 @media (max-width: 760px) { .teacher-layout { grid-template-columns: 1fr; } }
 .teacher-layout aside { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); align-self: start; }

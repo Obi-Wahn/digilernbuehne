@@ -10,8 +10,8 @@ Eine digitale Tafel für den Unterricht, mit Werkzeugen für Unterricht und Clas
 
 | Ansicht | Adresse | Zweck |
 |---|---|---|
-| Tafel | `/tafel` | Großanzeige im Klassenraum. Eröffnet einen Raum (oder übernimmt eine von der Lehrkraft angelegte Tafel) und zeigt Raumcode und QR-Code. Zeigt nur, was die Lehrkraft freigibt. |
-| Lehrkraft | `/lehrkraft` | Steuerung aller Werkzeuge, mit PIN geschützt. Kann direkt eine neue Tafel anlegen. |
+| Tafel | `/tafel` | Großanzeige im Klassenraum. Zeigt Datum, Uhrzeit und einen Anzeigecode, bis die Lehrkraft ihr eine Tafel schickt. Dann Raumcode und QR-Code und nur das, was die Lehrkraft freigibt. |
+| Lehrkraft | `/lehrkraft` | Steuerung aller Werkzeuge, mit PIN geschützt. Legt neue Tafeln an und schickt sie auf eine wartende Anzeige. |
 | Schüler | `/schueler` | Beitritt per Raumcode oder QR-Code mit frei gewähltem Namen oder Kürzel. |
 
 ## Starten
@@ -22,11 +22,11 @@ go run .
 
 Beim ersten Start wird eine sechsstellige PIN für die Lehrkraft erzeugt und angezeigt. Danach im Browser öffnen:
 
-1. Auf dem Tafelrechner `http://<server>:8080/tafel`.
-2. Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft`, die PIN eingeben und den Raum wählen.
+1. Auf dem Tafelrechner `http://<server>:8080/tafel` öffnen. Die Anzeige zeigt Datum, Uhrzeit und einen dreistelligen Anzeigecode.
+2. Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft` öffnen, die PIN eingeben und „Neue Tafel auf Anzeige …“ wählen. Die Tafel erscheint sofort auf der Anzeige.
 3. Schüler scannen den QR-Code oder öffnen `/schueler` und geben den Raumcode ein.
 
-Alternativ legt die Lehrkraft unter `/lehrkraft` mit „Neue Tafel anlegen“ selbst einen Raum an. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt unter `/tafel` den Raumcode ein und klickt „Übernehmen“.
+Eine Tafel lässt sich auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein und klickt „Übernehmen“.
 
 ### Optionen
 
