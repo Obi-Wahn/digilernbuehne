@@ -3,8 +3,10 @@ name: Release
 # Erzeugt ein GitHub-Release mit fertigen Programmdateien für alle
 # Plattformen. So kann man die DigiLernbühne ohne Go installieren.
 #
-# Start entweder per Tag (git push origin v0.1.0) oder ohne Git über
-# GitHub: Actions → Release → „Run workflow“ und Version eintragen.
+# Start entweder über GitHub → Releases → „Draft a new release“ (neues Tag
+# wie v0.2.0, Text eintragen, „Publish release“; die Dateien werden danach
+# angehängt), per Tag (git push origin v0.1.0) oder über
+# Actions → Release → „Run workflow“ und Version eintragen.
 on:
   push:
     tags: ["v*"]
@@ -59,10 +61,16 @@ jobs:
           darwin  amd64 -  digilernbuehne-darwin-amd64
           LIST
           cd dist && sha256sum * > SHA256SUMS.txt && ls -l
-      - name: Release anlegen
+      - name: Release anlegen oder Dateien anhängen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # Bei Start über „Run workflow“ legt gh das Tag auf dem gebauten Commit an.
-          gh release create "$VERSION" dist/* --target "$(git rev-parse HEAD)" \
-            --repo "$GITHUB_REPOSITORY" --title "DigiLernbühne $VERSION" --generate-notes
+          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Release wurde vorher in der GitHub-Oberfläche angelegt: nur die
+            # Programmdateien anhängen, Titel und Beschreibung bleiben unverändert.
+            gh release upload "$VERSION" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            # Bei Start über „Run workflow“ legt gh das Tag auf dem gebauten Commit an.
+            gh release create "$VERSION" dist/* --target "$(git rev-parse HEAD)" \
+              --repo "$GITHUB_REPOSITORY" --title "DigiLernbühne $VERSION" --generate-notes
+          fi
