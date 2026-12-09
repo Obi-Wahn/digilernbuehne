@@ -44,7 +44,7 @@
 - **Schüler** treten mit Code und Namen bei. Steuerzeichen werden entfernt, der Name wird auf 24 Zeichen gekürzt.
 - Räume leben nur im Arbeitsspeicher. Ist ein Raum zwei Stunden lang leer, wird er verworfen.
 
-Die Lehrkraft gibt Werkzeuge frei („Auf Tafel zeigen“). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt zum Beispiel nie Schülernamen.
+Die Lehrkraft gibt Werkzeuge frei („Auf Tafel zeigen“). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
 
 ## Protokoll (WebSocket `/ws`)
 
@@ -80,6 +80,7 @@ Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbind
      - `View(actor)` legt fest, was diese Rolle sieht (`nil` heißt nichts).
      - `Leave(clientID)` löscht die Daten eines Schülers, der gegangen ist.
    - Methoden laufen unter der Sperre des Raums, eigene Mutexe sind also nicht nötig.
+   - Braucht ein Werkzeug die Liste der gerade verbundenen Schüler (wie Zufallsauswahl und Gruppen), erfüllt die Instanz zusätzlich `tools.StudentAware`. Der Raum ruft dann `SetStudents(liste)` beim Anlegen und bei jedem Beitritt und Verlassen auf. Eine gespeicherte Namensliste gibt es nicht.
 2. **In `main.go`** in `registry()` eintragen.
 3. **Browser-Teil** `web/static/tools/<id>.js`:
    ```js
@@ -90,8 +91,9 @@ Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbind
    }
    ```
    `mount` wird einmal aufgerufen und `update` bei jeder Änderung. Eingabefelder bleiben also erhalten.
-4. **Styles** in `web/static/css/app.css` unter einem eigenen Abschnitt ablegen.
-5. **Tests** neben dem Server-Teil schreiben (siehe `timer_test.go`).
+4. **Styles** in `web/static/css/app.css` unter einem eigenen Abschnitt ablegen. Auf der Tafel ist jede Werkzeug-Kachel ein CSS-Container (`container-type: size`), Größen dort also in `cqw`, `cqh` oder `cqmin` angeben, dann passt das Werkzeug in jede Kachelgröße. Wegen der Content-Security-Policy keine `style`-Attribute setzen, sondern `el.style.setProperty(…)`.
+5. **Symbole und Töne** selbst erstellen: Symbole als SVG im Code zeichnen (siehe `arbeitsform.js`, `wuerfel.js`), Töne mit Web Audio erzeugen (`web/static/js/klang.js`). Keine fremden Icon-, Schrift- oder Tondateien.
+6. **Tests** neben dem Server-Teil schreiben (siehe `timer_test.go`).
 
 ## Datenschutz im Überblick
 
@@ -102,7 +104,7 @@ Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbind
 
 ## Nächste Schritte (Vorschläge)
 
-- Weitere Werkzeuge: Zufallsauswahl und Gruppen, Lautstärkeampel, Sitzplan, Whiteboard, Abstimmung.
+- Weitere Werkzeuge: Abstimmung, Stimmungsbarometer, Wortwolke, Punktetafel, Whiteboard, Lautstärke-Messung, Sitzplan.
 - Erreichbarkeit als `tafel.local` per mDNS.
 - Optional HTTPS mit selbst signiertem Zertifikat.
 - Mehrere Lehrkraft-Konten oder eine PIN pro Raum.

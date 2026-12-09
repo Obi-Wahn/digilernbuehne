@@ -62,8 +62,16 @@ go test ./...
 
 | Werkzeug | Tafel | Lehrkraft | Schüler |
 |---|---|---|---|
-| Timer | großer Countdown mit Signalton | einstellen, starten, pausieren | Countdown |
+| Timer | Countdown, Stoppuhr oder „bis Uhrzeit“ als Kreis oder Balken, Gong am Ende | Art wählen, einstellen, starten, pausieren, Gong an/aus | dieselbe Anzeige |
 | Meldungen | nur Anzahlen „fertig“ und „Hilfe“ | Liste mit Namen, abhaken | „Ich bin fertig“ oder „Ich brauche Hilfe“ |
+| Zufallsauswahl | gezogener Name, kurz spannend aufgedeckt | ziehen, „jeder nur einmal pro Runde“, Verlauf | nur „Du bist dran!“ |
+| Gruppen bilden | alle Gruppen mit Farbe und Nummer | nach Anzahl oder Größe bilden, neu mischen, Nachzügler verteilen | nur die eigene Gruppe |
+| Arbeitsform und Ampel | Symbol für Still-, Partner-, Gruppenarbeit oder Gespräch und eine Ampel (Ruhe, Flüstern, Sprechen) | umschalten | dieselbe Anzeige |
+| Uhr und Ablauf | analoge/digitale Uhr, Tagesablauf mit laufendem Abschnitt | Ablauf als Text eingeben | dieselbe Anzeige |
+| Würfel | 1 bis 6 Würfel mit Animation und Summe | würfeln, Anzahl wählen | dieselbe Anzeige |
+| Aufgabe | Überschrift und Aufgabentext in drei Schriftgrößen | Text eingeben, für Schüler freigeben | Aufgabe, wenn freigegeben |
+
+Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler. Es gibt keine gespeicherte Namensliste. Wer den Raum verlässt, verschwindet auch aus Gruppen und Verlauf. Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. Browser spielen Töne meist erst ab, wenn einmal auf die Tafel geklickt wurde (z. B. auf „Vollbild“).
 
 Wie ein neues Werkzeug hinzukommt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
