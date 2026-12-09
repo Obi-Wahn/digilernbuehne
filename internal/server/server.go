@@ -76,6 +76,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/logout", s.handleLogout)
 	s.mux.HandleFunc("GET /api/rooms", s.handleRooms)
 	s.mux.HandleFunc("POST /api/rooms", s.handleCreateRoom)
+	s.mux.HandleFunc("DELETE /api/rooms/{code}", s.handleEndRoom)
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
@@ -162,6 +163,20 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		"boardUrl": s.boardURL(r, rm.Code),
 		"joinUrl":  s.joinURL(r, rm.Code),
 	})
+}
+
+// handleEndRoom beendet eine Tafel. Die Anzeige zeigt danach wieder Datum
+// und Uhrzeit.
+func (s *Server) handleEndRoom(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return
+	}
+	if !s.hub.End(r.PathValue("code")) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) handleDisplays(w http.ResponseWriter, r *http.Request) {

@@ -47,6 +47,11 @@ const conn = connect(
       $("displayCode").textContent = msg.display;
       setStandby(true);
     },
+    onEnded() {
+      // Die Lehrkraft hat die Tafel beendet. Beim automatischen
+      // Neuverbinden meldet sich die Anzeige wieder als wartend.
+      localStorage.removeItem(ROOM_KEY);
+    },
     onWelcome(msg) {
       setStandby(false);
       $("notice").hidden = true;
