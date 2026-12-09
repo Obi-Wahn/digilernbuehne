@@ -61,7 +61,30 @@
         <ul id="studentList" class="student-list"></ul>
         <p class="muted small-text">Namen sind frei gewählt und werden nicht gespeichert.</p>
       </aside>
-      <main id="toolCards" class="tool-cards"></main>
+      <main class="teacher-main">
+        <section id="stagePanel" class="card stage-panel" aria-labelledby="stageTitle">
+          <header>
+            <h2 id="stageTitle">Bühne</h2>
+            <label class="inline"><input id="gridOn" type="checkbox"> Raster</label>
+            <select id="gridSize" aria-label="Rastergröße">
+              <option value="12x6">grob (12 × 6)</option>
+              <option value="24x12">mittel (24 × 12)</option>
+              <option value="48x24">fein (48 × 24)</option>
+            </select>
+            <button id="arrange" class="small" type="button">Automatisch anordnen</button>
+            <span id="layoutMode" class="muted small-text"></span>
+          </header>
+          <div id="stage" class="stage">
+            <div id="stageContent" class="stage-content page-board"></div>
+            <div id="stageGrid" class="stage-grid" hidden></div>
+            <div id="stageItems" class="stage-items"></div>
+            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Schalte unten „Auf Tafel zeigen“ ein.</p>
+          </div>
+          <p class="muted small-text">Werkzeug ziehen zum Verschieben, an der Ecke unten rechts ziehen für die Größe,
+            Doppelklick für ganze Bühne. Mit der Tastatur: Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe.</p>
+        </section>
+        <div id="toolCards" class="tool-cards"></div>
+      </main>
     </div>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
