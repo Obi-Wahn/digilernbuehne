@@ -23,7 +23,7 @@ go run .
 Beim ersten Start wird eine sechsstellige PIN für die Lehrkraft erzeugt und angezeigt. Danach im Browser öffnen:
 
 1. Auf dem Tafelrechner `http://<server>:8080/tafel` öffnen. Die Anzeige zeigt Datum, Uhrzeit und einen dreistelligen Anzeigecode.
-2. Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft` öffnen, die PIN eingeben und „Neue Tafel auf Anzeige …“ wählen. Die Tafel erscheint sofort auf der Anzeige.
+2. Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft` öffnen, die PIN eingeben und „Neue Tafel auf Anzeige …“ wählen. Die Tafel erscheint sofort auf der Anzeige. Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück.
 3. Schüler scannen den QR-Code oder öffnen `/schueler` und geben den Raumcode ein.
 
 Eine Tafel lässt sich auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein und klickt „Übernehmen“.

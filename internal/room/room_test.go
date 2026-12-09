@@ -23,6 +23,8 @@ func (f *fakeClient) Send(b []byte) {
 	defer f.mu.Unlock()
 	f.msgs = append(f.msgs, b)
 }
+func (f *fakeClient) End(b []byte) { f.Send(b) }
+
 func (f *fakeClient) last(t *testing.T) map[string]any {
 	t.Helper()
 	f.mu.Lock()
@@ -103,5 +105,36 @@ func TestVisibilityAndPermissions(t *testing.T) {
 	r.Handle(teacher, act("", "hide", `{"tool":"meldungen"}`))
 	if shown := board.last(t)["room"].(map[string]any)["shown"].([]any); len(shown) != 0 {
 		t.Fatalf("nach hide: %v", shown)
+	}
+}
+
+func TestHubEnd(t *testing.T) {
+	h := NewHub(tools.NewRegistry())
+	r := h.Create()
+	board := &fakeClient{actor: tools.Actor{Role: tools.RoleBoard, ClientID: "board"}}
+	student := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Anna"}}
+	r.Join(board)
+	r.Join(student)
+
+	if !h.End(strings.ToLower(r.Code)) {
+		t.Fatal("Raum nicht beendet")
+	}
+	if _, ok := h.Get(r.Code); ok {
+		t.Fatal("Raum existiert noch")
+	}
+	if m := board.last(t); m["type"] != "ended" {
+		t.Fatalf("Tafel: %v", m)
+	}
+	if m := student.last(t); m["type"] != "error" || m["fatal"] != true {
+		t.Fatalf("Schüler: %v", m)
+	}
+	// Wer sich danach noch verbindet, wird sofort abgewiesen.
+	late := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "t"}}
+	r.Join(late)
+	if m := late.last(t); m["fatal"] != true {
+		t.Fatalf("spät: %v", m)
+	}
+	if h.End(r.Code) {
+		t.Fatal("doppelt beendet")
 	}
 }

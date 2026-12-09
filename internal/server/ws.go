@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -53,6 +54,16 @@ type wsClient struct {
 	send  chan []byte
 	// overflow wird geschlossen, wenn der Client nicht mehr hinterherkommt.
 	overflow chan struct{}
+	// ending wird geschlossen, wenn der Raum beendet wurde.
+	ending  chan struct{}
+	endOnce sync.Once
+}
+
+func (c *wsClient) End(msg []byte) {
+	c.endOnce.Do(func() {
+		c.Send(msg)
+		close(c.ending)
+	})
 }
 
 func (c *wsClient) Actor() tools.Actor { return c.actor }
@@ -155,7 +166,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{})}
+	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{}), ending: make(chan struct{})}
 	ctx, cancelConn := context.WithCancel(ctx)
 	defer cancelConn()
 	go s.writeLoop(ctx, cancelConn, conn, c)
@@ -240,6 +251,24 @@ func (s *Server) writeLoop(ctx context.Context, cancel context.CancelFunc, conn 
 			return
 		case <-c.overflow:
 			conn.Close(websocket.StatusTryAgainLater, "zu langsam")
+			return
+		case <-c.ending:
+			// Noch wartende Nachrichten (zuletzt die Abschlussnachricht) senden.
+			for {
+				select {
+				case msg := <-c.send:
+					wctx, wcancel := context.WithTimeout(ctx, writeTimeout)
+					err := conn.Write(wctx, websocket.MessageText, msg)
+					wcancel()
+					if err != nil {
+						return
+					}
+					continue
+				default:
+				}
+				break
+			}
+			conn.Close(websocket.StatusNormalClosure, "Tafel beendet")
 			return
 		case msg := <-c.send:
 			wctx, wcancel := context.WithTimeout(ctx, writeTimeout)

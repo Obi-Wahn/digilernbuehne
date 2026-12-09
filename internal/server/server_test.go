@@ -218,6 +218,37 @@ func apiCall(t *testing.T, ts *httptest.Server, token, method, path, body string
 	return res.StatusCode
 }
 
+func TestEndBoard(t *testing.T) {
+	ts := newTestServer(t)
+	token, _ := login(t, ts, "1234")
+	board := dial(t, ts, map[string]any{"role": "tafel", "display": "ABC"})
+	if m := board.read(); m["display"] != "ABC" {
+		t.Fatalf("standby: %v", m)
+	}
+	var created map[string]string
+	apiCall(t, ts, token, http.MethodPost, "/api/rooms", "", &created)
+	code := created["code"]
+	apiCall(t, ts, token, http.MethodPost, "/api/displays/ABC", `{"room":"`+code+`"}`, nil)
+	board.until(func(m map[string]any) bool { return m["type"] == "state" })
+	student := dial(t, ts, map[string]any{"role": "schueler", "room": code, "name": "Ben"})
+	student.until(func(m map[string]any) bool { return m["type"] == "state" })
+
+	if st := apiCall(t, ts, "falsch", http.MethodDelete, "/api/rooms/"+code, "", nil); st != http.StatusUnauthorized {
+		t.Fatalf("ohne Anmeldung beendet: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodDelete, "/api/rooms/"+code, "", nil); st != http.StatusNoContent {
+		t.Fatalf("beenden: %d", st)
+	}
+	board.until(func(m map[string]any) bool { return m["type"] == "ended" })
+	student.until(func(m map[string]any) bool { return m["type"] == "error" && m["fatal"] == true })
+
+	// Die Anzeige meldet sich wieder als wartend mit ihrem Code.
+	again := dial(t, ts, map[string]any{"role": "tafel", "room": code, "display": "ABC"})
+	if m := again.read(); m["type"] != "standby" || m["display"] != "ABC" {
+		t.Fatalf("nach dem Beenden: %v", m)
+	}
+}
+
 func TestDisplayKeepsCodeAfterReload(t *testing.T) {
 	ts := newTestServer(t)
 	first := dial(t, ts, map[string]any{"role": "tafel", "room": "ZZZZZ"})

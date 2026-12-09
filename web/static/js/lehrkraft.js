@@ -147,8 +147,33 @@ $("switchRoom").addEventListener("click", () => {
   loadDisplays().catch(() => {});
 });
 
+// Tafel beenden: zweimal klicken, damit nichts aus Versehen verloren geht.
+let endArmed = null;
+$("endBoard").addEventListener("click", async () => {
+  const btn = $("endBoard");
+  if (!endArmed) {
+    btn.textContent = "Wirklich beenden?";
+    btn.classList.add("armed");
+    endArmed = setTimeout(disarmEnd, 4000);
+    return;
+  }
+  disarmEnd();
+  try {
+    await api(`/api/rooms/${encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "")}`, { method: "DELETE" });
+  } catch (err) {
+    alertToast(err.message);
+  }
+});
+function disarmEnd() {
+  clearTimeout(endArmed);
+  endArmed = null;
+  $("endBoard").textContent = "Tafel beenden";
+  $("endBoard").classList.remove("armed");
+}
+
 // ---- Steuerung ----
 function openRoom(code) {
+  disarmEnd();
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
   $("toolCards").replaceChildren();
