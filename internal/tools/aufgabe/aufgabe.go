@@ -1,5 +1,7 @@
 // Package aufgabe zeigt eine Aufgabenstellung auf der Tafel und auf Wunsch
-// auch auf den Schülergeräten.
+// auch auf den Schülergeräten. Die Aufgabe ist entweder freier Text oder ein
+// Ablauf aus Schritten mit bis zu drei Ebenen. Auf Wunsch geht die Lehrkraft
+// die Schritte durch; der aktuelle Schritt wird dann überall hervorgehoben.
 package aufgabe
 
 import (
@@ -11,10 +13,20 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
-// Grenzen für Titel und Text.
+// Grenzen für Titel, Text und Schritte.
 const (
 	MaxTitle = 120
 	MaxText  = 4000
+	MaxSteps = 40
+	MaxLevel = 2 // Ebenen 0, 1 und 2
+)
+
+// Darstellungen der Aufgabe.
+const (
+	StyleFree    = "frei"     // freier Text wie geschrieben
+	StyleNumbers = "nummern"  // 1. / 1.1 / 1.1.1
+	StyleMixed   = "gemischt" // 1. / a) / i)
+	StyleBullets = "punkte"   // Aufzählungspunkte
 )
 
 // Tool ist die Aufgabe.
@@ -24,32 +36,64 @@ func (Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          "aufgabe",
 		Name:        "Aufgabe",
-		Description: "Aufgabenstellung auf der Tafel, auf Wunsch auch auf den Schülergeräten.",
+		Description: "Aufgabenstellung oder Ablauf in Schritten, auf Wunsch auch auf den Schülergeräten.",
 		StudentView: true,
-		Size:        [2]float64{9.0 / 24, 5.0 / 12},
+		Size:        [2]float64{9.0 / 24, 6.0 / 12},
 	}
 }
 
-func (Tool) New() tools.Instance { return &instance{size: "m"} }
+func (Tool) New() tools.Instance {
+	return &instance{size: "m", style: StyleNumbers, steps: []Step{}, current: -1}
+}
+
+// Step ist ein Schritt der Aufgabe. Level 0 ist die oberste Ebene.
+type Step struct {
+	Level int    `json:"level"`
+	Text  string `json:"text"`
+}
 
 type instance struct {
 	title, text string
 	students    bool   // auch auf Schülergeräten zeigen
 	size        string // Schriftgröße auf der Tafel: s, m, l
+	style       string
+	steps       []Step
+	walk        bool // Schritte durchgehen
+	current     int  // aktueller Schritt beim Durchgehen, -1 = keiner
 }
 
 func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) error {
 	if a.Role != tools.RoleTeacher {
 		return tools.ErrForbidden
 	}
-	if action != "set" {
+	switch action {
+	case "set":
+		return in.set(data)
+	case "step":
+		var p struct {
+			Index int `json:"index"`
+		}
+		if err := json.Unmarshal(data, &p); err != nil {
+			return errors.New("ungültiger Schritt")
+		}
+		if p.Index < -1 || p.Index >= len(in.steps) {
+			return errors.New("diesen Schritt gibt es nicht")
+		}
+		in.current = p.Index
+		return nil
+	default:
 		return tools.ErrUnknownAction(action)
 	}
+}
+
+func (in *instance) set(data json.RawMessage) error {
 	var p struct {
 		Title    string `json:"title"`
 		Text     string `json:"text"`
 		Students bool   `json:"students"`
 		Size     string `json:"size"`
+		Style    string `json:"style"`
+		Walk     bool   `json:"walk"`
 	}
 	if err := json.Unmarshal(data, &p); err != nil {
 		return errors.New("ungültige Aufgabe")
@@ -65,7 +109,33 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 	default:
 		return errors.New("unbekannte Schriftgröße")
 	}
-	in.title, in.text, in.students, in.size = p.Title, p.Text, p.Students, p.Size
+	switch p.Style {
+	case StyleFree, StyleNumbers, StyleMixed, StyleBullets:
+	case "":
+		p.Style = StyleNumbers
+	default:
+		return errors.New("unbekannte Darstellung")
+	}
+	steps := []Step{}
+	if p.Style != StyleFree {
+		steps = ParseSteps(p.Text)
+		if len(steps) > MaxSteps {
+			return errors.New("höchstens 40 Schritte")
+		}
+	} else {
+		p.Walk = false
+	}
+	in.title, in.text, in.students, in.size, in.style = p.Title, p.Text, p.Students, p.Size, p.Style
+	in.steps = steps
+	switch {
+	case !p.Walk || len(steps) == 0:
+		in.current = -1
+	case !in.walk || in.current < 0:
+		in.current = 0 // beim Einschalten mit dem ersten Schritt beginnen
+	case in.current >= len(steps):
+		in.current = len(steps) - 1
+	}
+	in.walk = p.Walk
 	return nil
 }
 
@@ -73,7 +143,16 @@ func (in *instance) View(a tools.Actor) any {
 	if a.Role == tools.RoleStudent && !in.students {
 		return nil
 	}
-	return map[string]any{"title": in.title, "text": in.text, "students": in.students, "size": in.size}
+	v := map[string]any{
+		"title": in.title, "students": in.students, "size": in.size,
+		"style": in.style, "steps": in.steps, "walk": in.walk, "current": in.current,
+	}
+	// Der Rohtext ist nur für die Lehrkraft (zum Bearbeiten) und für freien
+	// Text nötig.
+	if a.Role == tools.RoleTeacher || in.style == StyleFree {
+		v["text"] = in.text
+	}
+	return v
 }
 
 func (in *instance) Leave(string) {}

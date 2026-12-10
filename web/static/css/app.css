@@ -454,14 +454,6 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .uhr-tafel .digital { font-size: min(11cqw, 17cqh); line-height: 1; }
 .uhr-tafel.no-analog .digital { font-size: min(18cqw, 30cqh); }
 .uhr-tafel .date { font-size: min(3.5cqw, 5cqh); }
-.ablauf { list-style: none; padding: 0; margin: 1rem auto 0; display: grid; gap: .3rem; max-width: 40rem; }
-.ablauf li { display: flex; gap: 1rem; padding: .35rem .75rem; border-radius: 8px; }
-.uhr-tafel .ablauf { margin: 0; }
-.uhr-tafel .ablauf li { font-size: min(3.6cqw, 5.2cqh); padding: .2em .6em; }
-.ablauf .time { font-variant-numeric: tabular-nums; min-width: 7.5em; opacity: .8; }
-.ablauf li.past { opacity: .45; }
-.ablauf li.now { background: var(--accent); color: #fff; font-weight: 700; }
-.uhr-form { margin-top: .75rem; }
 
 /* ---------- Werkzeug: Würfel ---------- */
 .wuerfel { text-align: center; }
@@ -486,6 +478,38 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .aufgabe-tafel[data-size="s"] .aufgabe-text { font-size: clamp(1rem, min(3.2cqw, 4.5cqh), 2rem); }
 .aufgabe-tafel[data-size="l"] .aufgabe-text { font-size: clamp(1.5rem, min(6.5cqw, 9cqh), 4.5rem); }
 .aufgabe-form input { width: 100%; margin-bottom: .5rem; }
+.aufgabe-eingabe { tab-size: 4; }
+.aufgabe-form .row + .row { margin-top: .4rem; }
+.aufgabe-durchgehen { margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.aufgabe-durchgehen .schritte { margin-top: .6rem; font-size: 1rem; }
+.aufgabe-durchgehen .schritt { cursor: pointer; }
+.aufgabe-durchgehen .schritt:hover { background: rgba(31, 111, 235, .1); }
+.aufgabe-durchgehen .schritt.now:hover { background: var(--accent); }
+
+/* Schritte: eine flache Liste, die Ebene steckt in der Klasse lvl-N. */
+.schritte { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .25em; font-size: 1.15rem; line-height: 1.35; }
+.schritt { display: flex; gap: .5em; align-items: baseline; padding: .15em .45em; border-radius: .4em; transition: background .2s, opacity .2s; }
+.schritt.lvl-1 { margin-left: 1.6em; }
+.schritt.lvl-2 { margin-left: 3.2em; }
+.schritt-marke { flex: 0 0 auto; min-width: 1.6em; display: inline-flex; justify-content: flex-end; font-variant-numeric: tabular-nums; font-weight: 700; }
+.schritte[data-style="nummern"] .schritt.lvl-1 .schritt-marke { min-width: 2.2em; }
+.schritte[data-style="nummern"] .schritt.lvl-2 .schritt-marke { min-width: 3em; }
+.schritt-text { min-width: 0; overflow-wrap: anywhere; }
+/* Aufzählungspunkte als CSS-Formen: gefüllt, Ring, Quadrat. */
+.schritte[data-style="punkte"] .schritt-marke { min-width: 1em; align-self: center; }
+.schritte[data-style="punkte"] .schritt-nr { display: block; width: .45em; height: .45em; border-radius: 50%; background: currentColor; }
+.schritte[data-style="punkte"] .schritt-nr.bullet-1 { background: none; border: .1em solid currentColor; }
+.schritte[data-style="punkte"] .schritt-nr.bullet-2 { border-radius: 1px; width: .38em; height: .38em; }
+/* Durchgehen: aktueller Schritt hervorgehoben, erledigte blass mit Haken. */
+.schritt.now { background: var(--accent); color: #fff; }
+.schritt.done { opacity: .5; }
+.schritt.done .schritt-text { text-decoration: line-through; text-decoration-thickness: .06em; }
+.schritt-haken { width: 1em; height: 1em; align-self: center; fill: none; stroke: var(--ok); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.page-board .schritt-haken, .student-stage .schritt-haken { stroke: #4ade80; }
+.aufgabe-tafel .schritte { font-size: clamp(1.2rem, min(5.2cqw, 7cqh), 3.2rem); }
+.aufgabe-tafel[data-size="s"] .schritte { font-size: clamp(1rem, min(3.2cqw, 4.5cqh), 2rem); }
+.aufgabe-tafel[data-size="l"] .schritte { font-size: clamp(1.5rem, min(6.5cqw, 9cqh), 4.5rem); }
+@media (prefers-reduced-motion: reduce) { .schritt { transition: none; } }
 
 @media (prefers-reduced-motion: reduce) {
   .zufall-name.reveal, .zufall-name.rolling::after, .dice.rolling .die { animation: none; }
