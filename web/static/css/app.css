@@ -515,3 +515,31 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
   .zufall-name.reveal, .zufall-name.rolling::after, .dice.rolling .die { animation: none; }
 }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Beitreten (QR-Code): QR-Code füllt die Kachel, darunter Adresse und Raumcode.
+   In breiten Kacheln stehen Adresse und Raumcode rechts daneben. */
+.board-tool .tool-body.beitreten-tafel {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3cqmin; text-align: center;
+}
+.beitreten-qr-box {
+  flex: 1 1 0; min-height: 0; width: 100%; container-type: size;
+  display: flex; align-items: center; justify-content: center;
+}
+.beitreten-qr {
+  display: block; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh);
+  background: #fff; border-radius: 3cqmin; image-rendering: pixelated;
+}
+.beitreten-info { flex: none; display: grid; gap: 1.5cqmin; }
+.beitreten-zeile { display: grid; gap: .5cqmin; }
+.beitreten-zeile[hidden], .beitreten-info[hidden] { display: none; }
+.beitreten-label { font-size: max(.75rem, 4cqmin); color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; }
+.beitreten-adresse { margin: 0; font-size: max(.9rem, min(7cqmin, 4.2cqw)); font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.beitreten-code { margin: 0; font-size: max(1.2rem, 14cqmin); font-weight: 800; letter-spacing: .12em; line-height: 1; font-variant-numeric: tabular-nums; }
+@container (min-aspect-ratio: 3/2) {
+  .board-tool .tool-body.beitreten-tafel:not(.nur-qr) { flex-direction: row; text-align: left; }
+  .beitreten-tafel:not(.nur-qr) .beitreten-qr-box { flex: 0 0 auto; width: min(100cqh, 55cqw); height: 100%; }
+  .beitreten-tafel:not(.nur-qr) .beitreten-info { flex: 1 1 0; min-width: 0; }
+  .beitreten-tafel:not(.nur-qr) .beitreten-adresse { font-size: max(.9rem, min(7cqmin, 2.6cqw)); }
+  .beitreten-tafel:not(.nur-qr) .beitreten-code { font-size: max(1.2rem, min(14cqmin, 6.5cqw)); }
+}

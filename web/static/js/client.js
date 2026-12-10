@@ -2,6 +2,22 @@
 
 let clockOffset = 0;
 
+// Der aktuelle Raum dieses Geräts (Code und Beitrittslink), z. B. für den
+// QR-Code. Wird bei jeder Begrüßung durch den Server aktualisiert.
+let currentRoom = { code: "", joinUrl: "" };
+const roomListeners = new Set();
+
+/** Code und Beitrittslink des Raums, mit dem dieses Gerät verbunden ist. */
+export function roomInfo() {
+  return currentRoom;
+}
+
+/** Ruft fn bei jeder Änderung von roomInfo() auf; liefert eine Abmeldefunktion. */
+export function onRoomInfo(fn) {
+  roomListeners.add(fn);
+  return () => roomListeners.delete(fn);
+}
+
 /** Aktuelle Serverzeit in Millisekunden (gleicht Uhrabweichungen aus). */
 export function serverNow() {
   return Date.now() + clockOffset;
@@ -37,6 +53,10 @@ export function connect(makeHello, handlers) {
       switch (msg.type) {
         case "welcome":
           handlers.onStatus?.("verbunden");
+          if (msg.room !== currentRoom.code || msg.joinUrl !== currentRoom.joinUrl) {
+            currentRoom = { code: msg.room, joinUrl: msg.joinUrl || "" };
+            for (const fn of roomListeners) fn(currentRoom);
+          }
           handlers.onWelcome?.(msg);
           break;
         case "standby":
