@@ -2,12 +2,16 @@
 // des Servers und Raumcode. Das Bild erzeugt der Server (/qr.png).
 import { h, onRoomInfo, roomInfo } from "/js/client.js";
 
-/** Kurze Adresse zum Abtippen, z. B. "192.168.1.20:8080". */
+/**
+ * Adresse zum Abtippen, z. B. "http://192.168.1.20:8080". Das Protokoll
+ * bleibt dabei, sonst ergänzen manche Browser https:// und finden den
+ * Server nicht.
+ */
 export function shortAddress(joinUrl) {
   try {
     const u = new URL(joinUrl);
     const path = u.pathname.replace(/\/schueler$/, "").replace(/\/$/, "");
-    return u.host + path;
+    return `${u.protocol}//${u.host}${path}`;
   } catch {
     return "";
   }
