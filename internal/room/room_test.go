@@ -25,6 +25,12 @@ func (f *fakeClient) Send(b []byte) {
 }
 func (f *fakeClient) End(b []byte) { f.Send(b) }
 
+func (f *fakeClient) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.msgs)
+}
+
 func (f *fakeClient) last(t *testing.T) map[string]any {
 	t.Helper()
 	f.mu.Lock()
@@ -257,8 +263,8 @@ func TestBackground(t *testing.T) {
 	if b := bg(board); b["color"] != "dunkel" || b["pattern"] != nil {
 		t.Fatalf("Standard-Hintergrund: %v", b)
 	}
-	if bg(student) != nil {
-		t.Fatal("Schüler brauchen keinen Hintergrund")
+	if b := bg(student); b["color"] != "dunkel" {
+		t.Fatalf("Schüler sehen den Hintergrund der Tafel: %v", b)
 	}
 	r.Handle(teacher, act("", "background", `{"color":"tafelgruen","pattern":"karo"}`))
 	if b := bg(board); b["color"] != "tafelgruen" || b["pattern"] != "karo" {

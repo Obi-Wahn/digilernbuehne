@@ -314,8 +314,20 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
   .bg-panel { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; border-radius: var(--radius) var(--radius) 0 0; }
 }
 
-/* Schüler */
+/* Schüler: schmal eine Spalte in Lesereihenfolge, breit die Bühne der Tafel
+   (Position und Größe in Prozent wie dort, siehe /js/schueler.js). */
 .student-tools { display: grid; gap: 1rem; padding: 1rem; max-width: 36rem; margin: 0 auto; }
+.student-tools.as-stage {
+  max-width: none; margin: 0 auto;
+  /* So groß, dass die ganze Bühne ohne Scrollen sichtbar ist. */
+  width: min(100%, (100dvh - 3.5rem) * var(--aspect, 1.7778) + 2rem);
+}
+.student-stage { position: relative; aspect-ratio: var(--aspect, 1.7778); border-radius: 10px; }
+.student-stage:not([data-bg]) { background-color: #0f1720; }
+.student-stage > .student-slot { position: absolute; padding: .4rem; }
+.student-stage .board-tool { width: 100%; height: 100%; padding: .75rem; border-radius: 14px; color: #f1f5f9; overflow: auto; }
+.student-stage .muted { color: #94a3b8; }
+.student-stage .af-icon .cut { fill: #1b2633; }
 
 /* ---------- Werkzeug: Timer ---------- */
 .timer { text-align: center; }

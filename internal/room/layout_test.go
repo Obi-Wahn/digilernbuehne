@@ -3,6 +3,7 @@ package room
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
@@ -47,10 +48,11 @@ func TestLayoutMoveSnapAndPermissions(t *testing.T) {
 	if overlapsAny(tr, []Rect{mr}) {
 		t.Fatalf("überlappt: %v und %v", tr, mr)
 	}
-	if _, has := student.last(t)["room"].(map[string]any)["layout"]; has {
-		t.Fatal("Schüler brauchen kein Layout")
+	// Schüler sehen dieselbe Anordnung wie die Tafel.
+	if got := rectOf(t, student, "timer"); got != tr {
+		t.Fatalf("Schüler: %v, Tafel: %v", got, tr)
 	}
-	studentMsgs := len(student.msgs)
+	studentMsgs := student.count()
 
 	// Verschieben mit Raster 24×12: rastet ein.
 	r.Handle(teacher, act("", "move", `{"tool":"timer","x":0.51,"y":0.26,"w":0.3,"h":0.4}`))
@@ -62,8 +64,18 @@ func TestLayoutMoveSnapAndPermissions(t *testing.T) {
 	if shown := board.last(t)["room"].(map[string]any)["shown"].([]any); shown[len(shown)-1] != "timer" {
 		t.Fatalf("verschobenes Werkzeug sollte oben liegen: %v", shown)
 	}
-	if len(student.msgs) != studentMsgs {
-		t.Fatal("Schüler sollten beim Verschieben keine Nachrichten bekommen")
+	// Schüler bekommen die Anordnung nicht bei jeder Bewegung, sondern
+	// gebündelt nach einer kurzen Pause.
+	r.Handle(teacher, act("", "move", `{"tool":"timer","x":0.51,"y":0.26,"w":0.3,"h":0.4}`))
+	if student.count() != studentMsgs {
+		t.Fatal("Schüler sollten beim Verschieben nicht sofort Nachrichten bekommen")
+	}
+	time.Sleep(studentDelay + 150*time.Millisecond)
+	if student.count() != studentMsgs+1 {
+		t.Fatalf("Schüler: %d Nachrichten nach dem Verschieben, erwartet 1", student.count()-studentMsgs)
+	}
+	if got := rectOf(t, student, "timer"); got != want {
+		t.Fatalf("Schüler: %v, erwartet %v", got, want)
 	}
 
 	// Über den Rand hinaus wird begrenzt.
