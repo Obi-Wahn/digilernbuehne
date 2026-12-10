@@ -128,8 +128,13 @@ export function loadTool(id) {
  * an, entfernt nicht mehr sichtbare und reicht neue Zustände weiter.
  */
 export class ToolHost {
-  constructor(container, role, conn, { wrap } = {}) {
+  /**
+   * target(id) kann für einzelne Werkzeuge einen anderen Behälter liefern
+   * (z. B. die Bühne auf Schülergeräten); sonst kommt alles in container.
+   */
+  constructor(container, role, conn, { wrap, target } = {}) {
     this.container = container;
+    this.target = target || (() => container);
     this.role = role;
     this.conn = conn;
     this.wrap = wrap || ((id, body) => body);
@@ -170,10 +175,19 @@ export class ToolHost {
     // Während des Ladens kann sich die Auswahl geändert haben.
     this.removeHidden();
     // Nur umsortieren, wenn nötig: Verschieben im DOM nimmt Eingabefeldern den Fokus.
-    const wanted = this.currentIds.map((id) => this.mounted.get(id)?.el).filter(Boolean);
-    const actual = Array.from(this.container.children).filter((el) => wanted.includes(el));
-    if (wanted.length !== actual.length || wanted.some((el, i) => el !== actual[i])) {
-      for (const el of wanted) this.container.append(el);
+    const groups = new Map(); // Behälter -> Elemente in gewünschter Reihenfolge
+    for (const id of this.currentIds) {
+      const el = this.mounted.get(id)?.el;
+      if (!el) continue;
+      const box = this.target(id);
+      if (!groups.has(box)) groups.set(box, []);
+      groups.get(box).push(el);
+    }
+    for (const [box, wanted] of groups) {
+      const actual = Array.from(box.children).filter((el) => wanted.includes(el));
+      if (wanted.length !== actual.length || wanted.some((el, i) => el !== actual[i])) {
+        for (const el of wanted) box.append(el);
+      }
     }
   }
 

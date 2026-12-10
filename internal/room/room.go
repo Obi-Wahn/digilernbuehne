@@ -51,9 +51,12 @@ type Room struct {
 	layout      layout
 	bg          background
 	clients     map[Client]struct{}
-	lastActive  time.Time
-	created     time.Time
-	ended       bool
+	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
+	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
+	studentTimer *time.Timer
+	lastActive   time.Time
+	created      time.Time
+	ended        bool
 }
 
 func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
@@ -129,12 +132,33 @@ func (r *Room) Handle(c Client, m Message) {
 		return
 	}
 	if layoutOnly {
-		// Die Anordnung betrifft nur Tafel und Lehrkraft. Beim Ziehen kommen
-		// viele Nachrichten, die Schülergeräte nicht brauchen.
+		// Tafel und Lehrkraft folgen sofort. Schülergeräte bekommen die
+		// Anordnung gebündelt, weil beim Ziehen viele Nachrichten kommen.
 		r.broadcastLocked(tools.RoleBoard, tools.RoleTeacher)
+		r.scheduleStudentsLocked()
 		return
 	}
 	r.broadcastLocked()
+}
+
+// studentDelay ist die Wartezeit, bis Schülergeräte eine geänderte
+// Anordnung erhalten.
+const studentDelay = 250 * time.Millisecond
+
+// scheduleStudentsLocked schickt den Schülern nach kurzer Pause einmal den
+// neuen Zustand, auch wenn sich die Anordnung dazwischen oft ändert.
+func (r *Room) scheduleStudentsLocked() {
+	if r.studentTimer != nil {
+		return
+	}
+	r.studentTimer = time.AfterFunc(studentDelay, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.studentTimer = nil
+		if !r.ended {
+			r.broadcastLocked(tools.RoleStudent)
+		}
+	})
 }
 
 // handleRoomLocked verarbeitet Aktionen, die den Raum selbst betreffen.
@@ -337,9 +361,9 @@ type RoomView struct {
 	ForStudents  []string        `json:"forStudents,omitempty"`
 	StudentCount int             `json:"studentCount"`
 	BoardOnline  bool            `json:"boardOnline"`
-	Layout       *LayoutView     `json:"layout,omitempty"`     // nur Tafel und Lehrkraft
-	Background   *BackgroundView `json:"background,omitempty"` // nur Tafel und Lehrkraft
-	Students     []StudentInfo   `json:"students,omitempty"`   // nur Lehrkraft
+	Layout       *LayoutView     `json:"layout,omitempty"`
+	Background   *BackgroundView `json:"background,omitempty"`
+	Students     []StudentInfo   `json:"students,omitempty"` // nur Lehrkraft
 	You          *YouInfo        `json:"you,omitempty"`
 }
 
@@ -382,10 +406,10 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	if st.Room.Shown == nil {
 		st.Room.Shown = []string{}
 	}
-	if a.Role != tools.RoleStudent {
-		st.Room.Layout = r.layout.view(r.shown)
-		st.Room.Background = r.bg.view(r.Code)
-	}
+	// Schüler bekommen dieselbe Anordnung und denselben Hintergrund, damit
+	// ihre Ansicht auf breiten Bildschirmen der Tafel gleicht.
+	st.Room.Layout = r.layout.view(r.shown)
+	st.Room.Background = r.bg.view(r.Code)
 
 	visible := r.shown
 	if a.Role == tools.RoleStudent {
