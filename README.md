@@ -110,9 +110,9 @@ go test ./...
 | Zufallsauswahl | gezogener Name, kurz spannend aufgedeckt | ziehen, „jeder nur einmal pro Runde“, Verlauf | nur „Du bist dran!“ |
 | Gruppen bilden | alle Gruppen mit Farbe und Nummer | nach Anzahl oder Größe bilden, neu mischen, Nachzügler verteilen | nur die eigene Gruppe |
 | Arbeitsform und Ampel | Symbol für Still-, Partner-, Gruppenarbeit oder Gespräch und eine Ampel (Ruhe, Flüstern, Sprechen) | umschalten | dieselbe Anzeige |
-| Uhr und Ablauf | analoge/digitale Uhr, Tagesablauf mit laufendem Abschnitt | Ablauf als Text eingeben | dieselbe Anzeige |
+| Uhr | analoge oder digitale Uhr mit Datum | analog an/aus | dieselbe Anzeige |
 | Würfel | 1 bis 6 Würfel mit Animation und Summe | würfeln, Anzahl wählen | dieselbe Anzeige |
-| Aufgabe | Überschrift und Aufgabentext in drei Schriftgrößen | Text eingeben, für Schüler freigeben | Aufgabe, wenn freigegeben |
+| Aufgabe | Überschrift und Schritte mit bis zu drei Ebenen (1. / 1.1, 1. / a) / i) oder Punkte) oder freier Text, in drei Schriftgrößen; beim Durchgehen ist der aktuelle Schritt hervorgehoben, erledigte haben einen Haken | eine Zeile pro Schritt, Tab rückt ein; Schritte durchgehen (weiter, zurück, anklicken); für Schüler freigeben | Aufgabe, wenn freigegeben |
 
 Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler. Es gibt keine gespeicherte Namensliste. Wer den Raum verlässt, verschwindet auch aus Gruppen und Verlauf. Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. Browser spielen Töne meist erst ab, wenn einmal auf die Tafel geklickt wurde (z. B. auf „Vollbild“).
 
