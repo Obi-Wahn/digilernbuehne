@@ -76,6 +76,11 @@ const SYMBOLE = {
     ["rect", { x: 14, y: 18.5, width: 2.5, height: 2.5, fill: true }],
     ["rect", { x: 18.5, y: 18.5, width: 2.5, height: 2.5, fill: true }],
   ],
+  // Links: zwei ineinandergreifende Kettenglieder
+  links: [
+    ["path", { d: "M10.5 13.5a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.6 1.6" }],
+    ["path", { d: "M13.5 10.5a4 4 0 0 0-5.7 0l-3.3 3.3a4 4 0 0 0 5.7 5.7l1.6-1.6" }],
+  ],
 };
 
 /** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */

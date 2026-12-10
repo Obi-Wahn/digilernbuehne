@@ -543,3 +543,60 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
   .beitreten-tafel:not(.nur-qr) .beitreten-adresse { font-size: max(.9rem, min(7cqmin, 2.6cqw)); }
   .beitreten-tafel:not(.nur-qr) .beitreten-code { font-size: max(1.2rem, min(14cqmin, 6.5cqw)); }
 }
+
+/* Links: Tafel als Liste, mit QR-Codes oder ein Link groß; Schüler tippen
+   große Knöpfe an. */
+.links-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.links-leer { margin: 0; color: var(--muted); }
+.links-text { display: grid; gap: .15em; min-width: 0; }
+.links-titel { font-weight: 700; overflow-wrap: break-word; }
+.links-adresse { overflow-wrap: break-word; font-variant-numeric: tabular-nums; opacity: .8; }
+.board-tool .tool-body.links-tafel { height: 100%; overflow: auto; }
+.links-tafel .links-liste { gap: 4cqmin; font-size: clamp(1rem, min(7.5cqw, 9cqh), 4rem); }
+.links-tafel .links-eintrag { display: flex; align-items: center; gap: 3cqmin; }
+.links-tafel .links-titel { font-size: 1em; }
+.links-tafel .links-adresse { font-size: .75em; }
+.links-tafel .links-qr {
+  flex: none; width: clamp(4rem, 30cqmin, 16rem); height: auto; aspect-ratio: 1;
+  background: #fff; border-radius: 1.5cqmin; image-rendering: pixelated;
+}
+.links-tafel[data-style="qr"] .links-liste { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); font-size: clamp(.9rem, min(6cqw, 7cqh), 3rem); }
+/* Ein Link groß: QR-Code füllt die Kachel, Titel und Adresse darunter oder daneben. */
+.links-tafel[data-style="einzeln"] .links-liste { height: 100%; }
+.links-tafel[data-style="einzeln"] .links-eintrag {
+  height: 100%; flex-direction: column; justify-content: center; text-align: center; container-type: size;
+}
+.links-tafel[data-style="einzeln"] .links-qr { width: min(100cqw, 70cqh); border-radius: 3cqmin; }
+.links-tafel[data-style="einzeln"] .links-text { font-size: max(1rem, min(8cqh, 6cqw)); }
+@container (min-aspect-ratio: 3/2) {
+  .links-tafel[data-style="einzeln"] .links-eintrag { flex-direction: row; text-align: left; }
+  .links-tafel[data-style="einzeln"] .links-qr { width: min(100cqh, 55cqw); }
+  .links-tafel[data-style="einzeln"] .links-text { flex: 1; font-size: max(1rem, min(9cqh, 4cqw)); }
+}
+
+.links-schueler .links-liste { gap: .5rem; }
+.links-knopf {
+  display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; min-height: 3rem;
+  border: 1px solid var(--line); border-radius: .6rem; background: var(--card);
+  color: inherit; text-decoration: none; font-size: 1.1rem;
+}
+.links-knopf:hover { border-color: var(--accent); }
+.links-knopf .links-text { flex: 1; }
+.links-knopf .links-adresse { font-size: .8em; }
+.links-pfeil { flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.links-form { display: grid; gap: .5rem; }
+.links-form p { margin: 0; }
+.links-fehler { color: var(--help); }
+.links-verwaltung { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.links-zeile {
+  display: grid; grid-template-columns: auto 1fr; align-items: start; gap: .35rem .5rem;
+  padding: .5rem .6rem; border: 1px solid var(--line); border-radius: .5rem;
+}
+.links-zeile > input { margin-top: .2rem; }
+.links-zeile .links-text { font-size: .95rem; }
+.links-zeile .links-adresse { font-size: .85em; }
+.links-zeile.verborgen .links-text { opacity: .5; }
+.links-zeile.bearbeitet { border-color: var(--accent); }
+.links-knoepfe { grid-column: 2; display: flex; flex-wrap: wrap; gap: .25rem; }
+.student-stage .links-knopf { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .25); font-size: clamp(.85rem, 5cqw, 1.2rem); padding: .5rem .75rem; }

@@ -114,6 +114,7 @@ go test ./...
 | Würfel | 1 bis 6 Würfel mit Animation und Summe | würfeln, Anzahl wählen | dieselbe Anzeige |
 | Aufgabe | Überschrift und Schritte mit bis zu drei Ebenen (1. / 1.1, 1. / a) / i) oder Punkte) oder freier Text, in drei Schriftgrößen; beim Durchgehen ist der aktuelle Schritt hervorgehoben, erledigte haben einen Haken | eine Zeile pro Schritt, Tab rückt ein; Schritte durchgehen (weiter, zurück, anklicken); für Schüler freigeben | Aufgabe, wenn freigegeben |
 | Beitreten (QR-Code) | QR-Code zum Beitreten, darunter (in breiten Kacheln daneben) Adresse des Servers und Raumcode; wächst mit der Kachel | Adresse und Raumcode einzeln ein- oder ausblenden | – (Schüler sind schon im Raum) |
+| Links | Links als Liste, mit QR-Code je Link oder ein Link groß mit QR-Code | Links eintragen (ohne Protokoll wird `https://` ergänzt, `http://` nur wenn angegeben), sortieren, bearbeiten, einzeln aus- und einblenden | Knöpfe zum Antippen, öffnen im neuen Tab |
 
 Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler. Es gibt keine gespeicherte Namensliste. Wer den Raum verlässt, verschwindet auch aus Gruppen und Verlauf. Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. Browser spielen Töne meist erst ab, wenn einmal auf die Tafel geklickt wurde (z. B. auf „Vollbild“).
 
