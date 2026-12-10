@@ -62,6 +62,20 @@ const SYMBOLE = {
     ["path", { d: "M12 7.5v4.5" }],
     ["circle", { cx: 12, cy: 14.3, r: 1, fill: true }],
   ],
+  // Beitreten: angedeuteter QR-Code mit drei Ecken und ein paar Punkten
+  beitreten: [
+    ["rect", { x: 3, y: 3, width: 7, height: 7, rx: 1 }],
+    ["rect", { x: 14, y: 3, width: 7, height: 7, rx: 1 }],
+    ["rect", { x: 3, y: 14, width: 7, height: 7, rx: 1 }],
+    ["rect", { x: 5.5, y: 5.5, width: 2, height: 2, fill: true }],
+    ["rect", { x: 16.5, y: 5.5, width: 2, height: 2, fill: true }],
+    ["rect", { x: 5.5, y: 16.5, width: 2, height: 2, fill: true }],
+    ["rect", { x: 14, y: 14, width: 2.5, height: 2.5, fill: true }],
+    ["rect", { x: 18.5, y: 14, width: 2.5, height: 2.5, fill: true }],
+    ["rect", { x: 16.25, y: 16.25, width: 2.5, height: 2.5, fill: true }],
+    ["rect", { x: 14, y: 18.5, width: 2.5, height: 2.5, fill: true }],
+    ["rect", { x: 18.5, y: 18.5, width: 2.5, height: 2.5, fill: true }],
+  ],
 };
 
 /** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */

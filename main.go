@@ -23,6 +23,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/arbeitsform"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/aufgabe"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/beitreten"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/gruppen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
@@ -46,6 +47,7 @@ func registry() *tools.Registry {
 		uhr.Tool{},
 		wuerfel.Tool{},
 		aufgabe.Tool{},
+		beitreten.Tool{},
 	)
 }
 
