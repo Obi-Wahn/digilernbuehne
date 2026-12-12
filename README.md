@@ -10,7 +10,7 @@ Eine digitale Tafel für den Unterricht, mit Werkzeugen für Unterricht und Clas
 
 | Ansicht | Adresse | Zweck |
 |---|---|---|
-| Tafel | `/tafel` | Großanzeige im Klassenraum. Zeigt Datum, Uhrzeit und einen Anzeigecode, bis die Lehrkraft ihr eine Tafel schickt. Dann Raumcode und QR-Code und nur das, was die Lehrkraft freigibt. |
+| Tafel | `/tafel` | Großanzeige im Klassenraum. Zeigt Datum, Uhrzeit und einen Anzeigecode, bis die Lehrkraft ihr eine Tafel schickt. Solange keine Werkzeuge auf der Tafel liegen, zeigt sie Uhrzeit, Datum, Raumcode und QR-Code, sonst nur das, was die Lehrkraft freigibt. |
 | Lehrkraft | `/lehrkraft` | Steuerung aller Werkzeuge, mit PIN geschützt. Legt neue Tafeln an und schickt sie auf eine wartende Anzeige. |
 | Schüler | `/schueler` | Beitritt per Raumcode oder QR-Code mit frei gewähltem Namen oder Kürzel. |
 
