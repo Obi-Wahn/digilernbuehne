@@ -247,7 +247,53 @@ function openRoom(code) {
   // Alle Lehrkraft-Teile bleiben eingebunden; das Einstellungsfenster zeigt
   // nur das gewählte. Die Reihenfolge ist fest, damit der ToolHost nie
   // umsortiert (das nähme Eingabefeldern den Fokus).
-  host = new ToolHost($("toolPanelBody"), "lehrkraft", conn, { wrap: panelItem });
+  host = new ToolHost($("toolPanelBody"), "lehrkraft", conn, { wrap: panelItem, ctx: toolExtras });
+}
+
+// Zusätzliche Fähigkeiten für die Lehrkraft-Teile der Werkzeuge.
+function toolExtras(id) {
+  return {
+    upload: (file) => uploadToolFile(id, file),
+    fitTile: (ratio) => fitTileTo(id, ratio),
+  };
+}
+
+// Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch.
+async function uploadToolFile(id, file) {
+  const room = encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "");
+  const res = await fetch(`/api/rooms/${room}/werkzeuge/${encodeURIComponent(id)}`, {
+    method: "POST",
+    headers: { "Content-Type": file.type || "application/octet-stream", Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}` },
+    body: file,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || "Hochladen fehlgeschlagen");
+  }
+}
+
+// Passt die Kachel eines Werkzeugs an ein Seitenverhältnis (Breite / Höhe)
+// an, damit sein Inhalt sie ohne Rand füllt. Die Breite bleibt, wenn
+// möglich; ist unten kein Platz, wird die Kachel schmaler. Mit Raster
+// rastet sie ein, passt also nur ungefähr.
+function fitTileTo(id, ratio) {
+  const layout = stage.layout;
+  const r = layout?.rects[id];
+  if (!r || !(ratio > 0)) return false;
+  const sw = layout.screen || 1600; // Breite der Tafel in Pixeln
+  const sh = sw / layout.aspect;
+  const pad = 24; // Abstand um jede Kachel auf der Tafel (2 × .75rem)
+  let w = r.w * sw;
+  let hh = (w - pad) / ratio + pad;
+  const maxH = sh - r.y * sh;
+  if (hh > maxH) {
+    hh = maxH;
+    w = (hh - pad) * ratio + pad;
+  }
+  w = Math.min(w, sw - r.x * sw);
+  hh = (w - pad) / ratio + pad;
+  conn.action("", "move", { tool: id, ...snapRect({ x: r.x, y: r.y, w: w / sw, h: hh / sh }, layout.grid) });
+  return true;
 }
 
 function panelItem(id, body) {

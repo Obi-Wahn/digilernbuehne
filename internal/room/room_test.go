@@ -1,7 +1,10 @@
 package room
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
+	"image/png"
 	"strings"
 	"sync"
 	"testing"
@@ -284,7 +287,7 @@ func TestBackground(t *testing.T) {
 	if err := r.SetBackgroundImage([]byte("kein Bild")); err == nil {
 		t.Fatal("Text hätte abgelehnt werden müssen")
 	}
-	if err := r.SetBackgroundImage(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 32)...)); err != nil {
+	if err := r.SetBackgroundImage(tinyPNG()); err != nil {
 		t.Fatal(err)
 	}
 	if b := bg(board); b["image"] == nil {
@@ -294,4 +297,11 @@ func TestBackground(t *testing.T) {
 	if _, _, ok := r.BackgroundImage(); ok || bg(board)["image"] != nil {
 		t.Fatal("Bild hätte entfernt werden müssen")
 	}
+}
+
+// tinyPNG liefert ein gültiges, kleines PNG.
+func tinyPNG() []byte {
+	var b bytes.Buffer
+	png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2)))
+	return b.Bytes()
 }

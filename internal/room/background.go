@@ -3,10 +3,10 @@ package room
 import (
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"slices"
 
+	"github.com/obi-wahn/digilernbuehne/internal/bilddatei"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
@@ -68,24 +68,22 @@ func (b *background) view(code string) *BackgroundView {
 }
 
 // SetBackgroundImage setzt das eigene Hintergrundbild. Erlaubt sind PNG,
-// JPEG und WebP bis MaxBackgroundImage.
+// JPEG und WebP bis MaxBackgroundImage; Metadaten werden entfernt.
 func (r *Room) SetBackgroundImage(data []byte) error {
-	if len(data) == 0 {
-		return errors.New("leere Datei")
-	}
 	if len(data) > MaxBackgroundImage {
 		return fmt.Errorf("das Bild ist zu groß (höchstens %d MB)", MaxBackgroundImage>>20)
 	}
-	mime := http.DetectContentType(data)
-	if !slices.Contains([]string{"image/png", "image/jpeg", "image/webp"}, mime) {
-		return errors.New("bitte ein PNG-, JPEG- oder WebP-Bild wählen")
+	// Prüft das Format und entfernt Metadaten (z. B. Aufnahmeort).
+	clean, mime, err := bilddatei.Clean(data)
+	if err != nil {
+		return err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ended {
 		return errors.New("diese Tafel ist beendet")
 	}
-	r.bg.image = slices.Clone(data)
+	r.bg.image = clean
 	r.bg.mime = mime
 	r.bg.version++
 	r.broadcastLocked(tools.RoleBoard, tools.RoleTeacher)

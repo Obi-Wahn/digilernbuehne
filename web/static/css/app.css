@@ -765,3 +765,33 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .wolke-lk-knoepfe button.small { border-radius: 99px; padding: .1rem .55rem; }
 .wolke-lk-abgelehnt summary { cursor: pointer; color: var(--muted); }
 .wolke-eingabe button:disabled, .wolke-eingabe input:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---------- Werkzeug: Bild ---------- */
+/* Tafel: Das Bild füllt die Kachel randlos; ohne Bild bleibt die normale Kachel. */
+.board-tool.bild-hat-bild { padding: 0; background: transparent; }
+.board-tool .tool-body.bild-tafel { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.bild-rahmen { display: block; width: 100%; height: 100%; }
+.bild-bild { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 14px; }
+.bild[data-fit="fuellen"] .bild-bild { object-fit: cover; }
+.bild-leer { margin: 0; text-align: center; font-size: clamp(.9rem, 6cqmin, 2rem); }
+/* Schülergeräte: in der Spalte in natürlicher Höhe, auf der Bühne wie die Tafel. */
+.student-tool.tool-bild.bild-hat-bild { padding: .4rem; }
+.bild-schueler .bild-bild { height: auto; max-height: 80vh; }
+.student-stage .board-tool.bild-hat-bild { padding: 0; background: transparent; overflow: hidden; }
+/* Lehrkraft */
+.bild-ablage { display: grid; gap: .35rem; justify-items: start; padding: .75rem; border: 2px dashed var(--line); border-radius: .6rem; }
+.bild-ablage p { margin: 0; font-size: .85rem; }
+.bild-ablage.ziel { border-color: var(--accent); background: rgba(31, 111, 235, .08); }
+.bild-datei { display: none; }
+.bild-status { margin: .4rem 0 0; min-height: 1.2em; font-size: .9rem; }
+.bild-status.bild-fehler { color: var(--help); }
+.bild-liste { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: .4rem; }
+.bild-eintrag { position: relative; }
+.bild-vorschau { display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; border: 2px solid var(--line); border-radius: .5rem; background: #0f1720; }
+.bild-vorschau img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.bild-eintrag.gezeigt .bild-vorschau { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.bild-loeschen { position: absolute; top: .2rem; right: .2rem; padding: 0 .4rem; line-height: 1.5; background: rgba(255, 255, 255, .92); border-color: var(--line); color: #1f2328; }
+.bild-nav { margin-top: .5rem; }
+.bild-darstellung { display: grid; gap: .3rem; justify-items: start; margin-top: .75rem; }
+.bild-ueberschrift { margin: 0; font-weight: 600; }
+.bild-hinweis { font-size: .8rem; margin: .75rem 0 0; }

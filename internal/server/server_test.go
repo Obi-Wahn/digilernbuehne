@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +19,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/store"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/bild"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/web"
 )
@@ -382,9 +385,9 @@ func TestBackgroundImage(t *testing.T) {
 	board := dial(t, ts, map[string]any{"role": "tafel", "room": code})
 	board.until(func(m map[string]any) bool { return m["type"] == "state" })
 	path := "/api/rooms/" + code + "/hintergrund"
-	png := "\x89PNG\r\n\x1a\n" + strings.Repeat("\x00", 64)
+	pic := tinyPNG(t)
 
-	if st := apiCall(t, ts, "falsch", http.MethodPost, path, png, nil); st != http.StatusUnauthorized {
+	if st := apiCall(t, ts, "falsch", http.MethodPost, path, pic, nil); st != http.StatusUnauthorized {
 		t.Fatalf("ohne Anmeldung hochgeladen: %d", st)
 	}
 	if st := apiCall(t, ts, token, http.MethodPost, path, "<svg></svg>", nil); st != http.StatusBadRequest {
@@ -394,7 +397,7 @@ func TestBackgroundImage(t *testing.T) {
 	if st := apiCall(t, ts, token, http.MethodPost, path, big, nil); st != http.StatusRequestEntityTooLarge {
 		t.Fatalf("zu groß: %d", st)
 	}
-	if st := apiCall(t, ts, token, http.MethodPost, path, png, nil); st != http.StatusNoContent {
+	if st := apiCall(t, ts, token, http.MethodPost, path, pic, nil); st != http.StatusNoContent {
 		t.Fatalf("hochladen: %d", st)
 	}
 	m := board.until(func(m map[string]any) bool {
@@ -408,13 +411,93 @@ func TestBackgroundImage(t *testing.T) {
 	}
 	body, _ := io.ReadAll(res.Body)
 	res.Body.Close()
-	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/png" || string(body) != png {
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/png" || string(body) != pic {
 		t.Fatalf("Bild abrufen: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
 	}
 
 	// Mit „Tafel beenden“ ist das Bild weg.
 	apiCall(t, ts, token, http.MethodDelete, "/api/rooms/"+code, "", nil)
 	res, _ = http.Get(ts.URL + url)
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotFound {
+		t.Fatalf("nach dem Beenden noch abrufbar: %d", res.StatusCode)
+	}
+}
+
+// tinyPNG liefert ein gültiges PNG ohne Metadaten.
+func tinyPNG(t *testing.T) string {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
+}
+
+func TestToolUpload(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	auth := NewAuth(st)
+	auth.SetPIN("1234")
+	hub := room.NewHub(tools.NewRegistry(timer.Tool{}, bild.Tool{}))
+	ts := httptest.NewServer(New(Config{}, hub, auth, web.Static()))
+	t.Cleanup(ts.Close)
+
+	token, _ := login(t, ts, "1234")
+	var created map[string]string
+	apiCall(t, ts, token, http.MethodPost, "/api/rooms", "", &created)
+	code := created["code"]
+	board := dial(t, ts, map[string]any{"role": "tafel", "room": code})
+	board.until(func(m map[string]any) bool { return m["type"] == "state" })
+	teacher := dial(t, ts, map[string]any{"role": "lehrkraft", "room": code, "token": token})
+	teacher.until(func(m map[string]any) bool { return m["type"] == "state" })
+	teacher.send(map[string]any{"type": "action", "action": "show", "data": map[string]any{"tool": "bild"}})
+
+	path := "/api/rooms/" + code + "/werkzeuge/bild"
+	img := tinyPNG(t)
+	if st := apiCall(t, ts, "falsch", http.MethodPost, path, img, nil); st != http.StatusUnauthorized {
+		t.Fatalf("ohne Anmeldung hochgeladen: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodPost, "/api/rooms/"+code+"/werkzeuge/timer", img, nil); st != http.StatusBadRequest {
+		t.Fatalf("Werkzeug ohne Dateien: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodPost, path, "%PDF-1.4", nil); st != http.StatusBadRequest {
+		t.Fatalf("falscher Dateityp: %d", st)
+	}
+	big := img + strings.Repeat("\x00", tools.MaxUpload)
+	if st := apiCall(t, ts, token, http.MethodPost, path, big, nil); st != http.StatusRequestEntityTooLarge {
+		t.Fatalf("zu groß: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodPost, path, img, nil); st != http.StatusNoContent {
+		t.Fatalf("hochladen: %d", st)
+	}
+	m := board.until(func(m map[string]any) bool {
+		v, _ := m["tools"].(map[string]any)["bild"].(map[string]any)
+		return v != nil && v["current"] != ""
+	})
+	v := m["tools"].(map[string]any)["bild"].(map[string]any)
+	if _, ok := v["images"]; ok {
+		t.Fatal("Tafel sieht die Liste aller Bilder")
+	}
+	id := v["current"].(string)
+	res, err := http.Get(ts.URL + path + "/" + id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Type") != "image/png" || string(body) != img {
+		t.Fatalf("Bild abrufen: %d %s", res.StatusCode, res.Header.Get("Content-Type"))
+	}
+	if res, _ := http.Get(ts.URL + path + "/0123456789abcdef"); res.StatusCode != http.StatusNotFound {
+		t.Fatalf("unbekanntes Bild: %d", res.StatusCode)
+	}
+
+	apiCall(t, ts, token, http.MethodDelete, "/api/rooms/"+code, "", nil)
+	res, _ = http.Get(ts.URL + path + "/" + id)
 	res.Body.Close()
 	if res.StatusCode != http.StatusNotFound {
 		t.Fatalf("nach dem Beenden noch abrufbar: %d", res.StatusCode)

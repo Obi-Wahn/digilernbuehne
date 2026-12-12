@@ -18,6 +18,15 @@ export function onRoomInfo(fn) {
   return () => roomListeners.delete(fn);
 }
 
+/**
+ * Adresse einer Datei, die ein Werkzeug im Raum dieses Geräts bereithält
+ * (z. B. ein Bild). name kommt vom Server.
+ */
+export function toolFileUrl(tool, name) {
+  if (!currentRoom.code || !/^[a-z0-9-]+$/.test(tool) || !/^[A-Za-z0-9_-]+$/.test(name || "")) return "";
+  return `/api/rooms/${encodeURIComponent(currentRoom.code)}/werkzeuge/${tool}/${name}`;
+}
+
 /** Aktuelle Serverzeit in Millisekunden (gleicht Uhrabweichungen aus). */
 export function serverNow() {
   return Date.now() + clockOffset;
@@ -151,8 +160,11 @@ export class ToolHost {
   /**
    * target(id) kann für einzelne Werkzeuge einen anderen Behälter liefern
    * (z. B. die Bühne auf Schülergeräten); sonst kommt alles in container.
+   * ctx(id) kann den Werkzeugen weitere Funktionen mitgeben (z. B. Hochladen
+   * bei der Lehrkraft).
    */
-  constructor(container, role, conn, { wrap, target } = {}) {
+  constructor(container, role, conn, { wrap, target, ctx } = {}) {
+    this.ctxExtra = ctx || (() => ({}));
     this.container = container;
     this.target = target || (() => container);
     this.role = role;
@@ -182,6 +194,7 @@ export class ToolHost {
         const el = this.wrap(id, body, infos[id]);
         const ctx = {
           action: (action, data) => this.conn.action(id, action, data),
+          ...this.ctxExtra(id),
         };
         const api = mod.mount(body, this.role, ctx);
         this.mounted.set(id, { el, api });

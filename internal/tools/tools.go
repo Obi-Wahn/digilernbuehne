@@ -139,3 +139,18 @@ type Student struct {
 type StudentAware interface {
 	SetStudents([]Student)
 }
+
+// MaxUpload ist die größte Datei in Bytes, die der Server für ein Werkzeug
+// überhaupt annimmt. Werkzeuge können kleinere Grenzen setzen.
+const MaxUpload = 10 << 20
+
+// Uploader können Werkzeuge implementieren, die Dateien der Lehrkraft
+// annehmen (z. B. Bilder). Die Dateien liegen nur im Arbeitsspeicher des
+// Raums. Beide Methoden laufen wie alle anderen unter der Sperre des Raums.
+type Uploader interface {
+	// Upload prüft und übernimmt eine hochgeladene Datei.
+	Upload(data []byte) error
+	// File liefert die Datei mit dem Namen name zum Abruf. Namen müssen
+	// unvorhersehbar sein, weil der Abruf nur den Raumcode prüft.
+	File(name string) (data []byte, mime string, ok bool)
+}
