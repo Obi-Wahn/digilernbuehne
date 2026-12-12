@@ -151,26 +151,24 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
 .display-buttons { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .card.link.primary-card { border-color: var(--accent); }
 .card.link.primary-card strong { color: var(--accent); }
-.teacher-layout { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; padding: 1rem; }
-.teacher-layout.students-collapsed { grid-template-columns: 3.25rem 1fr; }
-.students-panel { padding: 1rem; }
-.students-head { display: flex; align-items: center; justify-content: space-between; gap: .25rem; }
-.students-head h2 { margin: 0; }
-.students-panel .student-list { margin-top: .5rem; }
-.small-icon { width: 32px; height: 32px; font-size: 1.2rem; }
-.students-collapsed .students-panel { padding: .5rem .25rem; }
-.students-collapsed .students-head { flex-direction: column-reverse; }
-.students-collapsed .students-head h2 { font-size: .95rem; }
-.students-collapsed .students-head h2 > :not(.students-count),
-.students-collapsed .students-head h2 { font-size: 0; }
-.students-collapsed .students-count { font-size: .95rem; }
-.students-collapsed .student-list, .students-collapsed .students-panel > p { display: none; }
-@media (max-width: 760px) {
-  .teacher-layout, .teacher-layout.students-collapsed { grid-template-columns: 1fr; }
-  .students-collapsed .students-head { flex-direction: row; }
-  .students-collapsed .students-head h2 { font-size: 1.15rem; }
+.teacher-layout { padding: 1rem; }
+/* Schülerliste: nur ein kleiner Knopf mit Anzahl rechts über der Bühne, die Liste schwebt bei Bedarf darüber. */
+.students-pop { position: relative; margin-left: auto; }
+.students-btn { display: inline-flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.students-icon svg { width: 1.15rem; height: 1.15rem; display: block; }
+.students-panel {
+  position: absolute; z-index: 40; right: 0; top: calc(100% + .4rem);
+  width: min(14rem, calc(100vw - 2rem)); max-height: min(60vh, 28rem); display: flex; flex-direction: column;
+  padding: .5rem .6rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 32, .25);
 }
-.teacher-layout aside { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); align-self: start; }
+.students-panel[hidden] { display: none; }
+.students-panel h2 { margin: 0 0 .3rem; font-size: .95rem; }
+.students-panel .student-list { display: block; overflow-y: auto; min-height: 0; font-size: .9rem; line-height: 1.4; }
+.students-panel .student-list li { padding: .1rem .3rem; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.students-panel .student-list li:nth-child(even):not(.muted) { background: rgba(127, 127, 127, .08); }
+.students-panel .student-list li.muted { white-space: normal; }
+.students-note { margin: .4rem 0 0; font-size: .72rem; line-height: 1.3; color: var(--muted); }
 .student-list, .room-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
 .room-list { gap: .5rem; margin: 1rem 0; }
 /* Bühne in der Lehrkraft-Ansicht: verkleinertes Abbild der Tafel zum Anordnen. */

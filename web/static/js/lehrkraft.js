@@ -641,20 +641,25 @@ $("bgFile").addEventListener("change", async (e) => {
   }
 });
 
-// ---- Schülerliste einklappen ----
-const COLLAPSE_KEY = "dlb-schuelerliste-eingeklappt";
-function setStudentsCollapsed(on) {
-  document.querySelector(".teacher-layout").classList.toggle("students-collapsed", on);
-  $("toggleStudents").setAttribute("aria-expanded", String(!on));
-  $("toggleStudents").textContent = on ? "›" : "‹";
-  $("toggleStudents").title = on ? "Schülerliste ausklappen" : "Schülerliste einklappen";
-  localStorage.setItem(COLLAPSE_KEY, on ? "1" : "");
-  stage.fit();
+// ---- Schülerliste: nur auf Klick, schwebt über der Bühne ----
+$("studentsIcon").append(symbol("gruppen"));
+function setStudentsOpen(on) {
+  $("studentsPanel").hidden = !on;
+  $("toggleStudents").setAttribute("aria-expanded", String(on));
+  $("toggleStudents").title = on ? "Schülerliste schließen" : "Verbundene Schüler anzeigen";
 }
-$("toggleStudents").addEventListener("click", () =>
-  setStudentsCollapsed(!document.querySelector(".teacher-layout").classList.contains("students-collapsed")),
-);
-setStudentsCollapsed(!!localStorage.getItem(COLLAPSE_KEY));
+$("toggleStudents").addEventListener("click", () => setStudentsOpen($("studentsPanel").hidden));
+document.addEventListener("pointerdown", (e) => {
+  if (!$("studentsPanel").hidden && !e.target.closest(".students-pop")) setStudentsOpen(false);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("studentsPanel").hidden) {
+    setStudentsOpen(false);
+    $("toggleStudents").focus();
+  }
+});
+// Früherer Einklapp-Zustand wird nicht mehr gebraucht.
+localStorage.removeItem("dlb-schuelerliste-eingeklappt");
 
 let toastTimer;
 function alertToast(msg) {

@@ -54,15 +54,6 @@
       <a id="openHere" class="button small" href="#" target="_blank" rel="noopener">Hier als Tafel öffnen</a>
     </section>
     <div class="teacher-layout">
-      <aside class="panel students-panel">
-        <header class="students-head">
-          <h2>Schüler <span class="students-count">(<span id="studentCount">0</span>)</span></h2>
-          <button id="toggleStudents" class="ghost icon-btn small-icon" type="button" aria-expanded="true"
-            aria-controls="studentList" title="Schülerliste einklappen">‹</button>
-        </header>
-        <ul id="studentList" class="student-list"></ul>
-        <p class="muted small-text">Namen sind frei gewählt und werden nicht gespeichert.</p>
-      </aside>
       <main class="teacher-main">
         <section id="stagePanel" class="card stage-panel" aria-labelledby="stageTitle">
           <header>
@@ -75,6 +66,15 @@
             </select>
             <button id="arrange" class="small" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
             <button id="bgButton" class="small" type="button" aria-expanded="false" aria-controls="bgPanel">Hintergrund</button>
+            <div class="students-pop">
+              <button id="toggleStudents" class="small students-btn" type="button" aria-expanded="false"
+                aria-controls="studentsPanel" title="Verbundene Schüler anzeigen"><span id="studentsIcon" class="students-icon" aria-hidden="true"></span><span id="studentCount">0</span><span class="visually-hidden"> Schüler verbunden</span></button>
+              <section id="studentsPanel" class="students-panel" aria-labelledby="studentsTitle" hidden>
+                <h2 id="studentsTitle">Verbunden</h2>
+                <ul id="studentList" class="student-list"></ul>
+                <p class="students-note">Für Zufall und Gruppen. Namen sind frei gewählt und werden nicht gespeichert.</p>
+              </section>
+            </div>
           </header>
           <div class="stage-wrap">
           <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
