@@ -40,7 +40,7 @@ export function mount(el, role, ctx) {
   const clock = analogClock();
   const digital = h("div", { class: "digital" });
   const date = h("div", { class: "date muted" });
-  el.append(h("div", { class: "uhr-top" }, clock.svg, h("div", {}, digital, date)));
+  el.append(h("div", { class: "uhr-top" }, clock.svg, h("div", { class: "uhr-zeit" }, digital, date)));
 
   let analogBox;
   if (role === "lehrkraft") {
