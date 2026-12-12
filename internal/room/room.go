@@ -622,3 +622,42 @@ func randomCode() string {
 	}
 	return b.String()
 }
+
+// Upload gibt eine hochgeladene Datei an das Werkzeug tool weiter (nur
+// Werkzeuge, die tools.Uploader implementieren).
+func (r *Room) Upload(tool string, data []byte) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ended {
+		return errors.New("diese Tafel ist beendet")
+	}
+	in, err := r.instanceLocked(tool)
+	if err != nil {
+		return err
+	}
+	up, ok := in.(tools.Uploader)
+	if !ok {
+		return errors.New("dieses Werkzeug nimmt keine Dateien an")
+	}
+	if err := up.Upload(data); err != nil {
+		return err
+	}
+	r.lastActive = time.Now()
+	r.broadcastLocked()
+	return nil
+}
+
+// ToolFile liefert eine Datei des Werkzeugs tool, z. B. ein Bild.
+func (r *Room) ToolFile(tool, name string) (data []byte, mime string, ok bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	in, exists := r.tools[tool]
+	if !exists {
+		return nil, "", false
+	}
+	up, isUp := in.(tools.Uploader)
+	if !isUp {
+		return nil, "", false
+	}
+	return up.File(name)
+}

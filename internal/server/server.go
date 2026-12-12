@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
@@ -17,6 +18,7 @@ import (
 	qrcode "github.com/skip2/go-qrcode"
 
 	"github.com/obi-wahn/digilernbuehne/internal/room"
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
 // Config enthält die Einstellungen des Servers.
@@ -80,6 +82,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/rooms/{code}", s.handleEndRoom)
 	s.mux.HandleFunc("POST /api/rooms/{code}/hintergrund", s.handleUploadBackground)
 	s.mux.HandleFunc("GET /api/rooms/{code}/hintergrund", s.handleBackground)
+	s.mux.HandleFunc("POST /api/rooms/{code}/werkzeuge/{tool}", s.handleToolUpload)
+	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
@@ -221,6 +225,51 @@ func (s *Server) handleBackground(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
+	w.Header().Set("Content-Disposition", "inline")
+	w.Write(data)
+}
+
+// handleToolUpload nimmt eine Datei für ein Werkzeug entgegen, z. B. ein
+// Bild (nur Lehrkraft). Sie bleibt im Arbeitsspeicher, solange die Tafel läuft.
+func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return
+	}
+	rm, ok := s.hub.Get(r.PathValue("code"))
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		return
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, tools.MaxUpload+1))
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("die Datei ist zu groß (höchstens %d MB)", tools.MaxUpload>>20)})
+		return
+	}
+	if err := rm.Upload(r.PathValue("tool"), data); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleToolFile liefert eine Datei eines Werkzeugs an Tafel, Lehrkraft und
+// Schüler. Der Name ist zufällig und steht nur in den Ansichten, die die
+// Datei zeigen dürfen.
+func (s *Server) handleToolFile(w http.ResponseWriter, r *http.Request) {
+	rm, ok := s.hub.Get(r.PathValue("code"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	data, mime, ok := rm.ToolFile(r.PathValue("tool"), r.PathValue("name"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", mime)
+	// Der Inhalt unter einem Namen ändert sich nie.
+	w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
 	w.Header().Set("Content-Disposition", "inline")
 	w.Write(data)
 }

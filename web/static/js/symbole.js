@@ -93,6 +93,12 @@ const SYMBOLE = {
     ["path", { d: "M6.5 19.5h11a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 10a4.75 4.75 0 0 0-.1 9.5z" }],
     ["path", { d: "M8.5 13.5h5M7.5 16.5h3.5M13.5 16.5h3" }],
   ],
+  // Bild: Rahmen mit Sonne und zwei Bergen
+  bild: [
+    ["rect", { x: 2.5, y: 4, width: 19, height: 16, rx: 2 }],
+    ["circle", { cx: 8, cy: 9, r: 1.8 }],
+    ["path", { d: "M2.5 17.5l5.5-5 4 3.5 3.5-3 6 5" }],
+  ],
 };
 
 /** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */

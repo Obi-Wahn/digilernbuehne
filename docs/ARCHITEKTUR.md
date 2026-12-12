@@ -98,11 +98,23 @@ Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schül
 
 Die Lehrkraft wählt eine Farbe (`dunkel`, `tafelgruen`, `blau`, `lila`, `hellgrau`, `weiss`, `sand`, `mint`) und optional ein Muster (`karo`, `linien`, `punkte`). Die Muster sind reines CSS, es gibt keine Bilddateien. Tafel und Lehrkraft erhalten `room.background` mit `color`, `pattern` und gegebenenfalls `image`, Schüler nichts.
 
-Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` hoch (nur mit Token, PNG, JPEG oder WebP bis 3 MB, geprüft am Dateiinhalt). Es liegt nur im Arbeitsspeicher des Raums und ist mit „Tafel beenden“ gelöscht. Tafel und Lehrkraft laden es über `GET /api/rooms/{code}/hintergrund?v=N`. Wer den Raumcode kennt, kann es abrufen, so wie die Tafel selbst.
+Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` hoch (nur mit Token, PNG, JPEG oder WebP bis 3 MB, geprüft am Dateiinhalt, Metadaten werden entfernt, siehe unten). Es liegt nur im Arbeitsspeicher des Raums und ist mit „Tafel beenden“ gelöscht. Tafel und Lehrkraft laden es über `GET /api/rooms/{code}/hintergrund?v=N`. Wer den Raumcode kennt, kann es abrufen, so wie die Tafel selbst.
 
 ```json
 {"type":"action","tool":"","action":"background","data":{"color":"tafelgruen","pattern":"karo"}}       // Lehrkraft
 {"type":"action","tool":"","action":"noImage"}                                                          // Lehrkraft: eigenes Bild entfernen
+```
+
+### Dateien für Werkzeuge (z. B. Bilder)
+
+Werkzeuge, die Dateien der Lehrkraft annehmen, erfüllen zusätzlich `tools.Uploader` (`Upload(data)` und `File(name)`). Die Lehrkraft lädt mit `POST /api/rooms/{code}/werkzeuge/{werkzeug}` hoch (nur mit Token, höchstens `tools.MaxUpload` = 10 MB, das Werkzeug kann weniger erlauben). Abgerufen wird mit `GET /api/rooms/{code}/werkzeuge/{werkzeug}/{name}`. Der Name ist zufällig (128 Bit) und steht nur in den Ansichten, die die Datei zeigen dürfen; im Browser baut `toolFileUrl(werkzeug, name)` die Adresse. Die Dateien liegen nur im Arbeitsspeicher des Raums und sind mit „Tafel beenden“ gelöscht.
+
+Bilder prüft `internal/bilddatei` am Inhalt (PNG, JPEG, WebP) und schneidet Metadaten heraus, ohne das Bild neu zu kodieren: bei PNG Text-, Zeit- und EXIF-Chunks, bei JPEG alle APP-Segmente außer JFIF, Farbprofil und Adobe sowie Kommentare, bei WebP EXIF und XMP. Bei JPEG bleibt nur die Drehung (EXIF-Orientierung) erhalten, damit Hochkant-Fotos richtig stehen. So gehen Aufnahmeort, Kameramodell oder Namen aus Fotos nicht an Tafel und Schülergeräte.
+
+```json
+{"type":"action","tool":"bild","action":"show","data":{"id":"…"}}   // Lehrkraft: Bild zeigen
+{"type":"action","tool":"bild","action":"step","data":{"dir":1}}     // Lehrkraft: nächstes Bild
+{"type":"action","tool":"bild","action":"fit","data":{"fit":"fuellen"}} // Lehrkraft: Kachel füllen statt ganzes Bild
 ```
 
 ## Ein neues Werkzeug hinzufügen
@@ -121,6 +133,8 @@ Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` ho
    export function mount(el, role, ctx) {
      // role: "tafel" | "lehrkraft" | "schueler"
      // ctx.action(name, data) schickt eine Aktion an das eigene Werkzeug
+     // nur Lehrkraft: ctx.upload(datei) lädt hoch (tools.Uploader),
+     // ctx.fitTile(breite / höhe) passt die Kachel an ein Seitenverhältnis an
      return { update(view) { … }, destroy() { … } };
    }
    ```
