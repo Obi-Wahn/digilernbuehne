@@ -123,7 +123,7 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .stage-slot > .board-tool { width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { .stage-slot { transition: none; } }
 .board-tool {
-  background: #1b2633; border-radius: 20px; padding: 1.5rem;
+  background: #1b2633; border-radius: 20px; padding: clamp(.6rem, 4%, 1.25rem);
   display: flex; align-items: center; justify-content: center; min-height: 0;
   /* Werkzeuge skalieren mit ihrer Kachel (Einheiten cqw/cqh/cqmin). */
   container-type: size; overflow: hidden;
@@ -332,7 +332,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 /* ---------- Werkzeug: Timer ---------- */
 .timer { text-align: center; }
 .timer-face { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, 12rem); container-type: inline-size; }
-.timer-tafel .timer-face { width: min(100%, 72cqh); }
+.timer-tafel .timer-face { width: min(100%, 86cqh); }
 .timer-schueler .timer-face { width: min(100%, 16rem); }
 .timer-ring { width: 100%; height: auto; display: block; }
 .timer-ring-bg { fill: none; stroke: rgba(127, 127, 127, .22); stroke-width: 7; }
@@ -344,20 +344,20 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .timer-caption { font-size: .9rem; opacity: .75; }
 .timer[data-style="kreis"] .timer-caption { font-size: 6.5cqi; }
 .timer-bar { height: 10px; background: rgba(127, 127, 127, .25); border-radius: 99px; overflow: hidden; margin: .75rem 0; }
-.timer-tafel .timer-bar { height: min(22px, 3cqh); }
+.timer-tafel .timer-bar { height: clamp(8px, 7cqh, 40px); margin: 3cqh 0; }
 .timer-bar-fill { height: 100%; background: var(--accent); width: 100%; transition: width .2s linear; }
 .timer-ring-fill.full { stroke-linecap: butt; }
 .timer[data-style="kreis"] .timer-bar { display: none; }
 .timer[data-style="balken"] .timer-ring { display: none; }
 .timer[data-style="balken"] .timer-face { width: 100%; }
 .timer[data-style="balken"] .timer-center { position: static; }
-.timer[data-style="balken"].timer-tafel .timer-display { font-size: min(20cqi, 45cqh); }
-.timer[data-style="balken"].timer-tafel .timer-caption { font-size: min(4cqi, 6cqh); }
+.timer[data-style="balken"].timer-tafel .timer-display { font-size: min(34cqi, 52cqh); }
+.timer[data-style="balken"].timer-tafel .timer-caption { font-size: min(6cqi, 9cqh); }
 .timer[data-mode="stoppuhr"] .timer-bar { visibility: hidden; }
 .timer.warn .timer-ring-fill, .timer.warn .timer-bar-fill { stroke: #f59e0b; background: #f59e0b; }
 .timer.done .timer-ring-fill { stroke: var(--help); }
 .timer-status { min-height: 1.4em; font-weight: 600; }
-.timer-tafel .timer-status { font-size: min(5cqw, 7cqh); }
+.timer-tafel .timer-status { font-size: min(6cqw, 8cqh); min-height: 1.2em; line-height: 1.2; }
 .timer.done .timer-display { color: var(--help); animation: blink 1s steps(2, start) infinite; }
 .timer.paused .timer-display { opacity: .6; }
 .timer .row { justify-content: center; }
@@ -370,6 +370,9 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .meldungen .counts { display: flex; justify-content: center; gap: 3rem; text-align: center; }
 .meldungen .count strong { display: block; font-size: clamp(3rem, min(20cqw, 45cqh), 10rem); line-height: 1; }
 .meldungen .count span { font-size: 1.5rem; }
+.meldungen-tafel .counts { gap: 8cqw; }
+.meldungen-tafel .count strong { font-size: clamp(2rem, min(26cqw, 52cqh), 16rem); }
+.meldungen-tafel .count span { display: block; font-size: clamp(.9rem, min(5.5cqw, 17cqh), 3rem); line-height: 1.15; }
 .meldungen .count.fertig strong { color: #4ade80; }
 .meldungen .count.hilfe strong { color: #f87171; }
 .meldungen .entries { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
@@ -383,11 +386,11 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 
 /* ---------- Werkzeug: Zufallsauswahl ---------- */
 .zufall { text-align: center; }
-.zufall-name { font-size: min(40cqh, calc(165cqw / var(--len, 6))); font-weight: 800; line-height: 1.1; min-height: 1.1em; overflow-wrap: anywhere; }
+.zufall-name { font-size: min(62cqh, calc(165cqw / var(--len, 6))); font-weight: 800; line-height: 1.1; min-height: 1.1em; overflow-wrap: anywhere; }
 .zufall-name.empty { opacity: .35; }
 .zufall-name.rolling::after { content: "• • •"; letter-spacing: .1em; animation: pulse .4s ease-in-out infinite alternate; }
 .zufall-name.reveal { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); color: #fbbf24; }
-.zufall-hint { font-size: min(5cqw, 7cqh); }
+.zufall-hint { font-size: min(7cqw, 11cqh); }
 .zufall-current { font-size: 2rem; font-weight: 800; margin-top: .5rem; }
 .zufall .row { justify-content: center; }
 .zufall-history { text-align: left; margin: .25rem 0 0; }
@@ -415,14 +418,43 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 /* ---------- Werkzeug: Arbeitsform und Ampel ---------- */
 .af-display { display: flex; justify-content: center; align-items: center; gap: 3rem; flex-wrap: wrap; text-align: center; }
 .af-display p { margin: .25rem 0 0; font-size: 1.5rem; font-weight: 700; }
-.arbeitsform-tafel .af-display { gap: 6cqw; }
-.arbeitsform-tafel .af-display p { font-size: min(6cqw, 9cqh); }
+/* Tafel: Symbol und Ampel füllen die Kachel, die Beschriftung wächst mit.
+   Jede Spalte ist so hoch wie die Kachel; das SVG nimmt den Rest neben dem Text. */
+.board-tool .tool-body.arbeitsform-tafel { height: 100%; }
+.arbeitsform-tafel .af-display {
+  height: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  gap: 4cqmin; flex-wrap: nowrap; align-items: stretch;
+}
+.arbeitsform-tafel.both .af-display { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.arbeitsform-tafel .af-form, .arbeitsform-tafel .af-light {
+  min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqmin;
+}
+.arbeitsform-tafel .af-form[hidden], .arbeitsform-tafel .af-light[hidden] { display: none; }
+.arbeitsform-tafel .af-display p { margin: 0; flex: none; line-height: 1.15; font-size: clamp(.9rem, min(10cqw, 14cqh), 6rem); }
+.arbeitsform-tafel.both .af-display p { font-size: clamp(.8rem, min(5.5cqw, 11cqh), 4.5rem); }
+@container (max-aspect-ratio: 4/5) {
+  .arbeitsform-tafel.both .af-display { grid-auto-flow: row; grid-template-columns: none; grid-auto-rows: minmax(0, 1fr); }
+  .arbeitsform-tafel.both .af-display p { font-size: clamp(.8rem, min(10cqw, 6cqh), 4.5rem); }
+}
+/* Flache Kachel mit Arbeitsform und Ampel: je Symbol und Text nebeneinander. */
+@container (min-aspect-ratio: 3/1) {
+  .arbeitsform-tafel.both .af-form, .arbeitsform-tafel.both .af-light { flex-direction: row; gap: 3cqmin; }
+  .arbeitsform-tafel.both .af-icon { flex: none; width: auto; height: 100%; aspect-ratio: 1; }
+  .arbeitsform-tafel.both .ampel { flex: none; width: auto; height: 100%; aspect-ratio: 2 / 5; }
+  .arbeitsform-tafel.both .af-display p { font-size: clamp(.8rem, min(30cqh, 3.6cqw), 5rem); text-align: left; }
+}
+/* Sehr breite Kachel mit nur einer Arbeitsform: Symbol links, Text groß daneben. */
+@container (min-aspect-ratio: 5/2) {
+  .arbeitsform-tafel:not(.both) .af-form, .arbeitsform-tafel:not(.both) .af-light { flex-direction: row; gap: 5cqmin; }
+  .arbeitsform-tafel:not(.both) .af-display p { font-size: clamp(.9rem, min(45cqh, calc((100cqw - 100cqh) / 6.5)), 9rem); text-align: left; }
+  .arbeitsform-tafel:not(.both) .af-icon { flex: none; width: auto; height: 100%; aspect-ratio: 1; }
+  .arbeitsform-tafel:not(.both) .ampel { flex: none; width: auto; height: 100%; aspect-ratio: 2 / 5; }
+}
 .af-icon { width: 7rem; height: 7rem; fill: currentColor; }
-.arbeitsform-tafel .af-icon { width: min(40cqw, 62cqh); height: auto; display: block; margin: 0 auto; }
+.arbeitsform-tafel .af-icon, .arbeitsform-tafel .ampel { display: block; flex: 1 1 0; min-height: 0; width: 100%; height: auto; margin: 0; }
 .af-icon .cut { fill: var(--card); }
 .page-board .af-icon .cut { fill: #1b2633; }
 .ampel { width: 3.5rem; height: auto; }
-.arbeitsform-tafel .ampel { height: min(62cqh, 90cqw); width: auto; display: block; margin: 0 auto; }
 .ampel-box { fill: #1f2937; }
 .lamp { fill: #374151; }
 .lamp-rot.on { fill: #ef4444; }
@@ -438,9 +470,18 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 /* ---------- Werkzeug: Uhr und Ablauf ---------- */
 .uhr-top { display: flex; align-items: center; justify-content: center; gap: 2rem; flex-wrap: wrap; text-align: center; }
 .uhr .analog { width: 9rem; height: 9rem; }
-.uhr-tafel { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2cqw 5cqw; }
-.uhr-tafel .uhr-top { flex-direction: column; gap: 1cqh; }
-.uhr-tafel .analog { width: min(36cqw, 55cqh); height: auto; }
+/* Tafel: Ziffern und Datum so groß wie die Kachel erlaubt. Das Datum ist
+   relativ zur Uhrzeit bemessen (em), damit beide gleich breit wirken. */
+.board-tool .tool-body.uhr-tafel { height: 100%; display: flex; align-items: center; justify-content: center; }
+.uhr-tafel .uhr-top { flex-direction: column; flex-wrap: nowrap; gap: 3cqmin; width: 100%; height: 100%; }
+.uhr-tafel .uhr-zeit { font-size: clamp(1.2rem, min(31cqw, 62cqh), 22rem); line-height: 1; }
+.uhr-tafel .analog { flex: 1 1 0; min-height: 0; width: 100%; height: auto; }
+.uhr-tafel:not(.no-analog) .uhr-zeit { font-size: clamp(1rem, min(26cqw, 22cqh), 12rem); }
+@container (min-aspect-ratio: 7/5) {
+  .uhr-tafel:not(.no-analog) .uhr-top { flex-direction: row; gap: 5cqmin; }
+  .uhr-tafel:not(.no-analog) .analog { flex: none; height: 100%; width: auto; aspect-ratio: 1; max-width: 48cqw; }
+  .uhr-tafel:not(.no-analog) .uhr-zeit { font-size: clamp(1rem, min(calc((100cqw - min(100cqh, 48cqw)) * .3), 40cqh), 16rem); }
+}
 .uhr .face { fill: var(--card); stroke: var(--fg); stroke-width: 4; }
 .page-board .uhr .face { fill: #f8fafc; stroke: #f8fafc; }
 .uhr .tick { stroke: #1d2733; stroke-width: 1.5; }
@@ -451,21 +492,20 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .uhr .hand.second { stroke: #dc2626; stroke-width: 2; }
 .uhr .pin { fill: #dc2626; }
 .uhr .digital { font-size: 2.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.uhr-tafel .digital { font-size: min(11cqw, 17cqh); line-height: 1; }
-.uhr-tafel.no-analog .digital { font-size: min(18cqw, 30cqh); }
-.uhr-tafel .date { font-size: min(3.5cqw, 5cqh); }
+.uhr-tafel .digital { font-size: 1em; line-height: 1; }
+.uhr-tafel .date { font-size: max(.75rem, .2em); margin-top: .12em; font-weight: 600; }
 
 /* ---------- Werkzeug: Würfel ---------- */
 .wuerfel { text-align: center; }
 .dice { display: flex; justify-content: center; flex-wrap: wrap; gap: 1rem; }
 .die { width: 4.5rem; height: 4.5rem; }
 .wuerfel-tafel .dice { gap: 3cqw; }
-.wuerfel-tafel .die { width: min(calc(80cqw / var(--n, 1)), 55cqh, 32cqw); height: auto; }
+.wuerfel-tafel .die { width: min(calc((92cqw - 3cqw * (var(--n, 1) - 1)) / var(--n, 1)), 76cqh, 60cqw); height: auto; }
 .die-face { fill: #fff; stroke: #1d2733; stroke-width: 4; }
 .pip { fill: #1d2733; }
 .dice.rolling .die { animation: shake .18s linear infinite; }
 .dice-sum { margin-top: .5rem; font-size: 1.25rem; font-weight: 700; min-height: 1.4em; }
-.wuerfel-tafel .dice-sum { font-size: min(6cqw, 9cqh); }
+.wuerfel-tafel .dice-sum { font-size: min(6cqw, 9cqh); margin-top: 2cqh; }
 .wuerfel .row { justify-content: center; }
 @keyframes shake { 0% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } 100% { transform: rotate(-8deg); } }
 

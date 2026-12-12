@@ -106,6 +106,7 @@ export function mount(el, role, ctx) {
       lightBox.hidden = !v.light;
       lightBox.replaceChildren(...(v.light ? [trafficLight(v.light), h("p", {}, LIGHTS[v.light])] : []));
       el.classList.toggle("empty", !v.form && !v.light);
+      el.classList.toggle("both", !!v.form && !!v.light);
     },
   };
 }
