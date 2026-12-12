@@ -21,6 +21,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/server"
 	"github.com/obi-wahn/digilernbuehne/internal/store"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/abstimmung"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/arbeitsform"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/aufgabe"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/beitreten"
@@ -29,6 +30,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/uhr"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/wortwolke"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/wuerfel"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/zufall"
 	"github.com/obi-wahn/digilernbuehne/web"
@@ -50,6 +52,8 @@ func registry() *tools.Registry {
 		aufgabe.Tool{},
 		beitreten.Tool{},
 		links.Tool{},
+		abstimmung.Tool{},
+		wortwolke.Tool{},
 	)
 }
 
