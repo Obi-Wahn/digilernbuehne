@@ -81,6 +81,18 @@ const SYMBOLE = {
     ["path", { d: "M10.5 13.5a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.6 1.6" }],
     ["path", { d: "M13.5 10.5a4 4 0 0 0-5.7 0l-3.3 3.3a4 4 0 0 0 5.7 5.7l1.6-1.6" }],
   ],
+  // Abstimmung: drei waagerechte Balken unterschiedlicher Länge an einer Achse
+  abstimmung: [
+    ["path", { d: "M3.5 3v18" }],
+    ["rect", { x: 3.5, y: 4.5, width: 9, height: 3.5, rx: 1 }],
+    ["rect", { x: 3.5, y: 10.25, width: 16, height: 3.5, rx: 1, fill: true }],
+    ["rect", { x: 3.5, y: 16, width: 5.5, height: 3.5, rx: 1 }],
+  ],
+  // Wortwolke: Wolke mit drei Wortzeilen unterschiedlicher Länge
+  wortwolke: [
+    ["path", { d: "M6.5 19.5h11a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 10a4.75 4.75 0 0 0-.1 9.5z" }],
+    ["path", { d: "M8.5 13.5h5M7.5 16.5h3.5M13.5 16.5h3" }],
+  ],
 };
 
 /** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */

@@ -643,3 +643,125 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .links-zeile.bearbeitet { border-color: var(--accent); }
 .links-knoepfe { grid-column: 2; display: flex; flex-wrap: wrap; gap: .25rem; }
 .student-stage .links-knopf { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .25); font-size: clamp(.85rem, 5cqw, 1.2rem); padding: .5rem .75rem; }
+
+/* ---------- Werkzeug: Abstimmung ---------- */
+.abst-frage { margin: 0 0 .5em; font-weight: 700; font-size: 1.15rem; overflow-wrap: break-word; }
+.abst-balken { list-style: none; margin: 0; padding: 0; display: grid; gap: .55em; }
+.abst-zeile {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "b a z" "b s s";
+  align-items: center; gap: .15em .5em;
+}
+.abst-balken.verdeckt .abst-zeile { grid-template-areas: "b a z"; }
+.abst-buchstabe {
+  grid-area: b; display: inline-grid; place-items: center; width: 1.7em; height: 1.7em;
+  border-radius: 50%; background: rgba(127, 127, 127, .2); font-weight: 800; font-size: .9em;
+}
+.abst-antwort { grid-area: a; min-width: 0; overflow-wrap: break-word; }
+.abst-zahl { grid-area: z; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.abst-zahl small { font-weight: 500; opacity: .75; }
+.abst-spur { grid-area: s; height: .55em; border-radius: 99px; background: rgba(127, 127, 127, .2); overflow: hidden; }
+.abst-fuellung { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
+.abst-zeile.vorn .abst-fuellung { background: #f59e0b; }
+.abst-zeile.eigene .abst-buchstabe { background: var(--accent); color: #fff; }
+.abst-status, .abst-leer { margin: .6em 0 0; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .abst-fuellung { transition: none; } }
+
+/* Tafel: Frage oben, Balken füllen die Kachel, Schrift wächst mit ihr. */
+.board-tool .tool-body.abstimmung-tafel {
+  height: 100%; display: flex; flex-direction: column; justify-content: center;
+  font-size: max(.8rem, min(5.5cqw, calc(88cqh / (var(--n, 3) * 2.1 + 4.5))));
+}
+.abstimmung-tafel .abst-frage { font-size: 1.3em; text-align: center; }
+.abstimmung-tafel .abst-frage:empty { display: none; }
+.abstimmung-tafel .abst-status, .abstimmung-tafel .abst-leer { color: #94a3b8; text-align: center; font-size: .8em; }
+.abstimmung-tafel .abst-buchstabe { background: rgba(255, 255, 255, .14); }
+.abstimmung-tafel .abst-spur { background: rgba(255, 255, 255, .12); height: .7em; }
+.abstimmung-tafel .abst-fuellung { background: #60a5fa; }
+.abstimmung-tafel .abst-zeile.vorn .abst-fuellung { background: #fbbf24; }
+
+/* Schüler: große Antwortknöpfe. */
+.abst-knoepfe { display: grid; gap: .5rem; }
+.abst-knopf {
+  display: flex; align-items: center; gap: .6rem; text-align: left; padding: .7rem .9rem;
+  min-height: 3rem; font-size: 1.1rem; border-radius: .6rem;
+}
+.abst-knopf .abst-buchstabe { flex: none; }
+.abst-knopf.gewaehlt { background: var(--accent); border-color: var(--accent); color: #fff; }
+.abst-knopf.gewaehlt .abst-buchstabe { background: rgba(255, 255, 255, .25); }
+.abst-knopf:disabled:not(.gewaehlt) { opacity: .55; }
+.abst-hinweis { margin: .6rem 0 0; color: var(--muted); font-size: .9rem; }
+/* Schüler auf der Bühne: dieselben Knöpfe, mit der Kachel skaliert. */
+.abstimmung-tafel .abst-knoepfe { gap: .35em; }
+.abstimmung-tafel .abst-knopf {
+  font-size: 1em; min-height: 0; padding: .35em .6em; background: rgba(255, 255, 255, .08);
+  border-color: rgba(255, 255, 255, .25); color: inherit;
+}
+.abstimmung-tafel .abst-knopf.gewaehlt { background: var(--accent); border-color: var(--accent); }
+.abstimmung-tafel .abst-hinweis { color: #94a3b8; font-size: .75em; }
+
+/* Lehrkraft */
+.abst-form { display: grid; gap: .5rem; }
+.abst-form p, .abst-form label { margin: 0; }
+.abst-form textarea { width: 100%; resize: vertical; }
+.abst-vorlagen { gap: .3rem; align-items: center; }
+.abst-live { margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--line); display: grid; gap: .6rem; }
+.abst-lk-status { margin: 0; font-weight: 600; }
+.abst-lk-status.laeuft::before {
+  content: ""; display: inline-block; width: .6em; height: .6em; margin-right: .4em; border-radius: 50%;
+  background: var(--ok); animation: pulse 1s ease-in-out infinite alternate;
+}
+.abst-lk-ergebnis .abst-balken { gap: .4rem; }
+
+/* ---------- Werkzeug: Wortwolke ---------- */
+.wolke-frage { margin: 0 0 .5em; font-weight: 700; font-size: 1.15rem; overflow-wrap: break-word; }
+.board-tool .tool-body.wortwolke-tafel { height: 100%; display: flex; flex-direction: column; }
+.wortwolke-tafel .wolke-frage { flex: none; text-align: center; font-size: max(1rem, min(5cqw, 8cqh)); margin-bottom: 1cqh; }
+.wolke-flaeche { flex: 1 1 0; min-height: 0; position: relative; }
+.wolke-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wolke-wort { font-weight: 700; fill: currentColor; }
+.wolke-wort.neu { animation: wolke-neu .6s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes wolke-neu { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .wolke-wort.neu { animation: none; } }
+/* Gut lesbare Farben auf dunklen Kacheln. */
+.wolke-farbe-0 { fill: #f8fafc; }
+.wolke-farbe-1 { fill: #fbbf24; }
+.wolke-farbe-2 { fill: #60a5fa; }
+.wolke-farbe-3 { fill: #4ade80; }
+.wolke-farbe-4 { fill: #f9a8d4; }
+.wolke-farbe-5 { fill: #c4b5fd; }
+.wolke-leer { margin: 0; text-align: center; color: #94a3b8; font-size: max(.9rem, min(4cqw, 6cqh)); }
+.wortwolke-tafel:has(.wolke-leer:not([hidden])) .wolke-flaeche { flex: 0 0 0; }
+.wortwolke-tafel:has(.wolke-leer:not([hidden])) { justify-content: center; }
+
+/* Schüler */
+.wolke-eingabe { display: flex; gap: .5rem; }
+.wolke-eingabe input { flex: 1; width: 0; min-width: 0; font-size: 1.1rem; }
+.wolke-hinweis { margin: .5rem 0 0; color: var(--muted); font-size: .9rem; }
+.wolke-meine { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.wolke-mein { display: inline-flex; gap: .4em; align-items: baseline; padding: .25em .6em; border-radius: 99px; border: 1px solid var(--line); }
+.wolke-mein-text { font-weight: 700; }
+.wolke-mein-status { font-size: .8em; color: var(--muted); }
+.wolke-mein.frei { border-color: var(--ok); }
+.wolke-mein.abgelehnt { opacity: .6; }
+.wortwolke-tafel .wolke-frage { color: inherit; }
+.wortwolke-tafel .wolke-eingabe input { background: rgba(255, 255, 255, .9); }
+.wortwolke-tafel .wolke-hinweis, .wortwolke-tafel .wolke-mein-status { color: #94a3b8; }
+.wortwolke-tafel .wolke-mein { border-color: rgba(255, 255, 255, .25); }
+
+/* Lehrkraft: Freigabeliste */
+.wolke-lk-einstellungen { display: grid; gap: .5rem; }
+.wolke-lk-einstellungen input:not([type]) { width: 100%; }
+.wolke-lk-kopf { margin-top: .9rem; align-items: center; justify-content: space-between; }
+.wolke-lk-titel { margin: 0; font-size: 1rem; }
+.wolke-lk-liste { list-style: none; margin: .4rem 0 .8rem; padding: 0; display: flex; flex-wrap: wrap; gap: .35rem; }
+.wolke-lk-wort {
+  display: inline-flex; align-items: center; gap: .35rem; padding: .15rem .2rem .15rem .6rem;
+  border: 1px solid var(--line); border-radius: 99px; max-width: 100%;
+}
+.wolke-lk-liste.wartend .wolke-lk-wort { border-color: #f59e0b; background: rgba(245, 158, 11, .08); }
+.wolke-lk-text { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.wolke-lk-zahl { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .85em; }
+.wolke-lk-knoepfe { display: flex; gap: .2rem; }
+.wolke-lk-knoepfe button.small { border-radius: 99px; padding: .1rem .55rem; }
+.wolke-lk-abgelehnt summary { cursor: pointer; color: var(--muted); }
+.wolke-eingabe button:disabled, .wolke-eingabe input:disabled { opacity: .5; cursor: not-allowed; }

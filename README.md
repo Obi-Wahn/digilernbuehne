@@ -115,8 +115,12 @@ go test ./...
 | Aufgabe | Überschrift und Schritte mit bis zu drei Ebenen (1. / 1.1, 1. / a) / i) oder Punkte) oder freier Text, in drei Schriftgrößen; beim Durchgehen ist der aktuelle Schritt hervorgehoben, erledigte haben einen Haken | eine Zeile pro Schritt, Tab rückt ein; Schritte durchgehen (weiter, zurück, anklicken); für Schüler freigeben | Aufgabe, wenn freigegeben |
 | Beitreten (QR-Code) | QR-Code zum Beitreten, darunter (in breiten Kacheln daneben) Adresse des Servers und Raumcode; wächst mit der Kachel | Adresse und Raumcode einzeln ein- oder ausblenden | – (Schüler sind schon im Raum) |
 | Links | Links als Liste, mit QR-Code je Link oder ein Link groß mit QR-Code | Links eintragen (ohne Protokoll wird `https://` ergänzt, `http://` nur wenn angegeben), sortieren, bearbeiten, einzeln aus- und einblenden | Knöpfe zum Antippen, öffnen im neuen Tab |
+| Abstimmung | Frage mit Antworten (A, B, C …); das Ergebnis als Balken mit Anzahl und Prozent erst, wenn die Lehrkraft es zeigt oder die Abstimmung beendet | Frage und 2 bis 8 Antworten eingeben (Vorlagen wie Ja/Nein, A bis D, Schulnoten), live mitzählen, beenden, wieder öffnen, neue Runde | Antwort antippen, ändern oder zurücknehmen; nach Freigabe das Ergebnis mit eigener Antwort markiert |
+| Wortwolke | nur freigegebene Wörter als Wolke, häufige Wörter größer; füllt die Kachel | Frage oder Impuls, Wörter pro Gerät (1, 3, 5, 10, beliebig), Wörter freigeben oder ablehnen, einzeln wieder von der Tafel nehmen | Wörter schicken und sehen, ob sie freigegeben sind |
 
 Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler. Es gibt keine gespeicherte Namensliste. Wer den Raum verlässt, verschwindet auch aus Gruppen und Verlauf. Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. Browser spielen Töne meist erst ab, wenn einmal auf die Tafel geklickt wurde (z. B. auf „Vollbild“).
+
+Abstimmung und Wortwolke sind anonym: Niemand sieht, wer wie abgestimmt oder welches Wort geschickt hat, auch die Lehrkraft nicht. Der Server merkt sich nur im Arbeitsspeicher, welches Gerät (zufällige Kennung, kein Name) schon abgestimmt bzw. wie viele Wörter geschickt hat. Verlässt ein Schüler den Raum, bleibt seine Stimme in der Zählung, die Zuordnung zum Gerät wird gelöscht.
 
 Wie ein neues Werkzeug hinzukommt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 
