@@ -123,7 +123,7 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .stage-slot > .board-tool { width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { .stage-slot { transition: none; } }
 .board-tool {
-  background: #1b2633; border-radius: 20px; padding: clamp(.6rem, 4%, 1.25rem);
+  background: #1b2633; border-radius: 20px; padding: clamp(.4rem, 2.5%, 1rem);
   display: flex; align-items: center; justify-content: center; min-height: 0;
   /* Werkzeuge skalieren mit ihrer Kachel (Einheiten cqw/cqh/cqmin). */
   container-type: size; overflow: hidden;
@@ -332,7 +332,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 /* ---------- Werkzeug: Timer ---------- */
 .timer { text-align: center; }
 .timer-face { position: relative; display: grid; place-items: center; margin: 0 auto; width: min(100%, 12rem); container-type: inline-size; }
-.timer-tafel .timer-face { width: min(100%, 86cqh); }
+.timer-tafel .timer-face { width: min(100%, 100cqh); }
 .timer-schueler .timer-face { width: min(100%, 16rem); }
 .timer-ring { width: 100%; height: auto; display: block; }
 .timer-ring-bg { fill: none; stroke: rgba(127, 127, 127, .22); stroke-width: 7; }
@@ -358,6 +358,9 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .timer.done .timer-ring-fill { stroke: var(--help); }
 .timer-status { min-height: 1.4em; font-weight: 600; }
 .timer-tafel .timer-status { font-size: min(6cqw, 8cqh); min-height: 1.2em; line-height: 1.2; }
+/* Im Kreis steht der Hinweis im Ring unter der Zeit. */
+.timer-center .timer-status { min-height: 0; max-width: 70%; }
+.timer[data-style="kreis"] .timer-center .timer-status { font-size: 7cqi; margin-top: .2em; }
 .timer.done .timer-display { color: var(--help); animation: blink 1s steps(2, start) infinite; }
 .timer.paused .timer-display { opacity: .6; }
 .timer .row { justify-content: center; }
@@ -439,7 +442,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 /* Flache Kachel mit Arbeitsform und Ampel: je Symbol und Text nebeneinander. */
 @container (min-aspect-ratio: 3/1) {
   .arbeitsform-tafel.both .af-form, .arbeitsform-tafel.both .af-light { flex-direction: row; gap: 3cqmin; }
-  .arbeitsform-tafel.both .af-icon { flex: none; width: auto; height: 100%; aspect-ratio: 1; }
+  .arbeitsform-tafel.both .af-icon { flex: none; width: auto; height: 100%; }
   .arbeitsform-tafel.both .ampel { flex: none; width: auto; height: 100%; aspect-ratio: 2 / 5; }
   .arbeitsform-tafel.both .af-display p { font-size: clamp(.8rem, min(30cqh, 3.6cqw), 5rem); text-align: left; }
 }
@@ -447,7 +450,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 @container (min-aspect-ratio: 5/2) {
   .arbeitsform-tafel:not(.both) .af-form, .arbeitsform-tafel:not(.both) .af-light { flex-direction: row; gap: 5cqmin; }
   .arbeitsform-tafel:not(.both) .af-display p { font-size: clamp(.9rem, min(45cqh, calc((100cqw - 100cqh) / 6.5)), 9rem); text-align: left; }
-  .arbeitsform-tafel:not(.both) .af-icon { flex: none; width: auto; height: 100%; aspect-ratio: 1; }
+  .arbeitsform-tafel:not(.both) .af-icon { flex: none; width: auto; height: 100%; }
   .arbeitsform-tafel:not(.both) .ampel { flex: none; width: auto; height: 100%; aspect-ratio: 2 / 5; }
 }
 .af-icon { width: 7rem; height: 7rem; fill: currentColor; }

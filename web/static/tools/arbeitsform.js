@@ -34,8 +34,16 @@ function person(cx, cy, size) {
 }
 
 /** Zeichnet das Symbol einer Arbeitsform. */
+// Ausschnitt je Symbol: eng um die Zeichnung, damit es seine Fläche ausfüllt.
+const VIEW = {
+  still: "22 17 56 64",
+  partner: "8 26 84 50",
+  gruppe: "13 12 74 77",
+  plenum: "6 12 94 72",
+};
+
 export function formIcon(form) {
-  const svg = s("svg", { viewBox: "0 0 100 100", class: "af-icon", "aria-hidden": "true" });
+  const svg = s("svg", { viewBox: VIEW[form] || "0 0 100 100", class: "af-icon", "aria-hidden": "true" });
   switch (form) {
     case "still":
       svg.append(person(50, 50, 52));

@@ -39,7 +39,8 @@ export function mount(el, role, ctx) {
 
   const display = h("div", { class: "timer-display", role: "timer", "aria-live": "off" }, "–:––");
   const caption = h("div", { class: "timer-caption" });
-  const face = h("div", { class: "timer-face" }, ring, h("div", { class: "timer-center" }, display, caption));
+  const center = h("div", { class: "timer-center" }, display, caption);
+  const face = h("div", { class: "timer-face" }, ring, center);
   const bar = h("div", { class: "timer-bar-fill" });
   const barWrap = h("div", { class: "timer-bar" }, bar);
   const status = h("div", { class: "timer-status" });
@@ -121,6 +122,13 @@ export function mount(el, role, ctx) {
     const mode = view.mode || "countdown";
     el.dataset.mode = mode;
     el.dataset.style = view.style || "kreis";
+    // Im Kreis steht der Hinweis (z. B. „Pausiert“) im Ring, damit der Ring
+    // die ganze Höhe der Kachel nutzen kann; beim Balken darunter.
+    const statusHome = el.dataset.style === "kreis" ? center : barWrap.parentNode;
+    if (status.parentNode !== statusHome) {
+      if (statusHome === center) center.append(status);
+      else barWrap.after(status);
+    }
 
     let text, pct, done = false, paused = false, statusText = "", captionText = "";
     if (mode === "stoppuhr") {
