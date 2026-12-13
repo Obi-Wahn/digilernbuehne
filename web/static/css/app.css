@@ -861,7 +861,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .datei-warnung { font-size: .75rem; padding: .05rem .4rem; border-radius: 1rem; background: #fff3cd; color: #6b4e00; white-space: nowrap; }
 
 /* Werkzeug „Dateien“ */
-.board-tool .tool-body.dateien-tafel { height: 100%; overflow: auto; display: flex; flex-direction: column; justify-content: center; gap: 3cqmin; font-size: clamp(1rem, min(6cqw, 8cqh), 3rem); }
+.board-tool .tool-body.dateien-tafel { height: 100%; overflow: auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 3cqmin; font-size: clamp(1rem, min(6cqw, 8cqh), 3rem); }
 .dateien-tafel .datei-hinweis-text { font-size: .8em; }
 .dateien-tafel .datei-hinweis-namen { font-size: .9em; }
 .dateien-notiz { margin: 0; overflow-wrap: anywhere; }
@@ -897,3 +897,20 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .student-stage .bild-dateien .datei-knopf .datei-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .datei-zeile button { flex: none; }
 .datei-stift-symbol { display: block; width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* iPad und andere Geräte mit Bühne: Liste in der Kachel scrollbar statt
+   oben abgeschnitten, Schrift passend zur Kachel, Namen ohne Silbensalat. */
+.student-stage .tool-body.dateien { align-self: stretch; overflow: auto; gap: .3em; font-size: clamp(.75rem, min(5cqw, 7cqh), 1.1rem); }
+.student-stage .dateien .datei-knopf { font-size: 1em; }
+.student-stage .dateien-titel { font-size: 1.05em; }
+.student-stage .dateien-notiz { font-size: .9em; }
+.student-stage .datei-knopf .datei-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+@container (max-width: 15rem) {
+  .student-stage .datei-knopf .datei-groesse { display: none; }
+}
+.datei-knoepfe { grid-template-columns: minmax(0, 1fr); }
+.datei-knoepfe li { min-width: 0; }
+/* Mittig, aber bei Überlänge oben beginnend (auto-Ränder statt center, auch für ältere Safari). */
+.tool-body.dateien-tafel > :first-child { margin-top: auto; }
+.tool-body.dateien-tafel > :last-child { margin-bottom: auto; }
+.student-stage .bild-dateien .datei-knopf { font-size: clamp(.7rem, 5cqw, 1rem); gap: .4rem; }
+.student-stage .bild-dateien .datei-groesse { display: none; }

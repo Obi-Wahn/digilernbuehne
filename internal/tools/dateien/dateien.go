@@ -21,7 +21,7 @@ func (Tool) Info() tools.Info {
 		Name:        "Dateien",
 		Description: "Dateien zum Herunterladen auf die Schülergeräte verteilen; die Tafel zeigt nur einen Hinweis.",
 		StudentView: true,
-		Size:        [2]float64{6.0 / 24, 4.0 / 12},
+		Size:        [2]float64{8.0 / 24, 5.0 / 12},
 	}
 }
 
