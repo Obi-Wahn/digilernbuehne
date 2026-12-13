@@ -15,8 +15,8 @@ import (
 // zum Raum; mit „Tafel beenden“ ist es weg.
 
 // BackgroundColors sind die wählbaren Farben (Schlüssel; die Farbwerte stehen
-// im CSS).
-var BackgroundColors = []string{"dunkel", "tafelgruen", "blau", "lila", "hellgrau", "weiss", "sand", "mint"}
+// im CSS). "standard" folgt dem Farbschema der Tafel (dunkel oder hell).
+var BackgroundColors = []string{"standard", "dunkel", "tafelgruen", "blau", "lila", "hellgrau", "weiss", "sand", "mint"}
 
 // BackgroundPatterns sind die wählbaren Muster ("" = keins).
 var BackgroundPatterns = []string{"", "karo", "linien", "punkte"}
@@ -33,6 +33,10 @@ var BackgroundMotifs = []string{
 	"weihnachten", "ostern", "fasching", "halloween", "silvester", "geburtstag",
 }
 
+// BoardSchemes sind die Farbschemata der Tafel: "dunkel" (Standard), "hell"
+// oder "auto" (jedes Gerät nach seiner eigenen Einstellung).
+var BoardSchemes = []string{"dunkel", "hell", "auto"}
+
 // MaxBackgroundImage ist die größte erlaubte Bilddatei in Bytes.
 const MaxBackgroundImage = 3 << 20
 
@@ -44,19 +48,22 @@ type BackgroundView struct {
 	Motif string `json:"motif,omitempty"`
 	// Image ist die Adresse des eigenen Bildes, falls eines gesetzt ist.
 	Image string `json:"image,omitempty"`
+	// Scheme ist das Farbschema der Kacheln (siehe BoardSchemes).
+	Scheme string `json:"scheme"`
 }
 
 type background struct {
 	color   string
 	pattern string
 	motif   string
+	scheme  string
 	image   []byte
 	mime    string
 	version int
 }
 
 func newBackground() background {
-	return background{color: "dunkel"}
+	return background{color: "standard", scheme: "dunkel"}
 }
 
 func (b *background) set(color, pattern, motif string) error {
@@ -77,12 +84,20 @@ func (b *background) set(color, pattern, motif string) error {
 	return nil
 }
 
+func (b *background) setScheme(scheme string) error {
+	if !slices.Contains(BoardSchemes, scheme) {
+		return errors.New("unbekanntes Farbschema")
+	}
+	b.scheme = scheme
+	return nil
+}
+
 func (b *background) clearImage() {
 	b.image, b.mime = nil, ""
 }
 
 func (b *background) view(code string) *BackgroundView {
-	v := &BackgroundView{Color: b.color, Pattern: b.pattern, Motif: b.motif}
+	v := &BackgroundView{Color: b.color, Pattern: b.pattern, Motif: b.motif, Scheme: b.scheme}
 	if b.image != nil {
 		v.Image = fmt.Sprintf("/api/rooms/%s/hintergrund?v=%d", url.PathEscape(code), b.version)
 	}

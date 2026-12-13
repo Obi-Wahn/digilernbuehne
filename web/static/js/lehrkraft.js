@@ -3,7 +3,8 @@ import { connect, formatCode, h, normalizeCode, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { symbol } from "/js/symbole.js";
-import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, snapRect } from "/js/buehne.js";
+import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, snapRect } from "/js/buehne.js";
+import "/js/farbschema.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
 // aber nur auf die Tafel.
@@ -612,6 +613,11 @@ $("bgColors").replaceChildren(
     h("button", { type: "button", class: "swatch", "data-bg": key, title: name, "aria-label": name, onclick: () => sendBackground({ color: key, motif: "" }) }),
   ),
 );
+$("bgSchemes").replaceChildren(
+  ...BOARD_SCHEMES.map(([key, name]) =>
+    h("button", { type: "button", class: "small seg", "data-scheme": key, onclick: () => conn.action("", "scheme", { scheme: key }) }, name),
+  ),
+);
 $("bgPatterns").replaceChildren(
   ...BG_PATTERNS.map(([key, name]) =>
     h("button", { type: "button", class: "swatch pattern", "data-bg": "hellgrau", "data-pattern": key, title: name, onclick: () => sendBackground({ pattern: key, motif: "" }) },
@@ -631,7 +637,7 @@ $("bgMotifs").replaceChildren(
 );
 
 function currentBackground() {
-  return lastState?.room.background ?? { color: "dunkel", pattern: "" };
+  return lastState?.room.background ?? { color: "standard", pattern: "", scheme: "dunkel" };
 }
 
 function sendBackground(change) {
@@ -656,6 +662,11 @@ function renderBgPanel() {
   for (const b of $("bgMotifs").querySelectorAll(".swatch")) {
     const on = !bg.image && b.dataset.motiv === bg.motif;
     b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+  for (const b of $("bgSchemes").children) {
+    const on = b.dataset.scheme === (bg.scheme || "dunkel");
+    b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", String(on));
   }
   $("bgNoImage").hidden = !bg.image;

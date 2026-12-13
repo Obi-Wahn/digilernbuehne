@@ -2,6 +2,7 @@
 // Position und Größe kommen vom Server als Anteile der Bühne (0 bis 1).
 // Wird von der Tafel und von der Vorschau der Lehrkraft genutzt.
 import { h } from "/js/client.js";
+import { farbschema } from "/js/farbschema.js";
 
 /** Hülle eines Werkzeugs auf der Bühne. */
 export function stageSlot(id, body) {
@@ -56,7 +57,7 @@ export function snapRect(r, grid) {
 
 /** Wählbare Hintergründe; die Farben selbst stehen in app.css ([data-bg]). */
 export const BG_COLORS = [
-  ["dunkel", "Dunkel"], ["tafelgruen", "Tafelgrün"], ["blau", "Blau"], ["lila", "Lila"],
+  ["standard", "Standard (passend zum Farbschema)"], ["dunkel", "Dunkel"], ["tafelgruen", "Tafelgrün"], ["blau", "Blau"], ["lila", "Lila"],
   ["hellgrau", "Hellgrau"], ["weiss", "Weiß"], ["sand", "Sand"], ["mint", "Mint"],
 ];
 export const BG_PATTERNS = [["", "Keins"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
@@ -83,15 +84,38 @@ export const BG_MOTIF_GROUPS = [
 ];
 const LIGHT_MOTIFS = new Set(BG_MOTIF_GROUPS.flatMap(([, list]) => list.filter((m) => m[2]).map((m) => m[0])));
 
-/** Setzt den Hintergrund der Bühne (Farbe, Muster oder eigenes Bild) auf el. */
+/** Farbschemata der Tafel-Kacheln (wählt die Lehrkraft pro Tafel). */
+export const BOARD_SCHEMES = [
+  ["dunkel", "Dunkel"], ["hell", "Hell"], ["auto", "Automatisch"],
+];
+
+/** Geltendes Farbschema der Kacheln: "auto" heißt nach Einstellung dieses Geräts. */
+export function boardScheme(bg) {
+  const s = bg?.scheme;
+  return s === "hell" || s === "dunkel" ? s : s === "auto" ? farbschema() : "dunkel";
+}
+
+// Zuletzt gesetzte Hintergründe, damit „auto“ einem Wechsel des Geräts folgt.
+const applied = new Map();
+window.addEventListener("farbschema", () => {
+  for (const [el, bg] of applied) {
+    if (el.isConnected) applyBackground(el, bg);
+    else applied.delete(el);
+  }
+});
+
+/** Setzt den Hintergrund der Bühne (Farbe, Muster oder eigenes Bild) und das Farbschema der Kacheln auf el. */
 export function applyBackground(el, bg) {
   if (!el) return;
-  const color = bg?.color || "dunkel";
+  applied.set(el, bg);
+  const scheme = boardScheme(bg);
+  el.dataset.tafel = scheme;
+  const color = bg?.color || "standard";
   el.dataset.bg = color;
   const motif = bg?.image ? "" : bg?.motif || "";
   el.dataset.motiv = motif;
   el.dataset.pattern = bg?.image || motif ? "" : bg?.pattern || "";
-  el.classList.toggle("bg-light", !bg?.image && (motif ? LIGHT_MOTIFS.has(motif) : LIGHT.has(color)));
+  el.classList.toggle("bg-light", !bg?.image && (motif ? LIGHT_MOTIFS.has(motif) : color === "standard" ? scheme === "hell" : LIGHT.has(color)));
   el.classList.toggle("bg-image", !!bg?.image);
   el.classList.toggle("bg-motif", !!motif);
   // Nur eigene Adressen vom Server (/api/rooms/…), nie fremde.
