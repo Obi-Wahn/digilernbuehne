@@ -661,3 +661,42 @@ func (r *Room) ToolFile(tool, name string) (tools.File, bool) {
 	}
 	return up.File(name)
 }
+
+// rooms liefert alle Räume (ohne Sperre der Räume selbst).
+func (h *Hub) roomList() []*Room {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := make([]*Room, 0, len(h.rooms))
+	for _, r := range h.rooms {
+		out = append(out, r)
+	}
+	return out
+}
+
+// RefreshTool schickt allen Räumen, die das Werkzeug tool benutzen, ihren
+// Zustand neu. Werkzeuge, deren Daten sich von außen ändern (z. B. die
+// App-Liste der Zentrale), rufen das nach einer Änderung auf.
+func (h *Hub) RefreshTool(tool string) {
+	for _, r := range h.roomList() {
+		r.mu.Lock()
+		if _, ok := r.tools[tool]; ok && !r.ended {
+			r.broadcastLocked()
+		}
+		r.mu.Unlock()
+	}
+}
+
+// UsesTool meldet, ob ein Raum mit verbundenen Geräten das Werkzeug tool
+// gerade zeigt oder die Lehrkraft es benutzt.
+func (h *Hub) UsesTool(tool string) bool {
+	for _, r := range h.roomList() {
+		r.mu.Lock()
+		_, ok := r.tools[tool]
+		used := ok && !r.ended && len(r.clients) > 0
+		r.mu.Unlock()
+		if used {
+			return true
+		}
+	}
+	return false
+}

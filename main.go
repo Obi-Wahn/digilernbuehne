@@ -30,6 +30,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/gruppen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/links"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/schulapps"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/uhr"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/wortwolke"
@@ -42,7 +43,8 @@ import (
 var version = "dev"
 
 // registry enthält alle Werkzeuge. Neue Werkzeuge hier eintragen.
-func registry() *tools.Registry {
+// apps liefert die Schul-Apps der Zentrale.
+func registry(apps *schulapps.Quelle) *tools.Registry {
 	return tools.NewRegistry(
 		timer.Tool{},
 		meldungen.Tool{},
@@ -58,6 +60,7 @@ func registry() *tools.Registry {
 		wortwolke.Tool{},
 		bild.Tool{},
 		dateien.Tool{},
+		schulapps.Tool{Quelle: apps},
 	)
 }
 
@@ -109,12 +112,15 @@ func run(addr, dataDir, publicURL string) error {
 		fmt.Println("Ändern mit: digilernbuehne -pin <neue PIN>")
 	}
 
-	hub := room.NewHub(registry())
+	apps := schulapps.NewQuelle(st)
+	hub := room.NewHub(registry(apps))
+	apps.OnChange(func() { hub.RefreshTool(schulapps.ID) })
 	srv := server.New(server.Config{PublicURL: publicURL}, hub, auth, web.Static())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go srv.Housekeeping(ctx)
+	go apps.Run(ctx, func() bool { return hub.UsesTool(schulapps.ID) })
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
