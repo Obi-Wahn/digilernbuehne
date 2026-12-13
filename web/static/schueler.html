@@ -31,6 +31,17 @@
       <button id="leave" class="ghost small" type="button">Verlassen</button>
     </header>
     <p id="waiting" class="muted center">Warte auf die Lehrkraft …</p>
+    <!-- Leere Tafel: dasselbe wie auf der großen Tafel (Uhr, Datum, Hintergrund, Farbschema). -->
+    <section id="welcome" class="board-welcome student-welcome" hidden>
+      <div class="welcome-inner">
+        <h1>DigiLernbühne</h1>
+        <div class="welcome-time">
+          <p id="welcomeClock" class="welcome-clock">--:--</p>
+          <p id="welcomeDate" class="welcome-date"></p>
+        </div>
+        <p class="welcome-hint">Du bist verbunden. Gleich geht’s los!</p>
+      </div>
+    </section>
     <main id="tools" class="student-tools"><div id="stage" class="student-stage" hidden></div></main>
     <p id="error" class="toast" role="alert" hidden></p>
   </section>

@@ -1,5 +1,5 @@
 // Schüler-Ansicht: Beitritt mit Raumcode und frei gewähltem Namen, ohne Konto.
-import { connect, formatCode, h, normalizeCode, tabClientId, ToolHost } from "/js/client.js";
+import { connect, formatCode, h, normalizeCode, serverNow, tabClientId, ToolHost } from "/js/client.js";
 import { applyBackground, placeSlot } from "/js/buehne.js";
 import "/js/farbschema.js";
 
@@ -42,6 +42,8 @@ $("leave").addEventListener("click", () => {
 
 function enter(join) {
   $("joinError").textContent = "";
+  $("waiting").hidden = false;
+  showWelcome(false);
   stage.replaceChildren();
   $("tools").replaceChildren(stage);
   show("room");
@@ -89,7 +91,8 @@ function arrange(st) {
   const onBoard = shown.filter((id) => rects[id]);
   const extra = shown.filter((id) => !rects[id]);
   const isWide = wide.matches && onBoard.length > 0;
-  $("waiting").hidden = shown.length > 0;
+  $("waiting").hidden = true;
+  showWelcome(shown.length === 0, st.room.background);
 
   const tools = $("tools");
   staged = new Set(isWide ? onBoard : []);
@@ -144,6 +147,32 @@ export function readingOrder(ids, rects) {
   }
   return rows.flatMap((row) => row.sort((a, b) => rects[a].x - rects[b].x));
 }
+
+// ---- Leere Tafel: Uhr und Datum wie auf der großen Tafel ----
+const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+/** Zeigt die leere Tafel mit Hintergrund und Farbschema der Tafel. */
+function showWelcome(on, bg) {
+  const el = $("welcome");
+  el.hidden = !on;
+  $("room").classList.toggle("is-empty", on);
+  if (on) {
+    applyBackground(el, bg);
+    tick();
+  }
+}
+function setText(id, text) {
+  const el = $(id);
+  if (el.textContent !== text) el.textContent = text;
+}
+function tick() {
+  if ($("welcome").hidden) return;
+  const now = new Date(serverNow());
+  setText("welcomeClock", timeFmt.format(now));
+  setText("welcomeDate", dateFmt.format(now));
+}
+setInterval(tick, 1000);
 
 const saved = sessionStorage.getItem(JOIN_KEY);
 if (saved) enter(JSON.parse(saved));
