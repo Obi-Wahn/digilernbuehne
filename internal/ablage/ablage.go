@@ -60,6 +60,9 @@ func newID() string {
 // Len liefert die Zahl der Dateien.
 func (l *List) Len() int { return len(l.files) }
 
+// Size liefert, wie viele Bytes die Dateien zusammen belegen.
+func (l *List) Size() int { return l.total() }
+
 func (l *List) total() int {
 	n := 0
 	for _, f := range l.files {

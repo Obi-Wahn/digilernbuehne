@@ -5,6 +5,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -37,11 +38,55 @@ type Server struct {
 	auth     *Auth
 	static   fs.FS
 	mux      *http.ServeMux
+	// roomFails bremst das Ausprobieren von Raumcodes (nach IP).
+	roomFails *limiter
+}
+
+// Fehlversuchs-Bremse für Raumcodes: Nach roomMaxFails falschen Codes
+// innerhalb von roomFailWindow ist eine Adresse für roomLock gesperrt.
+// Großzügig genug für Tippfehler einer ganzen Klasse hinter einer Adresse.
+const (
+	roomMaxFails   = 20
+	roomFailWindow = 10 * time.Minute
+	roomLock       = time.Minute
+)
+
+// errTooManyCodes ist die Meldung bei gesperrter Adresse.
+const errTooManyCodes = "Zu viele falsche Raumcodes von diesem Gerät. Bitte eine Minute warten."
+
+// lookupRoom sucht den Raum zu code und zählt unbekannte Codes als
+// Fehlversuch der Adresse von r. blocked meldet eine gesperrte Adresse;
+// dann wird gar nicht erst gesucht.
+func (s *Server) lookupRoom(r *http.Request, code string) (rm *room.Room, ok, blocked bool) {
+	ip := clientIP(r)
+	if s.roomFails.Blocked(ip) {
+		return nil, false, true
+	}
+	if rm, ok = s.hub.Get(code); !ok {
+		s.roomFails.Fail(ip)
+	}
+	return rm, ok, false
+}
+
+// roomFromPath ist lookupRoom für Abrufe mit dem Raumcode im Pfad. Bei
+// unbekanntem Raum oder gesperrter Adresse antwortet es selbst.
+func (s *Server) roomFromPath(w http.ResponseWriter, r *http.Request, code string) (*room.Room, bool) {
+	rm, ok, blocked := s.lookupRoom(r, code)
+	if blocked {
+		http.Error(w, errTooManyCodes, http.StatusTooManyRequests)
+		return nil, false
+	}
+	if !ok {
+		http.NotFound(w, r)
+		return nil, false
+	}
+	return rm, true
 }
 
 // New legt den Server an. static enthält die Dateien aus web/static.
 func New(cfg Config, hub *room.Hub, auth *Auth, static fs.FS) *Server {
-	s := &Server{cfg: cfg, hub: hub, displays: newDisplays(), auth: auth, static: static, mux: http.NewServeMux()}
+	s := &Server{cfg: cfg, hub: hub, displays: newDisplays(), auth: auth, static: static, mux: http.NewServeMux(),
+		roomFails: newLimiter(roomMaxFails, roomFailWindow, roomLock, maxTrackedIPs)}
 	s.routes()
 	return s
 }
@@ -57,6 +102,7 @@ func (s *Server) Housekeeping(ctx context.Context) {
 		case <-t.C:
 			s.hub.Cleanup(2 * time.Hour)
 			s.auth.cleanup()
+			s.roomFails.Cleanup()
 		}
 	}
 }
@@ -206,8 +252,8 @@ func (s *Server) handleUploadBackground(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "das Bild ist zu groß (höchstens 3 MB)"})
 		return
 	}
-	if err := rm.SetBackgroundImage(data); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	if err := s.hub.SetBackgroundImage(rm, data); err != nil {
+		writeJSON(w, uploadStatus(err), map[string]string{"error": err.Error()})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -216,9 +262,8 @@ func (s *Server) handleUploadBackground(w http.ResponseWriter, r *http.Request) 
 // handleBackground liefert das Hintergrundbild eines Raums an Tafel und
 // Lehrkraft (beide kennen den Raumcode).
 func (s *Server) handleBackground(w http.ResponseWriter, r *http.Request) {
-	rm, ok := s.hub.Get(r.PathValue("code"))
+	rm, ok := s.roomFromPath(w, r, r.PathValue("code"))
 	if !ok {
-		http.NotFound(w, r)
 		return
 	}
 	data, mime, ok := rm.BackgroundImage()
@@ -255,20 +300,27 @@ func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unbekannte Art der Datei"})
 		return
 	}
-	if err := rm.Upload(r.PathValue("tool"), up); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+	if err := s.hub.Upload(rm, r.PathValue("tool"), up); err != nil {
+		writeJSON(w, uploadStatus(err), map[string]string{"error": err.Error()})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// uploadStatus liefert den HTTP-Status für einen abgelehnten Upload.
+func uploadStatus(err error) int {
+	if errors.Is(err, room.ErrStorageFull) {
+		return http.StatusInsufficientStorage
+	}
+	return http.StatusBadRequest
 }
 
 // handleToolFile liefert eine Datei eines Werkzeugs an Tafel, Lehrkraft und
 // Schüler. Der Name ist zufällig und steht nur in den Ansichten, die die
 // Datei zeigen dürfen.
 func (s *Server) handleToolFile(w http.ResponseWriter, r *http.Request) {
-	rm, ok := s.hub.Get(r.PathValue("code"))
+	rm, ok := s.roomFromPath(w, r, r.PathValue("code"))
 	if !ok {
-		http.NotFound(w, r)
 		return
 	}
 	f, ok := rm.ToolFile(r.PathValue("tool"), r.PathValue("name"))
@@ -380,9 +432,8 @@ func LANAddresses() []string {
 }
 
 func (s *Server) handleQR(w http.ResponseWriter, r *http.Request) {
-	rm, ok := s.hub.Get(r.URL.Query().Get("raum"))
+	rm, ok := s.roomFromPath(w, r, r.URL.Query().Get("raum"))
 	if !ok {
-		http.NotFound(w, r)
 		return
 	}
 	png, err := qrcode.Encode(s.joinURL(r, rm.Code), qrcode.Medium, 512)

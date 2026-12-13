@@ -117,7 +117,7 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .board-welcome .join { grid-area: join; display: flex; flex-direction: column; align-items: center; gap: 2.5cqh; }
 .board-welcome img { background: #fff; padding: 2.5%; box-sizing: border-box; border-radius: var(--radius); width: min(48cqh, 30cqw); height: auto; }
 .join-text { display: grid; justify-items: center; gap: 1cqh; font-size: max(1rem, min(1.6cqw, 3cqh)); }
-.board-welcome .code { font-size: min(7.5cqw, 14cqh); font-weight: 800; letter-spacing: .15em; margin-right: -.15em; line-height: 1; font-variant-numeric: tabular-nums; }
+.board-welcome .code { font-size: min(5.6cqw, 12cqh); font-weight: 800; letter-spacing: .08em; margin-right: -.08em; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
 .join-url { overflow-wrap: anywhere; }
 @container (aspect-ratio < 1.15) {
   .welcome-inner { grid-template: "title" auto "time" 1fr "join" auto / 1fr; row-gap: 2cqh; padding-bottom: 2cqh; }
@@ -125,9 +125,9 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
   .welcome-clock { font-size: min(29cqw, 22cqh); }
   .welcome-date { font-size: min(6cqw, 4cqh); }
   .board-welcome .join { flex-direction: row; gap: 5cqw; }
-  .board-welcome img { width: min(34cqh, 46cqw); }
+  .board-welcome img { width: min(34cqh, 44cqw); }
   .join-text { font-size: max(1rem, min(3cqw, 2cqh)); }
-  .board-welcome .code { font-size: min(10cqw, 8cqh); }
+  .board-welcome .code { font-size: min(5.6cqw, 6cqh); }
 }
 .board-standby {
   height: calc(100vh - 3rem); display: flex; flex-direction: column;
@@ -638,13 +638,13 @@ body.page-board[data-bg] { background-attachment: fixed; }
 .beitreten-zeile[hidden], .beitreten-info[hidden] { display: none; }
 .beitreten-label { font-size: max(.75rem, 4cqmin); color: #94a3b8; text-transform: uppercase; letter-spacing: .08em; }
 .beitreten-adresse { margin: 0; font-size: max(.9rem, min(7cqmin, 4.2cqw)); font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.beitreten-code { margin: 0; font-size: max(1.2rem, 14cqmin); font-weight: 800; letter-spacing: .12em; line-height: 1; font-variant-numeric: tabular-nums; }
+.beitreten-code { margin: 0; font-size: max(1.1rem, min(11cqmin, 12cqw)); font-weight: 800; letter-spacing: .06em; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
 @container (min-aspect-ratio: 3/2) {
   .board-tool .tool-body.beitreten-tafel:not(.nur-qr) { flex-direction: row; text-align: left; }
   .beitreten-tafel:not(.nur-qr) .beitreten-qr-box { flex: 0 0 auto; width: min(100cqh, 55cqw); height: 100%; }
   .beitreten-tafel:not(.nur-qr) .beitreten-info { flex: 1 1 0; min-width: 0; }
   .beitreten-tafel:not(.nur-qr) .beitreten-adresse { font-size: max(.9rem, min(7cqmin, 2.6cqw)); }
-  .beitreten-tafel:not(.nur-qr) .beitreten-code { font-size: max(1.2rem, min(14cqmin, 6.5cqw)); }
+  .beitreten-tafel:not(.nur-qr) .beitreten-code { font-size: max(1.1rem, min(11cqmin, 6cqw)); }
 }
 
 /* Links: Tafel als Liste, mit QR-Codes oder ein Link groß; Schüler tippen

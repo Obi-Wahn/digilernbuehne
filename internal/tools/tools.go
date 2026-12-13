@@ -181,4 +181,7 @@ type Uploader interface {
 	// File liefert die Datei mit dem Namen name zum Abruf. Namen müssen
 	// unvorhersehbar sein, weil der Abruf nur den Raumcode prüft.
 	File(name string) (File, bool)
+	// Size liefert, wie viele Bytes die Dateien des Werkzeugs gerade
+	// belegen (für die Speichergrenzen pro Tafel und Server).
+	Size() int
 }

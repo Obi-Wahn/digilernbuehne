@@ -145,7 +145,11 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	case tools.RoleBoard:
 		// Die Tafel übernimmt einen bestehenden Raum (ihren bisherigen oder
 		// einen zugewiesenen). Sonst wartet sie als Anzeige, siehe unten.
-		rm, _ = s.hub.Get(h.Room)
+		// Ein unbekannter Code zählt als Fehlversuch; ist die Adresse
+		// gesperrt, wartet die Tafel einfach als Anzeige.
+		if room.NormalizeCode(h.Room) != "" {
+			rm, _, _ = s.lookupRoom(r, h.Room)
+		}
 	case tools.RoleTeacher:
 		if !s.auth.Valid(h.Token) {
 			closeWithError(ctx, conn, "Anmeldung abgelaufen, bitte PIN erneut eingeben")
@@ -159,8 +163,18 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if rm == nil && h.Role != tools.RoleBoard {
-		var ok bool
-		if rm, ok = s.hub.Get(h.Room); !ok {
+		var ok, blocked bool
+		if h.Role == tools.RoleTeacher {
+			// Angemeldet: keine Bremse nötig.
+			rm, ok = s.hub.Get(h.Room)
+		} else {
+			rm, ok, blocked = s.lookupRoom(r, h.Room)
+		}
+		if blocked {
+			closeWithError(ctx, conn, errTooManyCodes)
+			return
+		}
+		if !ok {
 			closeWithError(ctx, conn, "Diesen Raum gibt es nicht (mehr). Bitte Code prüfen.")
 			return
 		}

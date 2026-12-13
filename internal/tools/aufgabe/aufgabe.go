@@ -74,6 +74,9 @@ func (in *instance) Upload(u tools.Upload) error {
 	return err
 }
 
+// Size liefert den Speicher der angehängten Dateien.
+func (in *instance) Size() int { return in.files.Size() }
+
 // File liefert eine angehängte Datei.
 func (in *instance) File(name string) (tools.File, bool) { return in.files.File(name) }
 

@@ -1,0 +1,119 @@
+package room
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
+)
+
+// Hochgeladene Dateien (Bilder, Dateien zum Herunterladen, Hintergründe)
+// liegen im Arbeitsspeicher. Damit viele Tafeln mit vielen Dateien einen
+// kleinen Server (z. B. einen Raspberry Pi) nicht lahmlegen, gibt es neben
+// den Grenzen der Werkzeuge eine Grenze pro Tafel und eine für den ganzen
+// Server. Beide lassen sich beim Start einstellen.
+const (
+	DefaultRoomStorage  = 100 << 20
+	DefaultTotalStorage = 300 << 20
+)
+
+// ErrStorageFull bedeutet, dass eine Speichergrenze für Dateien erreicht
+// ist. Die Fehlermeldung nennt, welche.
+var ErrStorageFull = errors.New("Speicher für Dateien voll")
+
+type storageError struct{ msg string }
+
+func (e storageError) Error() string        { return e.msg }
+func (e storageError) Is(target error) bool { return target == ErrStorageFull }
+
+// SetStorageLimits setzt die Speichergrenzen in Bytes: pro Tafel und für
+// alle Tafeln zusammen. Werte ≤ 0 lassen die Grenze unverändert.
+func (h *Hub) SetStorageLimits(perRoom, total int) {
+	h.upMu.Lock()
+	defer h.upMu.Unlock()
+	if perRoom > 0 {
+		h.roomStorage = perRoom
+	}
+	if total > 0 {
+		h.totalStorage = total
+	}
+}
+
+// StorageLimits liefert die Speichergrenzen in Bytes (pro Tafel, gesamt).
+func (h *Hub) StorageLimits() (perRoom, total int) {
+	h.upMu.Lock()
+	defer h.upMu.Unlock()
+	return h.roomStorage, h.totalStorage
+}
+
+// StoredBytes liefert, wie viel Speicher die Dateien aller Tafeln belegen.
+func (h *Hub) StoredBytes() int {
+	n := 0
+	for _, r := range h.roomList() {
+		n += r.StoredBytes()
+	}
+	return n
+}
+
+// StoredBytes liefert, wie viel Speicher die Dateien dieser Tafel belegen.
+func (r *Room) StoredBytes() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.storedLocked()
+}
+
+func (r *Room) storedLocked() int {
+	n := len(r.bg.image)
+	for _, in := range r.tools {
+		if up, ok := in.(tools.Uploader); ok {
+			n += up.Size()
+		}
+	}
+	return n
+}
+
+func mb(n int) int { return (n + 1<<20 - 1) >> 20 }
+
+// checkStorageLocked prüft, ob add weitere Bytes in r passen, wenn dabei
+// replaced Bytes wegfallen. Aufrufer hält h.upMu.
+func (h *Hub) checkStorageLocked(r *Room, add, replaced int) error {
+	if r.StoredBytes()-replaced+add > h.roomStorage {
+		return storageError{fmt.Sprintf(
+			"Für diese Tafel sind zusammen höchstens %d MB an Bildern und Dateien möglich. Bitte erst etwas löschen.",
+			mb(h.roomStorage))}
+	}
+	if h.StoredBytes()-replaced+add > h.totalStorage {
+		return storageError{fmt.Sprintf(
+			"Der Speicher des Servers für Bilder und Dateien ist voll (höchstens %d MB für alle Tafeln). "+
+				"Bitte nicht mehr benötigte Dateien löschen oder alte Tafeln beenden.",
+			mb(h.totalStorage))}
+	}
+	return nil
+}
+
+// Upload gibt eine hochgeladene Datei an das Werkzeug tool in r weiter,
+// sofern die Speichergrenzen es erlauben.
+func (h *Hub) Upload(r *Room, tool string, u tools.Upload) error {
+	// Hochladen ist selten; nacheinander abarbeiten, damit zwei
+	// gleichzeitige Uploads die Grenzen nicht gemeinsam überschreiten.
+	h.upMu.Lock()
+	defer h.upMu.Unlock()
+	if err := h.checkStorageLocked(r, len(u.Data), 0); err != nil {
+		return err
+	}
+	return r.Upload(tool, u)
+}
+
+// SetBackgroundImage setzt das Hintergrundbild von r, sofern die
+// Speichergrenzen es erlauben. Ein bisheriges Bild wird ersetzt.
+func (h *Hub) SetBackgroundImage(r *Room, data []byte) error {
+	h.upMu.Lock()
+	defer h.upMu.Unlock()
+	r.mu.Lock()
+	old := len(r.bg.image)
+	r.mu.Unlock()
+	if err := h.checkStorageLocked(r, len(data), old); err != nil {
+		return err
+	}
+	return r.SetBackgroundImage(data)
+}

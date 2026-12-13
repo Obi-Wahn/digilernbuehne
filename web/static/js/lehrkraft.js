@@ -1,5 +1,5 @@
 // Lehrkraft-Ansicht: Anmeldung, Raumwahl und Steuerung der Werkzeuge.
-import { connect, h, ToolHost } from "/js/client.js";
+import { connect, formatCode, h, normalizeCode, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { symbol } from "/js/symbole.js";
@@ -91,7 +91,7 @@ async function loadRooms() {
       ? rooms.map((r) =>
           h("li", {},
             h("button", { class: "card link", onclick: () => openRoom(r.code) },
-              h("strong", {}, r.code),
+              h("strong", {}, formatCode(r.code)),
               h("span", {}, `${r.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden"} · ${r.studentCount} Schüler`),
             ),
           ),
@@ -163,7 +163,7 @@ setInterval(() => {
 $("refreshRooms").addEventListener("click", () => loadRooms().catch(() => {}));
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const code = $("codeInput").value.trim().toUpperCase();
+  const code = normalizeCode($("codeInput").value);
   if (code) openRoom(code);
 });
 $("switchRoom").addEventListener("click", () => {
@@ -215,7 +215,7 @@ function openRoom(code) {
     () => ({ role: "lehrkraft", room: sessionStorage.getItem(ROOM_KEY), token: sessionStorage.getItem(TOKEN_KEY) || "" }),
     {
       onWelcome(msg) {
-        $("roomCode").textContent = msg.room;
+        $("roomCode").textContent = formatCode(msg.room);
         $("hintCode").textContent = msg.room;
         $("boardUrl").textContent = msg.boardUrl;
         // Auf demselben Gerät reicht die relative Adresse.
@@ -307,7 +307,7 @@ function panelItem(id, body) {
 
 function render(st) {
   lastState = st;
-  $("roomCode").textContent = st.room.code;
+  $("roomCode").textContent = formatCode(st.room.code);
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
   const hintWasHidden = $("boardHint").hidden;

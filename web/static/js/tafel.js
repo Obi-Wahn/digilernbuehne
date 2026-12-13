@@ -1,7 +1,7 @@
 // Tafel-Ansicht: Großanzeige ohne Bedienelemente. Solange keine Tafel
 // zugewiesen ist, zeigt sie Datum und Uhrzeit (wartende Anzeige). Danach
 // zeigt sie nur, was die Lehrkraft freigibt.
-import { connect, serverNow, tabClientId, ToolHost } from "/js/client.js";
+import { connect, formatCode, normalizeCode, serverNow, tabClientId, ToolHost } from "/js/client.js";
 import { applyBackground, applyLayout, stageSlot } from "/js/buehne.js";
 
 const ROOM_KEY = "dlb-tafel-raum";
@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 // Eine Tafel kann auch per Link (/tafel?raum=CODE) oder durch Eingabe des
 // Raumcodes übernommen werden.
 const params = new URLSearchParams(location.search);
-const requested = (params.get("raum") || "").trim().toUpperCase();
+const requested = normalizeCode(params.get("raum"));
 if (requested) {
   localStorage.setItem(ROOM_KEY, requested);
   history.replaceState(null, "", "/tafel");
@@ -41,7 +41,7 @@ const conn = connect(
   {
     onStandby(msg) {
       if (requested && localStorage.getItem(ROOM_KEY) === requested) {
-        $("notice").textContent = `Den Raum ${requested} gibt es nicht (mehr).`;
+        $("notice").textContent = `Den Raum ${formatCode(requested)} gibt es nicht (mehr).`;
         $("notice").hidden = false;
       }
       localStorage.removeItem(ROOM_KEY);
@@ -59,8 +59,8 @@ const conn = connect(
       lastScreen = "";
       $("notice").hidden = true;
       localStorage.setItem(ROOM_KEY, msg.room);
-      $("code").textContent = msg.room;
-      $("footerCode").textContent = msg.room;
+      $("code").textContent = formatCode(msg.room);
+      $("footerCode").textContent = formatCode(msg.room);
       $("joinUrl").textContent = msg.joinUrl;
       $("qr").src = `/qr.png?raum=${encodeURIComponent(msg.room)}`;
       reportScreen();
@@ -123,7 +123,7 @@ setInterval(tick, 1000);
 
 $("takeOver").addEventListener("submit", (e) => {
   e.preventDefault();
-  const code = $("takeOverCode").value.trim().toUpperCase();
+  const code = normalizeCode($("takeOverCode").value);
   if (code) location.assign(`/tafel?raum=${encodeURIComponent(code)}`);
 });
 

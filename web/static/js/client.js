@@ -27,6 +27,20 @@ export function toolFileUrl(tool, name) {
   return `/api/rooms/${encodeURIComponent(currentRoom.code)}/werkzeuge/${tool}/${name}`;
 }
 
+/**
+ * Raumcode zum Anzeigen, in zwei Vierergruppen („KX7P-M3QA“), damit er sich
+ * leichter abtippen lässt. Der Server nimmt ihn mit und ohne Bindestrich.
+ */
+export function formatCode(code) {
+  const c = normalizeCode(code);
+  return c.length === 8 ? `${c.slice(0, 4)}-${c.slice(4)}` : c;
+}
+
+/** Eingegebener Raumcode ohne Bindestriche und Leerzeichen, in Großbuchstaben. */
+export function normalizeCode(s) {
+  return String(s || "").replace(/[\s-]+/g, "").toUpperCase();
+}
+
 /** Aktuelle Serverzeit in Millisekunden (gleicht Uhrabweichungen aus). */
 export function serverNow() {
   return Date.now() + clockOffset;
