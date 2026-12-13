@@ -407,17 +407,20 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
    die Seite (z. B. mit der leeren Tafel) höher ist als das Fenster. */
 body.page-board[data-bg] { background-attachment: fixed; }
 /* Motive: Texte der leeren Tafel und die Fußzeile liegen auf einer ruhigen
-   Fläche über dem Motiv, damit keine Verzierung sie verdeckt. */
-.page-board.bg-motif .board-welcome h1, .page-board.bg-motif .welcome-time, .page-board.bg-motif .join-text,
+   Fläche über dem Motiv, damit keine Verzierung sie verdeckt.
+   Die Flächen folgen dem Farbschema der Kacheln (dunkel oder hell). */
+:is(.page-board, .student-welcome) { --box-bg: rgba(15, 23, 32, .82); --box-fg: #f1f5f9; --box-muted: #94a3b8; }
+[data-tafel="hell"]:is(.page-board, .student-welcome) { --box-bg: rgba(255, 255, 255, .9); --box-fg: #1d2733; --box-muted: #475569; }
+.page-board.bg-motif :is(.board-welcome h1, .welcome-time, .join-text, .board-footer > :not([hidden]):not(:empty)),
 .student-welcome.bg-motif :is(h1, .welcome-time, .welcome-hint) {
-  background: rgba(15, 23, 32, .82); border-radius: min(2.5cqw, 4cqh); padding: 1.2cqh 2.2cqw;
+  background: var(--box-bg); color: var(--box-fg); --muted: var(--box-muted);
 }
+.page-board.bg-motif .board-footer > :not([hidden]):not(:empty) { border-color: var(--box-muted); }
+.page-board.bg-motif :is(.board-welcome h1, .welcome-time, .join-text) { border-radius: min(2.5cqw, 4cqh); padding: 1.2cqh 2.2cqw; }
 .page-board.bg-motif .join-text { padding: 1.5cqh 2.5cqw; }
 .page-board.bg-motif .welcome-time { padding: 2cqh 3cqw; }
-.page-board.bg-motif .board-footer > :not([hidden]):not(:empty) { background: rgba(15, 23, 32, .82); border-radius: 8px; padding: .2rem .6rem; }
-.page-board.bg-motif.bg-light .board-welcome h1, .page-board.bg-motif.bg-light .welcome-time,
-.page-board.bg-motif.bg-light .join-text, .page-board.bg-motif.bg-light .board-footer > :not([hidden]):not(:empty),
-.student-welcome.bg-motif.bg-light :is(h1, .welcome-time, .welcome-hint) { background: rgba(255, 255, 255, .88); }
+.page-board.bg-motif .board-footer > :not([hidden]):not(:empty) { border-radius: 8px; padding: .2rem .6rem; }
+.student-welcome.bg-motif :is(h1, .welcome-time, .welcome-hint) { border-radius: min(2.5cqw, 4cqh); padding: 1.2cqh 2.2cqw; }
 /* Helle Hintergründe: Schrift außerhalb der Werkzeuge dunkel (--o-fg, siehe oben). */
 .page-board.bg-image .board-welcome h1, .page-board.bg-image .board-welcome .code,
 .page-board.bg-image .welcome-clock, .page-board.bg-image .welcome-date,
