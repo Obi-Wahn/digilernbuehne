@@ -1,8 +1,6 @@
 # DigiLernbühne
 
 [![CI](https://github.com/Obi-Wahn/digilernbuehne/actions/workflows/ci.yml/badge.svg)](https://github.com/Obi-Wahn/digilernbuehne/actions/workflows/ci.yml)
-[![Neueste Version](https://img.shields.io/github/v/release/Obi-Wahn/digilernbuehne?label=Version)](https://github.com/Obi-Wahn/digilernbuehne/releases/latest)
-[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
 
 **Die digitale Tafel für den Unterricht, die im Schulnetz bleibt.** Timer, Aufgaben, Abstimmungen, Meldungen, Gruppen und mehr, gesteuert vom Gerät der Lehrkraft und gezeigt auf der Tafel. Schülerinnen und Schüler machen mit dem Handy, Tablet oder Laptop mit, ohne Konto und ohne App.
 
@@ -23,6 +21,10 @@
   &nbsp;
   <img src="docs/bilder/schueler-handy.png" alt="Ansicht auf dem Handy eines Schülers: Timer, Arbeitsform, Meldeknöpfe und Abstimmungsergebnis" width="24%">
 </p>
+
+So läuft eine Abstimmung: Die Schüler tippen auf ihren Geräten, die Tafel zählt mit und zeigt das Ergebnis, sobald die Lehrkraft die Abstimmung beendet.
+
+![Abstimmung: Auf der Tafel steigt die Zahl der Stimmen, auf dem Handy wird eine Antwort angetippt, am Ende erscheint das Ergebnis als Balken](docs/bilder/abstimmung.gif)
 
 Alle Namen und Inhalte in den Bildern sind erfunden.
 
