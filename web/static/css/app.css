@@ -937,3 +937,43 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .tool-body.dateien-tafel > :last-child { margin-bottom: auto; }
 .student-stage .bild-dateien .datei-knopf { font-size: clamp(.7rem, 5cqw, 1rem); gap: .4rem; }
 .student-stage .bild-dateien .datei-groesse { display: none; }
+
+/* Schul-Apps: Kacheln der Apps aus der Zentrale */
+.schulapps-raster { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); --kachel: 7rem; }
+.schulapps-raster.passend {
+  height: 100%; gap: var(--abstand);
+  grid-template-columns: repeat(var(--spalten), var(--kachel));
+  grid-template-rows: repeat(var(--zeilen), var(--kachel));
+  justify-content: center; align-content: center;
+}
+.schulapps-kachel {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35em;
+  min-width: 0; min-height: 0; padding: .5em; border-radius: 16%;
+  background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .22);
+  color: inherit; text-decoration: none; text-align: center; overflow: hidden;
+  font-size: max(.75rem, calc(var(--kachel) * .115));
+  aspect-ratio: 1;
+}
+.schulapps-raster.passend .schulapps-kachel { aspect-ratio: auto; border-radius: calc(var(--kachel) * .16); }
+.schulapps-kachel:hover, .schulapps-kachel:focus-visible { border-color: var(--accent); background: rgba(255, 255, 255, .16); }
+.schulapps-kachel .schulapps-symbol { font-size: 2.9em; line-height: 1; }
+.schulapps-name { font-weight: 700; line-height: 1.15; max-width: 100%; hyphens: auto; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.schulapps-wartet { font-size: .7em; opacity: .75; }
+.schulapps-kachel.wartet { opacity: .6; }
+.schulapps.kompakt .schulapps-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.schulapps.kompakt .schulapps-kachel .schulapps-symbol { font-size: 4.6em; }
+.schulapps-leer { margin: 0; color: var(--muted); text-align: center; }
+.board-tool .tool-body.schulapps-tafel { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.schulapps-tafel .schulapps-leer { color: #94a3b8; font-size: clamp(1rem, min(6cqw, 8cqh), 2.5rem); }
+.student-stage .tool-body.schulapps-schueler { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+/* Schülerspalte (hell): Kacheln mit Rahmen in Seitenfarben */
+.schulapps-schueler:not(.student-stage *) .schulapps-kachel { background: var(--card); border-color: var(--line); }
+.schulapps-form { display: grid; gap: .4rem; margin-bottom: .5rem; }
+.schulapps-form p { margin: 0; }
+.schulapps-form .row input { flex: 1; min-width: 0; }
+.schulapps-status { margin: 0; flex: 1; }
+.schulapps-status.fehler { color: var(--help); }
+.schulapps-verwaltung { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.schulapps-zeile { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 8px; }
+.schulapps-zeile .schulapps-symbol { font-size: 1.3em; width: 1.6em; text-align: center; }
+.schulapps-zeile.verborgen > label { opacity: .5; }

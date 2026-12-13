@@ -134,6 +134,16 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 {"type":"action","tool":"bild","action":"fit","data":{"fit":"fuellen"}} // Lehrkraft: Kachel füllen statt ganzes Bild
 ```
 
+### Schul-Apps der Zentrale (`internal/tools/schulapps`)
+
+Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; ein Tipp öffnet die App in einem neuen Tab, eingebettet wird nichts. Der Server der DigiLernbühne holt die Liste selbst von der öffentlichen Schnittstelle der Zentrale (`GET <Zentrale>/api/startseite`, dieselbe wie ihre Startseite für die Klasse). So braucht die Zentrale keine Änderung und der Browser keine Ausnahme in der CSP. Es kommen nur Apps an, die die Zentrale für Schüler freigegeben hat und die laufen.
+
+- Die Adresse der Zentrale trägt die Lehrkraft im Werkzeug ein; sie liegt als Einstellung `zentrale_adresse` in SQLite und gilt für alle Räume. Ohne Protokoll gilt `http://`, ohne Port 8000. Leer schaltet den Abruf ab.
+- Eine gemeinsame `schulapps.Quelle` fragt alle 20 Sekunden nach, aber nur, solange ein Raum mit verbundenen Geräten das Werkzeug benutzt, und sofort beim Öffnen oder nach „Neu laden“. Ändert sich die Liste, schickt `Hub.RefreshTool` allen betroffenen Räumen ihren Zustand neu.
+- An die Zentrale geht nur die Anfrage selbst, keine Raum- oder Schülerdaten. Antworten sind auf 1 MB und 60 Apps begrenzt, Adressen nur `http`/`https`.
+- Ist die Zentrale als `localhost` eingetragen, gelten für die Apps die Schulnetz-Adresse, die die Zentrale meldet, ersatzweise im Browser der Rechnername, unter dem die DigiLernbühne geöffnet wurde.
+- Pro Raum kann die Lehrkraft einzelne Apps ausblenden und „nur Symbole“ wählen (nur RAM).
+
 ## Ein neues Werkzeug hinzufügen
 
 1. **Server-Teil** `internal/tools/<id>/<id>.go` mit einem Typ, der `tools.Tool` erfüllt:
@@ -164,7 +174,7 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 
 - Es werden keine externen Ressourcen geladen. Die Content-Security-Policy erlaubt nur den eigenen Server.
 - Der QR-Code wird auf dem Server erzeugt.
-- SQLite enthält derzeit nur den PIN-Hash. Schülerdaten liegen ausschließlich im RAM.
+- SQLite enthält derzeit nur den PIN-Hash und die Adresse der Zentrale. Schülerdaten liegen ausschließlich im RAM.
 - Gespeichert wird später nur, was die Lehrkraft ausdrücklich will (z. B. Sitzpläne), und nach Möglichkeit mit Kürzeln.
 
 ## Nächste Schritte (Vorschläge)

@@ -105,6 +105,13 @@ const SYMBOLE = {
     ["path", { d: "M7 10l5 5 5-5" }],
     ["path", { d: "M3.5 16v3a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3" }],
   ],
+  // Schul-Apps: vier abgerundete App-Kacheln, eine davon gefüllt
+  schulapps: [
+    ["rect", { x: 3, y: 3, width: 7.5, height: 7.5, rx: 2 }],
+    ["rect", { x: 13.5, y: 3, width: 7.5, height: 7.5, rx: 2, fill: true }],
+    ["rect", { x: 3, y: 13.5, width: 7.5, height: 7.5, rx: 2 }],
+    ["rect", { x: 13.5, y: 13.5, width: 7.5, height: 7.5, rx: 2 }],
+  ],
 };
 
 /** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */
