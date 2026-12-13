@@ -7,3 +7,5 @@
 *.db
 *.db-wal
 *.db-shm
+# PDF.js wird beim Bauen geholt (go generate ./web), nicht eingecheckt
+/web/static/vendor/

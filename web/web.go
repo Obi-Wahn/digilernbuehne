@@ -7,6 +7,11 @@ import (
 	"io/fs"
 )
 
+// PDF.js wird nicht mitgeliefert, sondern beim Bauen geholt (siehe
+// pdfjs-holen); es landet in static/vendor/pdfjs.
+//
+//go:generate go run ./pdfjs-holen
+
 //go:embed static
 var files embed.FS
 

@@ -2,9 +2,16 @@
 // sehen ist. Die Tafel zeigt es randlos in der Kachel, Schüler sehen es auf
 // ihren Geräten und können es antippen, um es groß zu öffnen.
 // Die Bilder kommen nur vom eigenen Server (toolFileUrl).
+//
+// PDFs wandelt die Lehrkraft-Ansicht mit PDF.js in Seitenbilder um (js/pdf.js).
+// Auf Wunsch wird das Original-PDF zusätzlich verteilt: Die Tafel zeigt dann
+// nur einen Hinweis, die Schülergeräte bekommen es zum Herunterladen.
 import { h, toolFileUrl } from "/js/client.js";
+import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
+import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
 const MAX_MB = 10;
+const MAX_PDF_MB = 20;
 const TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 const urlOf = (id) => (id ? toolFileUrl("bild", id) : "");
@@ -17,10 +24,14 @@ function displayView(el, role) {
   const frame = role === "schueler"
     ? h("a", { class: "bild-rahmen", target: "_blank", rel: "noopener", title: "Bild groß öffnen" }, img)
     : h("div", { class: "bild-rahmen" }, img);
-  el.append(frame, empty);
+  // Verteilte Dateien (z. B. Original-PDF): Tafel nur Hinweis, Schüler Knöpfe.
+  const files = role === "schueler" ? studentList() : boardHint({ compact: true });
+  files.el.classList.add("bild-dateien");
+  el.append(frame, empty, files.el);
   return {
     update(v) {
       if (!v) return;
+      files.update(v.files || [], "bild");
       const src = urlOf(v.current);
       frame.hidden = !src;
       empty.hidden = !!src;
@@ -45,15 +56,37 @@ function ratioOf(src) {
 }
 
 function teacherView(el, ctx) {
-  let view = { images: [], current: "", fit: "ganz", max: 12 };
+  let view = { images: [], current: "", fit: "ganz", max: 30, files: [] };
 
-  const file = h("input", { type: "file", accept: TYPES.join(","), multiple: true, class: "bild-datei", "aria-label": "Bilder auswählen" });
-  const pick = h("button", { type: "button", class: "primary", onclick: () => file.click() }, "Bilder hochladen …");
+  const file = h("input", { type: "file", accept: [...TYPES, "application/pdf", ".pdf"].join(","), multiple: true, class: "bild-datei", "aria-label": "Bilder oder PDF auswählen" });
+  const pick = h("button", { type: "button", class: "primary", onclick: () => file.click() }, "Bilder oder PDF hochladen …");
   const status = h("p", { class: "bild-status muted", role: "status" });
   const drop = h("div", { class: "bild-ablage" },
     pick,
-    h("p", { class: "muted" }, `PNG, JPEG oder WebP bis ${MAX_MB} MB. Auch hierher ziehen oder mit Strg+V einfügen.`),
+    h("p", { class: "muted" }, `PNG, JPEG, WebP bis ${MAX_MB} MB oder PDF bis ${MAX_PDF_MB} MB. Auch hierher ziehen oder mit Strg+V einfügen.`),
     file,
+  );
+
+  // PDF: Seiten wählen, ggf. Original verteilen, dann als Bilder hochladen.
+  const pdfName = h("p", { class: "bild-pdf-name" });
+  const pdfPages = h("input", { class: "bild-pdf-seiten", placeholder: "alle", "aria-label": "Seiten, z. B. 1-3, 5" });
+  const pdfOriginal = h("input", { type: "checkbox" });
+  const pdfGo = h("button", { type: "button", class: "primary" }, "Seiten zeigen");
+  const pdfCancel = h("button", { type: "button", class: "ghost" }, "Abbrechen");
+  const pdfBox = h("div", { class: "bild-pdf", hidden: true },
+    pdfName,
+    h("label", { class: "inline" }, "Seiten ", pdfPages),
+    h("label", { class: "inline" }, pdfOriginal, " Original-PDF zusätzlich zum Herunterladen verteilen"),
+    h("p", { class: "muted small-text" }, "Die Seiten erscheinen als Bilder auf Tafel und Schülergeräten. Das Original bekommen die Schülergeräte nur mit Haken; die Tafel zeigt dann einen Hinweis."),
+    h("div", { class: "row" }, pdfGo, pdfCancel),
+  );
+  let pdfDoc = null;
+  let pdfFile = null;
+  const downloads = teacherFiles(ctx, { art: "download", label: "Datei hinzufügen …" });
+  const downloadBox = h("details", { class: "bild-downloads" },
+    h("summary", {}, "Dateien zum Herunterladen"),
+    h("p", { class: "muted small-text" }, "Zum Beispiel das Original-PDF. Die Tafel zeigt nur einen Hinweis, die Schülergeräte bekommen die Datei."),
+    downloads.el,
   );
   const list = h("ul", { class: "bild-liste" });
   const prev = h("button", { type: "button", onclick: () => ctx.action("step", { dir: -1 }) }, "‹ Vorheriges");
@@ -73,8 +106,70 @@ function teacherView(el, ctx) {
     fitTile,
   );
   const note = h("p", { class: "muted bild-hinweis" },
-    "Die Bilder bleiben nur, bis die Tafel beendet wird. Aufnahmeort, Kameradaten und Kommentare werden beim Hochladen entfernt.");
-  el.append(drop, status, list, nav, fitRow, note);
+    "Die Bilder bleiben nur, bis die Tafel beendet wird. Aufnahmeort, Kameradaten und Kommentare werden beim Hochladen entfernt. PDF-Seiten werden in diesem Browser zu Bildern umgewandelt, ohne die Angaben des PDFs (z. B. Autor).");
+  el.append(drop, pdfBox, status, list, nav, fitRow, downloadBox, note);
+
+  function closePdf() {
+    pdfDoc?.close();
+    pdfDoc = pdfFile = null;
+    pdfBox.hidden = true;
+    pick.disabled = false;
+  }
+  pdfCancel.addEventListener("click", () => (closePdf(), say("")));
+
+  async function preparePdf(f) {
+    if (f.size > MAX_PDF_MB * 1024 * 1024) return say(`${f.name || "PDF"} ist zu groß (höchstens ${MAX_PDF_MB} MB).`, true);
+    closePdf();
+    say("Öffne PDF …");
+    try {
+      pdfDoc = await openPdf(f);
+    } catch (err) {
+      return say(err.message, true);
+    }
+    pdfFile = f;
+    const free = (view.max || 30) - (view.images || []).length;
+    pdfName.textContent = `${f.name || "PDF"}: ${pdfDoc.pages === 1 ? "1 Seite" : `${pdfDoc.pages} Seiten`}`;
+    pdfPages.value = pdfDoc.pages > free ? `1-${Math.max(1, free)}` : "";
+    pdfOriginal.checked = false;
+    pdfBox.hidden = false;
+    say(pdfDoc.pages > free ? `Es passen noch ${free} Bilder dazu; wähle die Seiten.` : "");
+    pdfPages.focus();
+  }
+
+  pdfGo.addEventListener("click", async () => {
+    if (!pdfDoc) return;
+    let pages;
+    try {
+      pages = parsePages(pdfPages.value, pdfDoc.pages);
+    } catch (err) {
+      return say(err.message, true);
+    }
+    const free = (view.max || 30) - (view.images || []).length;
+    if (pages.length > free) return say(`Es passen nur noch ${free} Bilder dazu; bitte weniger Seiten wählen.`, true);
+    const doc = pdfDoc;
+    const original = pdfOriginal.checked ? pdfFile : null;
+    pdfBox.hidden = true;
+    pick.disabled = true;
+    const first = (view.images || []).length; // Stelle der ersten neuen Seite
+    try {
+      for (const [i, nr] of pages.entries()) {
+        say(`Wandle Seite ${nr} um (${i + 1} von ${pages.length}) …`);
+        const blob = await doc.render(nr);
+        await ctx.upload(new File([blob], `seite-${nr}.jpg`, { type: "image/jpeg" }));
+      }
+      // Mit der ersten gewählten Seite beginnen, nicht mit der letzten.
+      if (pages.length > 1) ctx.action("show", { index: first });
+      if (original) {
+        say("Lade das Original-PDF hoch …");
+        await ctx.upload(original, { art: "download", name: original.name });
+      }
+      say(pages.length === 1 ? "Seite auf der Tafel." : `${pages.length} Seiten hochgeladen.`);
+    } catch (err) {
+      say(err.message, true);
+    } finally {
+      closePdf();
+    }
+  });
 
   async function fit() {
     const src = urlOf(view.current);
@@ -96,6 +191,13 @@ function teacherView(el, ctx) {
     const pics = Array.from(files || []);
     if (!pics.length) return;
     if (!ctx.upload) return say("Hochladen ist hier nicht möglich.", true);
+    // Ein PDF wird zuerst geöffnet; die Seiten wählt die Lehrkraft danach.
+    const pdf = pics.find(isPdf);
+    if (pdf) {
+      if (pics.length > 1) say("Bitte ein PDF einzeln hochladen.", true);
+      else preparePdf(pdf);
+      return;
+    }
     let done = 0;
     for (const f of pics) {
       if (f.type && !TYPES.includes(f.type)) {
@@ -138,7 +240,7 @@ function teacherView(el, ctx) {
   const onPaste = (e) => {
     if (!el.isConnected || el.offsetParent === null) return;
     if (e.target.closest?.("input, textarea, [contenteditable]")) return;
-    const files = Array.from(e.clipboardData?.files || []).filter((f) => TYPES.includes(f.type));
+    const files = Array.from(e.clipboardData?.files || []).filter((f) => TYPES.includes(f.type) || isPdf(f));
     if (!files.length) return;
     e.preventDefault();
     upload(files);
@@ -169,7 +271,7 @@ function teacherView(el, ctx) {
     hide.disabled = !view.current;
     fitTile.disabled = !view.current || !ctx.fitTile;
     for (const r of fitRadios) r.input.checked = r.key === (view.fit || "ganz");
-    pick.disabled = imgs.length >= (view.max || 12);
+    pick.disabled = imgs.length >= (view.max || 30) || !!pdfDoc;
     pick.title = pick.disabled ? "Höchstens so viele Bilder; bitte erst eins löschen." : "";
   }
 
@@ -178,8 +280,11 @@ function teacherView(el, ctx) {
       if (!v) return;
       view = v;
       render();
+      downloads.update(v.files || []);
+      if ((v.files || []).length && !downloadBox.dataset.auf) (downloadBox.open = true, downloadBox.dataset.auf = "1");
     },
     destroy() {
+      closePdf();
       document.removeEventListener("paste", onPaste);
     },
   };

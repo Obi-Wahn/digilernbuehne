@@ -85,6 +85,14 @@ Unbekannte Optionen beendet das Programm ebenfalls mit Exit-Code 2, dann aber oh
 
 Es wird nur Go benötigt (Version siehe `go.mod`). Es gibt kein cgo und keinen Frontend-Build. Die Weboberfläche wird in die Programmdatei eingebettet.
 
+Vor dem ersten Bauen einmal PDF.js holen (braucht Internet, nur beim Bauen, nicht im Betrieb):
+
+```sh
+go generate ./web   # lädt PDF.js in fester Version, prüft die Prüfsumme, legt es unter web/static/vendor ab
+```
+
+PDF.js (Mozilla, Apache-2.0) wandelt im Werkzeug „Bild“ PDFs in Seitenbilder um. Es wird nicht im Repository mitgeliefert. Ohne diesen Schritt läuft alles andere, nur PDFs lassen sich dann nicht zeigen.
+
 ```sh
 go build -o digilernbuehne .                                   # für das eigene System
 GOOS=linux GOARCH=arm64 go build -o digilernbuehne-pi .         # Raspberry Pi (64 Bit)
@@ -112,18 +120,19 @@ go test ./...
 | Arbeitsform und Ampel | Symbol für Still-, Partner-, Gruppenarbeit oder Gespräch und eine Ampel (Ruhe, Flüstern, Sprechen) | umschalten | dieselbe Anzeige |
 | Uhr | analoge oder digitale Uhr mit Datum | analog an/aus | dieselbe Anzeige |
 | Würfel | 1 bis 6 Würfel mit Animation und Summe | würfeln, Anzahl wählen | dieselbe Anzeige |
-| Aufgabe | Überschrift und Schritte mit bis zu drei Ebenen (1. / 1.1, 1. / a) / i) oder Punkte) oder freier Text, in drei Schriftgrößen; beim Durchgehen ist der aktuelle Schritt hervorgehoben, erledigte haben einen Haken | eine Zeile pro Schritt, Tab rückt ein; Schritte durchgehen (weiter, zurück, anklicken); für Schüler freigeben | Aufgabe, wenn freigegeben |
+| Aufgabe | Überschrift und Schritte mit bis zu drei Ebenen (1. / 1.1, 1. / a) / i) oder Punkte) oder freier Text, in drei Schriftgrößen; beim Durchgehen ist der aktuelle Schritt hervorgehoben, erledigte haben einen Haken; bei angehängten Dateien ein Hinweis | eine Zeile pro Schritt, Tab rückt ein; Schritte durchgehen (weiter, zurück, anklicken); für Schüler freigeben; Dateien anhängen | Aufgabe, wenn freigegeben; angehängte Dateien zum Herunterladen (auch ohne Freigabe des Textes) |
 | Beitreten (QR-Code) | QR-Code zum Beitreten, darunter (in breiten Kacheln daneben) Adresse des Servers und Raumcode; wächst mit der Kachel | Adresse und Raumcode einzeln ein- oder ausblenden | – (Schüler sind schon im Raum) |
 | Links | Links als Liste, mit QR-Code je Link oder ein Link groß mit QR-Code | Links eintragen (ohne Protokoll wird `https://` ergänzt, `http://` nur wenn angegeben), sortieren, bearbeiten, einzeln aus- und einblenden | Knöpfe zum Antippen, öffnen im neuen Tab |
 | Abstimmung | Frage mit Antworten (A, B, C …); das Ergebnis als Balken mit Anzahl und Prozent erst, wenn die Lehrkraft es zeigt oder die Abstimmung beendet | Frage und 2 bis 8 Antworten eingeben (Vorlagen wie Ja/Nein, A bis D, Schulnoten), live mitzählen, beenden, wieder öffnen, neue Runde | Antwort antippen, ändern oder zurücknehmen; nach Freigabe das Ergebnis mit eigener Antwort markiert |
-| Bild | ein Bild (PNG, JPEG, WebP) randlos in der Kachel, ganz oder die Kachel füllend | bis zu 12 Bilder hochladen (Knopf, Hineinziehen oder Strg+V), eins zeigen, blättern, löschen; Kachel ans Bild anpassen | das gezeigte Bild, antippen öffnet es groß |
+| Bild | ein Bild (PNG, JPEG, WebP) oder eine PDF-Seite randlos in der Kachel, ganz oder die Kachel füllend; ist das Original-PDF verteilt, ein kleiner Hinweis „Datei auf euren Geräten“ | bis zu 30 Bilder hochladen (Knopf, Hineinziehen oder Strg+V), eins zeigen, blättern, löschen; Kachel ans Bild anpassen; PDF: Seiten wählen, die als Bilder hochgeladen werden, auf Wunsch das Original-PDF zusätzlich verteilen | das gezeigte Bild, antippen öffnet es groß; Knopf zum Herunterladen des Original-PDFs |
+| Dateien | nur ein Hinweis, welche Dateien auf den Schülergeräten bereitstehen, plus ein kurzer Text der Lehrkraft | bis zu 10 Dateien (PDF, Bilder, Word, Excel, PowerPoint, LibreOffice, Text, je bis 20 MB) hochladen, umbenennen, entfernen; Hinweis eintragen | Knöpfe zum Herunterladen |
 | Wortwolke | nur freigegebene Wörter als Wolke, häufige Wörter größer; füllt die Kachel | Frage oder Impuls, Wörter pro Gerät (1, 3, 5, 10, beliebig), Wörter freigeben oder ablehnen, einzeln wieder von der Tafel nehmen | Wörter schicken und sehen, ob sie freigegeben sind |
 
 Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler. Es gibt keine gespeicherte Namensliste. Wer den Raum verlässt, verschwindet auch aus Gruppen und Verlauf. Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. Browser spielen Töne meist erst ab, wenn einmal auf die Tafel geklickt wurde (z. B. auf „Vollbild“).
 
 Abstimmung und Wortwolke sind anonym: Niemand sieht, wer wie abgestimmt oder welches Wort geschickt hat, auch die Lehrkraft nicht. Der Server merkt sich nur im Arbeitsspeicher, welches Gerät (zufällige Kennung, kein Name) schon abgestimmt bzw. wie viele Wörter geschickt hat. Verlässt ein Schüler den Raum, bleibt seine Stimme in der Zählung, die Zuordnung zum Gerät wird gelöscht.
 
-Bilder liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht. Beim Hochladen entfernt der Server Metadaten wie Aufnahmeort, Kameradaten und Kommentare.
+Bilder und verteilte Dateien liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht. Beim Hochladen entfernt der Server Metadaten: bei Bildern Aufnahmeort, Kameradaten und Kommentare, bei PDFs Autor, Titel, Programm und XMP-Daten, bei Word, Excel und PowerPoint die Dokumenteigenschaften (Autor, Firma, letzte Bearbeitung), bei LibreOffice die Metadaten und Druckerangaben. Geschützte PDFs bleiben unverändert; die Lehrkraft sieht das an der Datei. PDF-Seiten werden im Browser der Lehrkraft zu Bildern umgewandelt und enthalten keine Angaben aus dem PDF. Die Tafel zeigt von verteilten Dateien nur die Namen.
 
 Wie ein neues Werkzeug hinzukommt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
 

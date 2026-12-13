@@ -107,12 +107,27 @@ Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` ho
 
 ### Dateien für Werkzeuge (z. B. Bilder)
 
-Werkzeuge, die Dateien der Lehrkraft annehmen, erfüllen zusätzlich `tools.Uploader` (`Upload(data)` und `File(name)`). Die Lehrkraft lädt mit `POST /api/rooms/{code}/werkzeuge/{werkzeug}` hoch (nur mit Token, höchstens `tools.MaxUpload` = 10 MB, das Werkzeug kann weniger erlauben). Abgerufen wird mit `GET /api/rooms/{code}/werkzeuge/{werkzeug}/{name}`. Der Name ist zufällig (128 Bit) und steht nur in den Ansichten, die die Datei zeigen dürfen; im Browser baut `toolFileUrl(werkzeug, name)` die Adresse. Die Dateien liegen nur im Arbeitsspeicher des Raums und sind mit „Tafel beenden“ gelöscht.
+Werkzeuge, die Dateien der Lehrkraft annehmen, erfüllen zusätzlich `tools.Uploader` (`Upload(tools.Upload)` und `File(name)`). Die Lehrkraft lädt mit `POST /api/rooms/{code}/werkzeuge/{werkzeug}?art=…&name=…` hoch (nur mit Token, höchstens `tools.MaxUpload` = 20 MB, das Werkzeug kann weniger erlauben, Bilder z. B. 10 MB). `art` ist leer (die übliche Datei des Werkzeugs, etwa ein Bild) oder `download` (Datei zum Herunterladen), `name` der Dateiname. Liefert `File` einen Namen, schickt der Server die Datei als Anhang (`Content-Disposition: attachment`), sonst zum Anzeigen. Abgerufen wird mit `GET /api/rooms/{code}/werkzeuge/{werkzeug}/{name}`. Der Name ist zufällig (128 Bit) und steht nur in den Ansichten, die die Datei zeigen dürfen; im Browser baut `toolFileUrl(werkzeug, name)` die Adresse. Die Dateien liegen nur im Arbeitsspeicher des Raums und sind mit „Tafel beenden“ gelöscht.
 
 Bilder prüft `internal/bilddatei` am Inhalt (PNG, JPEG, WebP) und schneidet Metadaten heraus, ohne das Bild neu zu kodieren: bei PNG Text-, Zeit- und EXIF-Chunks, bei JPEG alle APP-Segmente außer JFIF, Farbprofil und Adobe sowie Kommentare, bei WebP EXIF und XMP. Bei JPEG bleibt nur die Drehung (EXIF-Orientierung) erhalten, damit Hochkant-Fotos richtig stehen. So gehen Aufnahmeort, Kameramodell oder Namen aus Fotos nicht an Tafel und Schülergeräte.
 
+### Dateien verteilen (`internal/ablage`)
+
+Dateien zum Herunterladen hält `ablage.List`. Sie wird vom Werkzeug „Dateien“, von der Aufgabe (Anhänge) und vom Bild (Original-PDF) genutzt. `List.Add` erkennt den Typ am Inhalt und nimmt nur PDF, PNG/JPEG/WebP, Word/Excel/PowerPoint (OOXML), LibreOffice (ODF) und UTF-8-Text an. Metadaten werden entfernt: Bilder über `internal/bilddatei`, PDFs durch Neuschreiben mit pdfcpu ohne Dokumentinfo und XMP (geschützte oder unlesbare PDFs bleiben unverändert, `Cleaned` ist dann false und die Lehrkraft sieht einen Hinweis), Office-Dateien durch Ersetzen von `docProps/core.xml`, `app.xml`, `custom.xml` bzw. `meta.xml` und Entfernen der Druckerangaben aus `settings.xml`; alle anderen Teile werden roh kopiert. Dateinamen werden bereinigt (`ablage.SafeName`), die Endung passt immer zum erkannten Typ. Tafel und Schüler sehen nur ID, Name, Größe und Art. Im Browser bauen `js/dateien.js` den Tafel-Hinweis, die Knöpfe für Schüler und die Verwaltung für die Lehrkraft.
+
+```json
+{"type":"action","tool":"dateien","action":"datei-umbenennen","data":{"id":"…","name":"Blatt 2"}} // Lehrkraft (auch bei aufgabe und bild)
+{"type":"action","tool":"dateien","action":"datei-entfernen","data":{"id":"…"}}
+{"type":"action","tool":"dateien","action":"note","data":{"note":"Bis Freitag"}}
+```
+
+### PDFs zeigen
+
+PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder um und lädt sie wie Bilder hoch; so sehen alle Geräte die Seiten, auch solche ohne PDF-Anzeige. PDF.js wird nicht eingecheckt: `go generate ./web` führt `web/pdfjs-holen` aus, das eine feste Version von npm lädt, die SHA-512-Prüfsumme prüft und die nötigen Dateien nach `web/static/vendor/pdfjs` legt (eingebettet, ausgeliefert unter `/vendor/`). Wegen der CSP läuft PDF.js ohne `eval` und ohne WebAssembly (JavaScript-Ersatzdecoder).
+
 ```json
 {"type":"action","tool":"bild","action":"show","data":{"id":"…"}}   // Lehrkraft: Bild zeigen
+{"type":"action","tool":"bild","action":"show","data":{"index":0}}  // Lehrkraft: Bild an Stelle 0 zeigen (erste PDF-Seite)
 {"type":"action","tool":"bild","action":"step","data":{"dir":1}}     // Lehrkraft: nächstes Bild
 {"type":"action","tool":"bild","action":"fit","data":{"fit":"fuellen"}} // Lehrkraft: Kachel füllen statt ganzes Bild
 ```
@@ -133,7 +148,7 @@ Bilder prüft `internal/bilddatei` am Inhalt (PNG, JPEG, WebP) und schneidet Met
    export function mount(el, role, ctx) {
      // role: "tafel" | "lehrkraft" | "schueler"
      // ctx.action(name, data) schickt eine Aktion an das eigene Werkzeug
-     // nur Lehrkraft: ctx.upload(datei) lädt hoch (tools.Uploader),
+     // nur Lehrkraft: ctx.upload(datei, {art, name}) lädt hoch (tools.Uploader),
      // ctx.fitTile(breite / höhe) passt die Kachel an ein Seitenverhältnis an
      return { update(view) { … }, destroy() { … } };
    }

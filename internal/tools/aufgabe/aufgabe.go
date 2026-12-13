@@ -2,6 +2,10 @@
 // auch auf den Schülergeräten. Die Aufgabe ist entweder freier Text oder ein
 // Ablauf aus Schritten mit bis zu drei Ebenen. Auf Wunsch geht die Lehrkraft
 // die Schritte durch; der aktuelle Schritt wird dann überall hervorgehoben.
+//
+// An die Aufgabe lassen sich Dateien hängen (internal/ablage). Die Tafel
+// zeigt dann nur einen Hinweis, die Schülergeräte bekommen die Dateien zum
+// Herunterladen, auch wenn der Aufgabentext nur auf der Tafel steht.
 package aufgabe
 
 import (
@@ -10,6 +14,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/obi-wahn/digilernbuehne/internal/ablage"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
@@ -60,11 +65,24 @@ type instance struct {
 	steps       []Step
 	walk        bool // Schritte durchgehen
 	current     int  // aktueller Schritt beim Durchgehen, -1 = keiner
+	files       ablage.List
 }
+
+// Upload hängt eine Datei an die Aufgabe.
+func (in *instance) Upload(u tools.Upload) error {
+	_, err := in.files.Add(u.Name, u.Data)
+	return err
+}
+
+// File liefert eine angehängte Datei.
+func (in *instance) File(name string) (tools.File, bool) { return in.files.File(name) }
 
 func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) error {
 	if a.Role != tools.RoleTeacher {
 		return tools.ErrForbidden
+	}
+	if ok, err := in.files.Handle(action, data); ok {
+		return err
 	}
 	switch action {
 	case "set":
@@ -140,10 +158,16 @@ func (in *instance) set(data json.RawMessage) error {
 }
 
 func (in *instance) View(a tools.Actor) any {
+	files := in.files.View(a.Role)
 	if a.Role == tools.RoleStudent && !in.students {
-		return nil
+		// Ohne Aufgabentext bekommen Schüler nur die Dateien.
+		if len(files) == 0 {
+			return nil
+		}
+		return map[string]any{"onlyFiles": true, "files": files}
 	}
 	v := map[string]any{
+		"files": files,
 		"title": in.title, "students": in.students, "size": in.size,
 		"style": in.style, "steps": in.steps, "walk": in.walk, "current": in.current,
 	}
