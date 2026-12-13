@@ -42,6 +42,9 @@ func (in *instance) Upload(u tools.Upload) error {
 
 func (in *instance) File(name string) (tools.File, bool) { return in.files.File(name) }
 
+// Size liefert den Speicher der Dateien.
+func (in *instance) Size() int { return in.files.Size() }
+
 func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) error {
 	if a.Role != tools.RoleTeacher {
 		return tools.ErrForbidden

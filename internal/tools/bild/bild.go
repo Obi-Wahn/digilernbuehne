@@ -91,6 +91,9 @@ func (in *instance) total() int {
 	return n
 }
 
+// Size liefert den Speicher aller Bilder und Dateien.
+func (in *instance) Size() int { return in.total() + in.files.Size() }
+
 // Upload übernimmt ein neues Bild und zeigt es sofort. Dateien zum
 // Herunterladen (z. B. das Original-PDF) kommen in die Ablage.
 func (in *instance) Upload(u tools.Upload) error {

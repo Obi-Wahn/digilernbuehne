@@ -68,6 +68,9 @@ func main() {
 	addr := flag.String("addr", ":8080", "Adresse und Port, auf dem der Server lauscht")
 	dataDir := flag.String("daten", "daten", "Ordner für die lokale Datenbank")
 	publicURL := flag.String("url", "", "öffentliche Adresse für QR-Code und Beitrittslink, z. B. http://tafel.local:8080")
+	var sp speicher
+	flag.IntVar(&sp.tafel, "speicher-tafel", room.DefaultRoomStorage>>20, "höchstens so viele MB an Bildern und Dateien pro Tafel")
+	flag.IntVar(&sp.gesamt, "speicher-gesamt", room.DefaultTotalStorage>>20, "höchstens so viele MB an Bildern und Dateien für alle Tafeln zusammen (liegen im Arbeitsspeicher)")
 	var pb pinBefehl
 	flag.StringVar(&pb.setzen, "pin", "", "PIN der Lehrkraft setzen (4 bis 64 Zeichen) und beenden")
 	flag.BoolVar(&pb.stdin, "pin-stdin", false, "PIN der Lehrkraft aus der ersten Zeile der Standardeingabe lesen, setzen und beenden")
@@ -85,12 +88,19 @@ func main() {
 	if pb.aktiv() {
 		os.Exit(pinAusfuehren(pb, *dataDir, os.Stdin, os.Stdout, os.Stderr))
 	}
-	if err := run(*addr, *dataDir, *publicURL); err != nil {
+	if sp.tafel < 1 || sp.gesamt < 1 {
+		fmt.Fprintln(os.Stderr, "-speicher-tafel und -speicher-gesamt müssen mindestens 1 (MB) sein")
+		os.Exit(2)
+	}
+	if err := run(*addr, *dataDir, *publicURL, sp); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(addr, dataDir, publicURL string) error {
+// speicher sind die Speichergrenzen für Dateien in MB.
+type speicher struct{ tafel, gesamt int }
+
+func run(addr, dataDir, publicURL string, sp speicher) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("Datenordner anlegen: %w", err)
 	}
@@ -114,6 +124,7 @@ func run(addr, dataDir, publicURL string) error {
 
 	apps := schulapps.NewQuelle(st)
 	hub := room.NewHub(registry(apps))
+	hub.SetStorageLimits(sp.tafel<<20, sp.gesamt<<20)
 	apps.OnChange(func() { hub.RefreshTool(schulapps.ID) })
 	srv := server.New(server.Config{PublicURL: publicURL}, hub, auth, web.Static())
 

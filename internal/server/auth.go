@@ -19,6 +19,10 @@ const (
 	tokenLifetime = 12 * time.Hour
 	maxFails      = 5
 	lockDuration  = time.Minute
+	// failWindow: Fehlversuche, die länger zurückliegen, verfallen.
+	failWindow = 15 * time.Minute
+	// maxTrackedIPs begrenzt die Liste der Adressen mit Fehlversuchen.
+	maxTrackedIPs = 4096
 )
 
 // Auth prüft die PIN der Lehrkraft und verwaltet Sitzungstokens.
@@ -34,7 +38,7 @@ type Auth struct {
 
 	mu     sync.Mutex
 	tokens map[string]session
-	fails  map[string]*failState // nach IP
+	fails  *limiter // Fehlversuche nach IP
 }
 
 type session struct {
@@ -42,14 +46,9 @@ type session struct {
 	pinHash string
 }
 
-type failState struct {
-	count int
-	until time.Time
-}
-
 // NewAuth legt die Anmeldung an.
 func NewAuth(st *store.Store) *Auth {
-	return &Auth{st: st, tokens: map[string]session{}, fails: map[string]*failState{}}
+	return &Auth{st: st, tokens: map[string]session{}, fails: newLimiter(maxFails, failWindow, lockDuration, maxTrackedIPs)}
 }
 
 // HasPIN meldet, ob bereits eine PIN gesetzt ist.
@@ -94,31 +93,16 @@ var ErrWrongPIN = errors.New("PIN ist falsch")
 
 // Login prüft die PIN und gibt bei Erfolg ein Token zurück.
 func (a *Auth) Login(ip, pin string) (string, error) {
-	a.mu.Lock()
-	f := a.fails[ip]
-	if f != nil && time.Now().Before(f.until) {
-		a.mu.Unlock()
+	if a.fails.Blocked(ip) {
 		return "", ErrLocked
 	}
-	a.mu.Unlock()
 
 	hash, err := a.st.Setting(pinSettingKey)
 	if err != nil {
 		return "", err
 	}
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(pin)) != nil {
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		f := a.fails[ip]
-		if f == nil {
-			f = &failState{}
-			a.fails[ip] = f
-		}
-		f.count++
-		if f.count >= maxFails {
-			f.count = 0
-			f.until = time.Now().Add(lockDuration)
-		}
+		a.fails.Fail(ip)
 		return "", ErrWrongPIN
 	}
 
@@ -127,9 +111,9 @@ func (a *Auth) Login(ip, pin string) (string, error) {
 		return "", err
 	}
 	tok := hex.EncodeToString(b)
+	a.fails.Reset(ip)
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	delete(a.fails, ip)
 	a.tokens[tok] = session{exp: time.Now().Add(tokenLifetime), pinHash: hash}
 	return tok, nil
 }
@@ -173,9 +157,5 @@ func (a *Auth) cleanup() {
 			delete(a.tokens, t)
 		}
 	}
-	for ip, f := range a.fails {
-		if now.After(f.until) && f.count == 0 {
-			delete(a.fails, ip)
-		}
-	}
+	a.fails.Cleanup()
 }

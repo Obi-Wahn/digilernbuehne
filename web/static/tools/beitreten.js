@@ -1,6 +1,6 @@
 // Frontend von „Beitreten (QR-Code)“: QR-Code zum Raum, darunter Adresse
 // des Servers und Raumcode. Das Bild erzeugt der Server (/qr.png).
-import { h, onRoomInfo, roomInfo } from "/js/client.js";
+import { formatCode, h, onRoomInfo, roomInfo } from "/js/client.js";
 
 /**
  * Adresse zum Abtippen, z. B. "http://192.168.1.20:8080". Das Protokoll
@@ -31,7 +31,7 @@ function boardView(el) {
     const src = `/qr.png?raum=${encodeURIComponent(r.code)}`;
     if (img.getAttribute("src") !== src) img.src = src;
     address.textContent = shortAddress(r.joinUrl);
-    code.textContent = r.code;
+    code.textContent = formatCode(r.code);
   }
   fill(roomInfo());
   const off = onRoomInfo(fill);

@@ -1,5 +1,5 @@
 // Schüler-Ansicht: Beitritt mit Raumcode und frei gewähltem Namen, ohne Konto.
-import { connect, h, tabClientId, ToolHost } from "/js/client.js";
+import { connect, formatCode, h, normalizeCode, tabClientId, ToolHost } from "/js/client.js";
 import { applyBackground, placeSlot } from "/js/buehne.js";
 
 const JOIN_KEY = "dlb-schueler";
@@ -22,11 +22,11 @@ function show(section) {
 }
 
 const params = new URLSearchParams(location.search);
-if (params.get("raum")) $("code").value = params.get("raum").toUpperCase();
+if (params.get("raum")) $("code").value = formatCode(params.get("raum"));
 
 $("joinForm").addEventListener("submit", (e) => {
   e.preventDefault();
-  const join = { room: $("code").value.trim().toUpperCase(), name: $("name").value.trim() };
+  const join = { room: normalizeCode($("code").value), name: $("name").value.trim() };
   if (!join.room || !join.name) return;
   sessionStorage.setItem(JOIN_KEY, JSON.stringify(join));
   enter(join);
@@ -45,7 +45,7 @@ function enter(join) {
   $("tools").replaceChildren(stage);
   show("room");
   $("you").textContent = join.name;
-  $("roomCode").textContent = join.room;
+  $("roomCode").textContent = formatCode(join.room);
   conn = connect(
     () => ({ role: "schueler", room: join.room, name: join.name, clientId: tabClientId("dlb-schueler-id") }),
     {

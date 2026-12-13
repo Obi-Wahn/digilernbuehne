@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
@@ -506,18 +507,26 @@ type Hub struct {
 
 	mu    sync.Mutex
 	rooms map[string]*Room
+
+	// upMu ordnet Uploads nacheinander und schützt die Speichergrenzen.
+	upMu         sync.Mutex
+	roomStorage  int
+	totalStorage int
 }
 
 // NewHub legt einen Hub an.
 func NewHub(reg *tools.Registry) *Hub {
-	return &Hub{reg: reg, rooms: map[string]*Room{}}
+	return &Hub{reg: reg, rooms: map[string]*Room{}, roomStorage: DefaultRoomStorage, totalStorage: DefaultTotalStorage}
 }
 
 // codeAlphabet vermeidet leicht verwechselbare Zeichen (0/O, 1/I/L).
 const codeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
-// CodeLength ist die Länge eines Raumcodes.
-const CodeLength = 5
+// CodeLength ist die Länge eines Raumcodes. Acht Zeichen aus 31 ergeben
+// rund 40 Bit Zufall; zusammen mit der Sperre nach falschen Codes (siehe
+// Server) lässt sich ein Raum nicht durch Ausprobieren finden. Angezeigt
+// wird der Code in zwei Vierergruppen, z. B. „KX7P-M3QA“.
+const CodeLength = 8
 
 // Create eröffnet einen Raum mit neuem, zufälligem Code.
 func (h *Hub) Create() *Room {
@@ -606,9 +615,16 @@ func (h *Hub) Cleanup(maxIdle time.Duration) {
 	}
 }
 
-// NormalizeCode bringt eine Eingabe in die Form eines Raumcodes.
+// NormalizeCode bringt eine Eingabe in die Form eines Raumcodes:
+// Großbuchstaben, ohne Bindestriche und Leerzeichen (die Anzeige gruppiert
+// den Code, abgetippt wird er mal mit, mal ohne Trennzeichen).
 func NormalizeCode(s string) string {
-	return strings.ToUpper(strings.TrimSpace(s))
+	return strings.Map(func(r rune) rune {
+		if r == '-' || unicode.IsSpace(r) {
+			return -1
+		}
+		return unicode.ToUpper(r)
+	}, s)
 }
 
 func randomCode() string {
