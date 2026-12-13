@@ -1,0 +1,28 @@
+# Roadmap
+
+Die DigiLernbühne wächst Schritt für Schritt. Auf dieser Seite stehen **Ideen**, über deren Reihenfolge noch nicht entschieden ist. Was davon kommt und wann, hängt davon ab, was sich im Unterricht bewährt. Rückmeldungen und Vorschläge sind als [Issue](https://github.com/Obi-Wahn/digilernbuehne/issues) willkommen.
+
+Für alle Ideen gilt weiter: offline im Schulnetz, keine Schülerkonten, Schülerdaten nur im Arbeitsspeicher.
+
+## Schon da
+
+Timer, Meldungen, Zufallsauswahl, Gruppen bilden, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Dateien, Wortwolke und Schul-Apps. Dazu eine frei anordenbare Bühne mit Hintergründen und Motiven sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
+
+## Ideen
+
+### Sicherheit und Betrieb
+
+- **Sicherheit gezielt prüfen:** Tests dafür, dass Schülergeräte keine Aktionen der Lehrkraft auslösen und keine nicht freigegebenen Inhalte abrufen können, dass Raumcodes nicht einfach zu erraten sind und dass der Server auch bei vielen gleichzeitigen Verbindungen stabil bleibt.
+- **HTTPS als Option:** verschlüsselte Verbindungen im Schulnetz, z. B. mit einem eigenen oder selbst signierten Zertifikat. Damit wären auch Mikrofon oder Kamera im Browser möglich.
+- **Feste Adresse per mDNS:** den Server ohne Einrichtung als `digilernbuehne.local` erreichbar machen.
+- **Mehrere Lehrkräfte:** eigene PINs statt einer gemeinsamen.
+
+### Unterricht
+
+- **Unterrichtsvorlagen:** eine Bühne mit Aufgaben, Links und Abstimmungsfragen speichern und mit einem Klick wieder starten. Gespeichert werden nur Materialien, keine Schülerdaten.
+- **Whiteboard:** eine Zeichenfläche auf der Tafel, gesteuert vom Gerät der Lehrkraft.
+- **Feedback und Stimmungsbarometer:** kurze Rückmeldung am Ende der Stunde, auf der Tafel nur als Summe.
+- **Schülerbeiträge:** Texte oder Fotos von Schülergeräten, die erst nach Freigabe der Lehrkraft auf der Tafel erscheinen.
+- **Sitzplan:** nur wenn die Lehrkraft ihn ausdrücklich speichern will, möglichst mit Kürzeln.
+- **Punktetafel** für Gruppen oder Teams.
+- **Lautstärke-Messung** über das Mikrofon der Tafel, ausgewertet nur im Browser (braucht HTTPS).

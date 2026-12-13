@@ -1,113 +1,59 @@
 # DigiLernbühne
 
-Eine digitale Tafel für den Unterricht, mit Werkzeugen für Unterricht und Classroom-Management.
+[![CI](https://github.com/Obi-Wahn/digilernbuehne/actions/workflows/ci.yml/badge.svg)](https://github.com/Obi-Wahn/digilernbuehne/actions/workflows/ci.yml)
+[![Neueste Version](https://img.shields.io/github/v/release/Obi-Wahn/digilernbuehne?label=Version)](https://github.com/Obi-Wahn/digilernbuehne/releases/latest)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-blue.svg)](LICENSE)
+
+**Die digitale Tafel für den Unterricht, die im Schulnetz bleibt.** Timer, Aufgaben, Abstimmungen, Meldungen, Gruppen und mehr, gesteuert vom Gerät der Lehrkraft und gezeigt auf der Tafel. Schülerinnen und Schüler machen mit dem Handy, Tablet oder Laptop mit, ohne Konto und ohne App.
+
+![Die Tafel mit Aufgabe, Timer, Arbeitsform und Ampel, Meldungen, Abstimmung und QR-Code zum Beitreten](docs/bilder/tafel.png)
 
 - **Offline:** läuft komplett im Schulnetz, ohne Internet, ohne Cloud, ohne CDNs oder externe Schriften.
-- **Datensparsam:** keine Konten für Schüler, kein Tracking. Schülernamen liegen nur im Arbeitsspeicher und verschwinden, sobald jemand den Raum verlässt.
-- **Eine Datei:** der Server ist ein einzelnes Programm für Windows, Linux, macOS und den Raspberry Pi. Alle Geräte greifen nur per Browser zu.
+- **Datensparsam:** keine Konten für Schüler, kein Tracking. Namen, Stimmen und Dateien liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ weg.
+- **Eine Datei:** der Server ist ein einzelnes Programm für Windows, Linux, macOS und den Raspberry Pi. Alle anderen Geräte brauchen nur einen Browser.
 
 ## Drei Ansichten
 
-| Ansicht | Adresse | Zweck |
+| Tafel | Lehrkraft | Schüler |
 |---|---|---|
-| Tafel | `/tafel` | Großanzeige im Klassenraum. Zeigt Datum, Uhrzeit und einen Anzeigecode, bis die Lehrkraft ihr eine Tafel schickt. Solange keine Werkzeuge auf der Tafel liegen, zeigt sie Uhrzeit, Datum, Raumcode und QR-Code, sonst nur das, was die Lehrkraft freigibt. |
-| Lehrkraft | `/lehrkraft` | Steuerung aller Werkzeuge, mit PIN geschützt. Legt neue Tafeln an und schickt sie auf eine wartende Anzeige. |
-| Schüler | `/schueler` | Beitritt per Raumcode oder QR-Code mit frei gewähltem Namen oder Kürzel. |
+| Großanzeige im Klassenraum (`/tafel`). Zeigt nur, was die Lehrkraft auf die Bühne legt. | Steuerung aller Werkzeuge (`/lehrkraft`), mit PIN geschützt. Werkzeuge auf die Bühne ziehen, anordnen, einstellen. | Beitritt per QR-Code oder Raumcode (`/schueler`) mit frei gewähltem Namen oder Kürzel. |
 
-## Starten
+<p align="center">
+  <img src="docs/bilder/lehrkraft.png" alt="Ansicht der Lehrkraft: Bühne mit allen Werkzeugen, daneben die Meldungen mit Namen" width="68%">
+  &nbsp;
+  <img src="docs/bilder/schueler-handy.png" alt="Ansicht auf dem Handy eines Schülers: Timer, Arbeitsform, Meldeknöpfe und Abstimmungsergebnis" width="24%">
+</p>
 
-```sh
-go run .
-```
+Alle Namen und Inhalte in den Bildern sind erfunden.
 
-Beim ersten Start wird eine sechsstellige PIN für die Lehrkraft erzeugt und angezeigt. Danach im Browser öffnen:
+## Schnellstart
 
-1. Auf dem Tafelrechner `http://<server>:8080/tafel` öffnen. Die Anzeige zeigt Datum, Uhrzeit und einen dreistelligen Anzeigecode.
-2. Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft` öffnen, die PIN eingeben und „Neue Tafel auf Anzeige …“ wählen. Die Tafel erscheint sofort auf der Anzeige. Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück.
-3. Schüler scannen den QR-Code oder öffnen `/schueler` und geben den Raumcode ein.
+1. **Herunterladen:** Unter [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases/latest) die passende Datei für den Rechner holen, der als Server laufen soll:
 
-Eine Tafel lässt sich auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein und klickt „Übernehmen“.
+   | Rechner | Datei |
+   |---|---|
+   | Windows | `digilernbuehne-windows-amd64.exe` |
+   | Mac mit Apple-Chip (M1 und neuer) | `digilernbuehne-darwin-arm64` |
+   | Mac mit Intel-Chip | `digilernbuehne-darwin-amd64` |
+   | Linux-PC | `digilernbuehne-linux-amd64` |
+   | Raspberry Pi mit 64-Bit-System (Pi 3, 4, 5) | `digilernbuehne-linux-arm64` |
+   | Raspberry Pi mit 32-Bit-System | `digilernbuehne-linux-armv7` |
 
-### Optionen
+2. **Starten:**
+   - **Windows:** Datei doppelklicken. Meldet sich SmartScreen, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken. Fragt die Firewall, den Zugriff im privaten Netzwerk erlauben.
+   - **macOS:** Im Terminal `chmod +x digilernbuehne-darwin-*` und dann `./digilernbuehne-darwin-arm64` (bzw. `-amd64`). Blockiert macOS das Programm, unter Systemeinstellungen › Datenschutz & Sicherheit „Dennoch öffnen“ wählen.
+   - **Linux und Raspberry Pi:** `chmod +x digilernbuehne-linux-*` und dann z. B. `./digilernbuehne-linux-arm64`.
 
-| Option | Standard | Bedeutung |
-|---|---|---|
-| `-addr` | `:8080` | Adresse und Port |
-| `-daten` | `daten` | Ordner für die lokale SQLite-Datenbank |
-| `-url` | automatisch | Adresse für QR-Code und Beitrittslink, z. B. `http://tafel.local:8080` |
-| `-pin <PIN>` | | PIN der Lehrkraft setzen und beenden |
-| `-pin-stdin` | | PIN aus der ersten Zeile der Standardeingabe lesen, setzen und beenden |
-| `-neue-pin` | | neue Zufalls-PIN erzeugen, anzeigen und beenden |
-| `-pin-status` | | anzeigen, ob eine PIN gesetzt ist, und beenden |
-| `-json` | | Ergebnis der PIN-Befehle als JSON ausgeben |
+   Beim ersten Start zeigt das Programm die **PIN für die Lehrkraft** und die Adressen an. Das Fenster offen lassen, solange die Tafel gebraucht wird.
 
-## PIN verwalten
+3. **Im Browser öffnen** (`<server>` ist der Name oder die IP-Adresse des Server-Rechners im Schulnetz):
+   - Auf dem Tafelrechner `http://<server>:8080/tafel`. Die Anzeige zeigt Datum, Uhrzeit und einen dreistelligen Anzeigecode.
+   - Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft`, PIN eingeben und die wartende Anzeige wählen. Die neue Tafel erscheint dort sofort.
+   - Die Schüler scannen den QR-Code auf der Tafel oder öffnen `/schueler` und geben den Raumcode ein.
 
-PIN vergessen? Auf dem Rechner, auf dem der Server läuft, mit demselben Datenordner eine neue PIN setzen:
+Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück, und alle Daten der Stunde sind gelöscht. Eine Tafel lässt sich auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein.
 
-```sh
-digilernbuehne -daten <Datenordner> -neue-pin       # neue Zufalls-PIN, wird angezeigt
-digilernbuehne -daten <Datenordner> -pin 4711       # eigene PIN (4 bis 64 Zeichen)
-echo 4711 | digilernbuehne -daten <Datenordner> -pin-stdin   # dasselbe, PIN nicht in der Prozessliste
-digilernbuehne -daten <Datenordner> -pin-status     # ist schon eine PIN gesetzt?
-```
-
-Die Befehle dürfen laufen, **während der Server läuft**. Ein Neustart ist nicht nötig:
-
-- Die neue PIN gilt sofort für jede neue Anmeldung, die alte PIN wird abgelehnt.
-- Alle bisherigen Anmeldungen der Lehrkraft verfallen. Wer angemeldet war, muss die neue PIN eingeben, sobald die Seite neu lädt oder die Verbindung neu aufbaut.
-- Eine bereits offene Lehrkraft-Seite mit stehender Verbindung bleibt bis dahin verbunden. Wer das ausschließen will (z. B. weil die alte PIN bekannt geworden ist), startet den Server einmal neu.
-
-Die PIN lässt sich bewusst **nicht über das Netz** zurücksetzen, sondern nur von jemandem, der auf dem Server-Rechner Zugriff auf den Datenordner hat.
-
-### Für Programme (z. B. eine App-Verwaltung)
-
-Mit `-json` schreibt jeder PIN-Befehl genau eine JSON-Zeile auf stdout:
-
-| Befehl | Ausgabe bei Erfolg |
-|---|---|
-| `-neue-pin` | `{"ok":true,"action":"new","pin":"042137"}` |
-| `-pin` / `-pin-stdin` | `{"ok":true,"action":"set"}` |
-| `-pin-status` | `{"ok":true,"action":"status","pin_set":true}` |
-
-Bei einem Fehler: `{"ok":false,"error":"<Text>","error_code":"<Code>"}`.
-
-| Exit-Code | `error_code` | Bedeutung |
-|---|---|---|
-| 0 | | Erfolg |
-| 1 | `storage` | Datenordner oder Datenbank nicht nutzbar |
-| 2 | `invalid_pin` | PIN zu kurz oder zu lang (4 bis 64 Zeichen) |
-| 2 | `usage` | keine oder mehrere PIN-Befehle auf einmal |
-
-Unbekannte Optionen beendet das Programm ebenfalls mit Exit-Code 2, dann aber ohne JSON (nur Hilfetext auf stderr). `-pin-status` legt keinen Datenordner an. Ohne `-json` gehen Fehlermeldungen auf stderr.
-
-## Bauen
-
-Es wird nur Go benötigt (Version siehe `go.mod`). Es gibt kein cgo und keinen Frontend-Build. Die Weboberfläche wird in die Programmdatei eingebettet.
-
-Vor dem ersten Bauen einmal PDF.js holen (braucht Internet, nur beim Bauen, nicht im Betrieb):
-
-```sh
-go generate ./web   # lädt PDF.js in fester Version, prüft die Prüfsumme, legt es unter web/static/vendor ab
-```
-
-PDF.js (Mozilla, Apache-2.0) wandelt im Werkzeug „Bild“ PDFs in Seitenbilder um. Es wird nicht im Repository mitgeliefert. Ohne diesen Schritt läuft alles andere, nur PDFs lassen sich dann nicht zeigen.
-
-```sh
-go build -o digilernbuehne .                                   # für das eigene System
-GOOS=linux GOARCH=arm64 go build -o digilernbuehne-pi .         # Raspberry Pi (64 Bit)
-GOOS=linux GOARCH=arm GOARM=7 go build -o digilernbuehne-pi32 . # Raspberry Pi (32 Bit)
-GOOS=windows GOARCH=amd64 go build -o digilernbuehne.exe .
-GOOS=darwin GOARCH=arm64 go build -o digilernbuehne-mac .
-```
-
-Die GitHub-Action baut diese Varianten bei jedem Push automatisch.
-
-## Tests
-
-```sh
-go test ./...
-```
+**Für die Schul-IT:** Dauerhafter Betrieb (z. B. als Dienst auf dem Raspberry Pi), feste Adresse für den QR-Code, alle Optionen, PIN zurücksetzen und Aktualisieren stehen in [docs/BETRIEB.md](docs/BETRIEB.md).
 
 ## Werkzeuge
 
@@ -131,11 +77,41 @@ go test ./...
 
 Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler. Es gibt keine gespeicherte Namensliste. Wer den Raum verlässt, verschwindet auch aus Gruppen und Verlauf. Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. Browser spielen Töne meist erst ab, wenn einmal auf die Tafel geklickt wurde (z. B. auf „Vollbild“).
 
-Abstimmung und Wortwolke sind anonym: Niemand sieht, wer wie abgestimmt oder welches Wort geschickt hat, auch die Lehrkraft nicht. Der Server merkt sich nur im Arbeitsspeicher, welches Gerät (zufällige Kennung, kein Name) schon abgestimmt bzw. wie viele Wörter geschickt hat. Verlässt ein Schüler den Raum, bleibt seine Stimme in der Zählung, die Zuordnung zum Gerät wird gelöscht.
+## Datenschutz
 
-Bilder und verteilte Dateien liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht. Beim Hochladen entfernt der Server Metadaten: bei Bildern Aufnahmeort, Kameradaten und Kommentare, bei PDFs Autor, Titel, Programm und XMP-Daten, bei Word, Excel und PowerPoint die Dokumenteigenschaften (Autor, Firma, letzte Bearbeitung), bei LibreOffice die Metadaten und Druckerangaben. Geschützte PDFs bleiben unverändert; die Lehrkraft sieht das an der Datei. PDF-Seiten werden im Browser der Lehrkraft zu Bildern umgewandelt und enthalten keine Angaben aus dem PDF. Die Tafel zeigt von verteilten Dateien nur die Namen.
+- Es gibt keine Schülerkonten und keine gespeicherte Namensliste. Die Datenbank auf dem Server enthält nur die PIN (als Hash) und Einstellungen wie die Adresse der Schulapp-Zentrale.
+- Die Tafel zeigt bei Meldungen nur Anzahlen. Namen sieht nur die Lehrkraft.
+- Abstimmung und Wortwolke sind anonym: Niemand sieht, wer wie abgestimmt oder welches Wort geschickt hat, auch die Lehrkraft nicht. Der Server merkt sich nur im Arbeitsspeicher, welches Gerät (zufällige Kennung, kein Name) schon abgestimmt bzw. wie viele Wörter geschickt hat. Verlässt ein Schüler den Raum, bleibt seine Stimme in der Zählung, die Zuordnung zum Gerät wird gelöscht.
+- Bilder und verteilte Dateien liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht. Beim Hochladen entfernt der Server Metadaten: bei Bildern Aufnahmeort, Kameradaten und Kommentare, bei PDFs Autor, Titel, Programm und XMP-Daten, bei Word, Excel und PowerPoint die Dokumenteigenschaften (Autor, Firma, letzte Bearbeitung), bei LibreOffice die Metadaten und Druckerangaben. Geschützte PDFs bleiben unverändert; die Lehrkraft sieht das an der Datei. PDF-Seiten werden im Browser der Lehrkraft zu Bildern umgewandelt und enthalten keine Angaben aus dem PDF. Die Tafel zeigt von verteilten Dateien nur die Namen.
+- Die Seiten laden nichts aus dem Internet. Die Content-Security-Policy erlaubt nur den eigenen Server, der QR-Code entsteht auf dem Server.
 
-Wie ein neues Werkzeug hinzukommt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
+## Wie es weitergeht
+
+Ideen für die nächsten Schritte stehen in der [Roadmap](ROADMAP.md). Wie ein neues Werkzeug hinzukommt, steht in [docs/ARCHITEKTUR.md](docs/ARCHITEKTUR.md).
+
+## Selbst bauen
+
+Es wird nur Go benötigt (Version siehe `go.mod`). Es gibt kein cgo und keinen Frontend-Build. Die Weboberfläche wird in die Programmdatei eingebettet.
+
+Vor dem ersten Bauen einmal PDF.js holen (braucht Internet, nur beim Bauen, nicht im Betrieb):
+
+```sh
+go generate ./web   # lädt PDF.js in fester Version, prüft die Prüfsumme, legt es unter web/static/vendor ab
+```
+
+PDF.js (Mozilla, Apache-2.0) wandelt im Werkzeug „Bild“ PDFs in Seitenbilder um. Es wird nicht im Repository mitgeliefert. Ohne diesen Schritt läuft alles andere, nur PDFs lassen sich dann nicht zeigen.
+
+```sh
+go run .                                                       # direkt starten
+go build -o digilernbuehne .                                   # für das eigene System
+GOOS=linux GOARCH=arm64 go build -o digilernbuehne-pi .         # Raspberry Pi (64 Bit)
+GOOS=linux GOARCH=arm GOARM=7 go build -o digilernbuehne-pi32 . # Raspberry Pi (32 Bit)
+GOOS=windows GOARCH=amd64 go build -o digilernbuehne.exe .
+GOOS=darwin GOARCH=arm64 go build -o digilernbuehne-mac .
+go test ./...                                                  # Tests
+```
+
+Die CI prüft bei jedem Push Formatierung und Tests und baut alle Varianten. Fertige Programmdateien mit Prüfsummen (`SHA256SUMS.txt`) hängen an jedem [Release](https://github.com/Obi-Wahn/digilernbuehne/releases).
 
 ## Lizenz
 
