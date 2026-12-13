@@ -177,9 +177,6 @@ Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; 
 - SQLite enthält derzeit nur den PIN-Hash und die Adresse der Zentrale. Schülerdaten liegen ausschließlich im RAM.
 - Gespeichert wird später nur, was die Lehrkraft ausdrücklich will (z. B. Sitzpläne), und nach Möglichkeit mit Kürzeln.
 
-## Nächste Schritte (Vorschläge)
+## Nächste Schritte
 
-- Weitere Werkzeuge: Abstimmung, Stimmungsbarometer, Wortwolke, Punktetafel, Whiteboard, Lautstärke-Messung, Sitzplan.
-- Erreichbarkeit als `tafel.local` per mDNS.
-- Optional HTTPS mit selbst signiertem Zertifikat.
-- Mehrere Lehrkraft-Konten oder eine PIN pro Raum.
+Ideen für die Weiterentwicklung stehen in der [Roadmap](../ROADMAP.md).
