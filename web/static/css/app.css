@@ -320,6 +320,19 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 [data-motiv="halloween"] { background-color: #36215a; background-image: url("/hintergruende/halloween.svg"); }
 [data-motiv="silvester"] { background-color: #1f2f6a; background-image: url("/hintergruende/silvester.svg"); }
 [data-motiv="geburtstag"] { background-color: #fff5e8; background-image: url("/hintergruende/geburtstag.svg"); }
+/* Auf der Tafel gilt der Hintergrund für den sichtbaren Bildschirm, auch wenn
+   die Seite (z. B. mit der leeren Tafel) höher ist als das Fenster. */
+.page-board[data-bg] { background-attachment: fixed; }
+/* Motive: Texte der leeren Tafel und die Fußzeile liegen auf einer ruhigen
+   Fläche über dem Motiv, damit keine Verzierung sie verdeckt. */
+.page-board.bg-motif .board-welcome h1, .page-board.bg-motif .welcome-time, .page-board.bg-motif .join-text {
+  background: rgba(15, 23, 32, .82); border-radius: min(2.5cqw, 4cqh); padding: 1.2cqh 2.2cqw;
+}
+.page-board.bg-motif .join-text { padding: 1.5cqh 2.5cqw; }
+.page-board.bg-motif .welcome-time { padding: 2cqh 3cqw; }
+.page-board.bg-motif .board-footer > :not([hidden]):not(:empty) { background: rgba(15, 23, 32, .82); border-radius: 8px; padding: .2rem .6rem; }
+.page-board.bg-motif.bg-light .board-welcome h1, .page-board.bg-motif.bg-light .welcome-time,
+.page-board.bg-motif.bg-light .join-text, .page-board.bg-motif.bg-light .board-footer > :not([hidden]):not(:empty) { background: rgba(255, 255, 255, .88); }
 /* Helle Hintergründe: Schrift außerhalb der Werkzeuge dunkel. */
 .page-board.bg-light .board-welcome, .page-board.bg-light .board-footer { color: #1d2733; }
 .page-board.bg-light .muted, .page-board.bg-light .board-footer button { color: #475569; }
