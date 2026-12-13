@@ -104,3 +104,21 @@ func TestWalkSteps(t *testing.T) {
 		t.Fatal("unbekannte Darstellung sollte abgelehnt werden")
 	}
 }
+
+func TestFilesWithoutText(t *testing.T) {
+	in := Tool{}.New().(*instance)
+	student := tools.Actor{Role: tools.RoleStudent, ClientID: "s1"}
+	if in.View(student) != nil {
+		t.Fatal("Schüler sehen leere Aufgabe")
+	}
+	if err := in.Upload(tools.Upload{Data: []byte("Text"), Name: "Hinweise.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	v, ok := in.View(student).(map[string]any)
+	if !ok || v["onlyFiles"] != true || v["title"] != nil {
+		t.Fatalf("Schüler sollen nur die Dateien sehen: %v", v)
+	}
+	if err := in.Handle(tools.Actor{Role: tools.RoleTeacher}, "dateien-leeren", nil); err != nil || in.files.Len() != 0 {
+		t.Fatal("leeren", err)
+	}
+}

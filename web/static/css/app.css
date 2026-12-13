@@ -816,3 +816,101 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .bild-darstellung { display: grid; gap: .3rem; justify-items: start; margin-top: .75rem; }
 .bild-ueberschrift { margin: 0; font-weight: 600; }
 .bild-hinweis { font-size: .8rem; margin: .75rem 0 0; }
+
+/* Verteilte Dateien (js/dateien.js): Tafel-Hinweis, Schülerknöpfe, Verwaltung. */
+.datei-art, .datei-symbol, .datei-pfeil, .datei-hinweis-symbol {
+  flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.datei-art { width: 1.4em; height: 1.4em; }
+.datei-art-pdf { color: #c62828; }
+.datei-art-text { color: #1f5fbf; }
+.datei-art-tabelle { color: #1e7a3c; }
+.datei-art-praesentation { color: #c4570f; }
+.datei-art-bild { color: #7b3fb5; }
+.datei-hinweis { display: flex; align-items: flex-start; gap: .6em; }
+.datei-hinweis-symbol { width: 2.2em; height: 2.2em; color: var(--accent); }
+.datei-hinweis-inhalt { display: grid; gap: .3em; min-width: 0; }
+.datei-hinweis-text { font-weight: 700; }
+.datei-hinweis-namen { list-style: none; margin: 0; padding: 0; display: grid; gap: .25em; }
+.datei-hinweis-namen li { display: flex; align-items: center; gap: .4em; overflow-wrap: anywhere; }
+.datei-hinweis.kompakt { align-items: center; gap: .4em; font-size: clamp(.8rem, 4.5cqmin, 1.4rem); }
+.datei-hinweis.kompakt .datei-hinweis-symbol { width: 1.5em; height: 1.5em; }
+.datei-hinweis.kompakt .datei-hinweis-text { font-weight: 600; }
+
+.datei-knoepfe { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.datei-knopf {
+  display: flex; align-items: center; gap: .6rem; padding: .65rem .8rem; border: 1px solid var(--line); border-radius: .6rem;
+  background: var(--card, #fff); color: inherit; text-decoration: none; min-height: 3rem;
+}
+.datei-knopf:hover, .datei-knopf:focus-visible { border-color: var(--accent); }
+.datei-knopf .datei-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.datei-knopf .datei-groesse { font-size: .85em; color: var(--muted); white-space: nowrap; }
+.datei-pfeil { width: 1.4em; height: 1.4em; color: var(--accent); }
+
+.datei-ablage { display: grid; gap: .35rem; justify-items: start; padding: .75rem; border: 2px dashed var(--line); border-radius: .6rem; }
+.datei-ablage p { margin: 0; font-size: .85rem; }
+.datei-ablage.ziel { border-color: var(--accent); background: rgba(31, 111, 235, .08); }
+.datei-auswahl { display: none; }
+.datei-status { margin: .4rem 0 0; min-height: 1.2em; font-size: .9rem; }
+.datei-status.datei-fehler { color: var(--help); }
+.datei-verwaltung { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.datei-zeile { display: flex; align-items: center; gap: .45rem; padding: .3rem .4rem; border: 1px solid var(--line); border-radius: .5rem; }
+.datei-zeile .datei-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datei-zeile .datei-groesse { font-size: .8rem; white-space: nowrap; }
+.datei-umbenennen { flex: 1; min-width: 0; }
+.datei-warnung { font-size: .75rem; padding: .05rem .4rem; border-radius: 1rem; background: #fff3cd; color: #6b4e00; white-space: nowrap; }
+
+/* Werkzeug „Dateien“ */
+.board-tool .tool-body.dateien-tafel { height: 100%; overflow: auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 3cqmin; font-size: clamp(1rem, min(6cqw, 8cqh), 3rem); }
+.dateien-tafel .datei-hinweis-text { font-size: .8em; }
+.dateien-tafel .datei-hinweis-namen { font-size: .9em; }
+.dateien-notiz { margin: 0; overflow-wrap: anywhere; }
+.dateien-tafel .dateien-notiz { font-size: .7em; opacity: .85; }
+.dateien-leer { margin: 0; }
+.dateien-titel { margin: 0; font-weight: 700; }
+.dateien-hinweis-feld { display: grid; gap: .25rem; margin: .6rem 0 .4rem; }
+
+/* Anhänge an Aufgabe und Bild */
+.aufgabe-tafel .datei-hinweis, .aufgabe-tafel + .datei-hinweis { margin-top: 2cqmin; }
+.aufgabe-dateien, .bild-downloads { margin-top: .75rem; }
+.aufgabe-dateien summary, .bild-downloads summary { cursor: pointer; font-weight: 600; }
+.bild-dateien.datei-hinweis { position: absolute; left: 50%; transform: translateX(-50%); bottom: 2cqmin; white-space: nowrap; padding: .35em .7em; border-radius: 2em; background: rgba(255, 255, 255, .92); color: #1f2328; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
+.board-tool .tool-body.bild-tafel { position: relative; }
+.bild-pdf { display: grid; gap: .45rem; justify-items: start; margin-top: .6rem; padding: .75rem; border: 1px solid var(--accent); border-radius: .6rem; }
+.bild-pdf p { margin: 0; }
+.bild-pdf-name { font-weight: 600; overflow-wrap: anywhere; }
+.bild-pdf-seiten { width: 9rem; }
+
+/* Schülergeräte mit Bühne: dunkle Kacheln wie auf der Tafel. */
+.student-stage .datei-knopf { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .25); color: inherit; font-size: clamp(.8rem, 4.5cqw, 1.1rem); padding: .4rem .6rem; min-height: 0; }
+.student-stage .datei-knopf .datei-groesse { color: #94a3b8; }
+.student-stage .datei-knoepfe { gap: .35rem; margin-top: .4rem; }
+.student-stage .datei-art-pdf { color: #f87171; }
+.student-stage .datei-art-text { color: #7fb0ff; }
+.student-stage .datei-art-tabelle { color: #4ade80; }
+.student-stage .datei-art-praesentation { color: #fb923c; }
+.student-stage .datei-art-bild { color: #c4a5f5; }
+/* Original-PDF beim Bild: Knopf schwebt unten über dem Bild. */
+.student-stage .tool-body.bild-schueler { position: relative; height: 100%; }
+.student-stage .bild-dateien.datei-knoepfe { position: absolute; left: 50%; transform: translateX(-50%); bottom: .5rem; margin: 0; max-width: calc(100% - 1rem); }
+.student-stage .bild-dateien .datei-knopf { background: rgba(255, 255, 255, .94); color: #1f2328; border-color: transparent; box-shadow: 0 1px 6px rgba(0, 0, 0, .3); }
+.student-stage .bild-dateien .datei-knopf .datei-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.datei-zeile button { flex: none; }
+.datei-stift-symbol { display: block; width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* iPad und andere Geräte mit Bühne: Liste in der Kachel scrollbar statt
+   oben abgeschnitten, Schrift passend zur Kachel, Namen ohne Silbensalat. */
+.student-stage .tool-body.dateien { align-self: stretch; overflow: auto; gap: .3em; font-size: clamp(.75rem, min(5cqw, 7cqh), 1.1rem); }
+.student-stage .dateien .datei-knopf { font-size: 1em; }
+.student-stage .dateien-titel { font-size: 1.05em; }
+.student-stage .dateien-notiz { font-size: .9em; }
+.student-stage .datei-knopf .datei-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+@container (max-width: 15rem) {
+  .student-stage .datei-knopf .datei-groesse { display: none; }
+}
+.datei-knoepfe { grid-template-columns: minmax(0, 1fr); }
+.datei-knoepfe li { min-width: 0; }
+/* Mittig, aber bei Überlänge oben beginnend (auto-Ränder statt center, auch für ältere Safari). */
+.tool-body.dateien-tafel > :first-child { margin-top: auto; }
+.tool-body.dateien-tafel > :last-child { margin-bottom: auto; }
+.student-stage .bild-dateien .datei-knopf { font-size: clamp(.7rem, 5cqw, 1rem); gap: .4rem; }
+.student-stage .bild-dateien .datei-groesse { display: none; }

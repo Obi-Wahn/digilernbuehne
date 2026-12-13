@@ -253,15 +253,20 @@ function openRoom(code) {
 // Zusätzliche Fähigkeiten für die Lehrkraft-Teile der Werkzeuge.
 function toolExtras(id) {
   return {
-    upload: (file) => uploadToolFile(id, file),
+    upload: (file, opts) => uploadToolFile(id, file, opts),
     fitTile: (ratio) => fitTileTo(id, ratio),
   };
 }
 
-// Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch.
-async function uploadToolFile(id, file) {
+// Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch. art "download"
+// heißt: Datei zum Herunterladen für die Schüler; name ist ihr Dateiname.
+async function uploadToolFile(id, file, { art = "", name = "" } = {}) {
   const room = encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "");
-  const res = await fetch(`/api/rooms/${room}/werkzeuge/${encodeURIComponent(id)}`, {
+  const q = new URLSearchParams();
+  if (art) q.set("art", art);
+  if (name) q.set("name", name);
+  const query = q.toString() ? `?${q}` : "";
+  const res = await fetch(`/api/rooms/${room}/werkzeuge/${encodeURIComponent(id)}${query}`, {
     method: "POST",
     headers: { "Content-Type": file.type || "application/octet-stream", Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}` },
     body: file,

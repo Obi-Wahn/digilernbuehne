@@ -39,6 +39,10 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      # PDF.js (für PDFs im Werkzeug „Bild“) wird nicht eingecheckt, sondern
+      # in fester Version mit Prüfsumme geholt und eingebettet.
+      - name: PDF.js holen
+        run: go generate ./web
       - run: go test ./...
       - name: Bauen
         env:
