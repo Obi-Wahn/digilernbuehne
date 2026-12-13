@@ -93,6 +93,7 @@ export function applyBackground(el, bg) {
   el.dataset.pattern = bg?.image || motif ? "" : bg?.pattern || "";
   el.classList.toggle("bg-light", !bg?.image && (motif ? LIGHT_MOTIFS.has(motif) : LIGHT.has(color)));
   el.classList.toggle("bg-image", !!bg?.image);
+  el.classList.toggle("bg-motif", !!motif);
   // Nur eigene Adressen vom Server (/api/rooms/…), nie fremde.
   const img = bg?.image && bg.image.startsWith("/api/rooms/") ? bg.image : "";
   el.style.backgroundImage = img ? `url("${img.replace(/["\\]/g, "")}")` : "";
