@@ -273,7 +273,15 @@ func TestBackground(t *testing.T) {
 	if b := bg(board); b["color"] != "tafelgruen" || b["pattern"] != "karo" {
 		t.Fatalf("Hintergrund: %v", b)
 	}
-	for _, bad := range []string{`{"color":"#ff0000"}`, `{"color":"weiss","pattern":"url(x)"}`} {
+	r.Handle(teacher, act("", "background", `{"color":"tafelgruen","pattern":"karo","motif":"herbst"}`))
+	if b := bg(board); b["motif"] != "herbst" || b["pattern"] != nil {
+		t.Fatalf("Motiv ersetzt das Muster: %v", b)
+	}
+	r.Handle(teacher, act("", "background", `{"color":"tafelgruen","pattern":"karo"}`))
+	if b := bg(board); b["motif"] != nil || b["pattern"] != "karo" {
+		t.Fatalf("Motiv abgewählt: %v", b)
+	}
+	for _, bad := range []string{`{"color":"#ff0000"}`, `{"color":"weiss","pattern":"url(x)"}`, `{"color":"weiss","motif":"../x"}`} {
 		r.Handle(teacher, act("", "background", bad))
 		if teacher.last(t)["type"] != "error" {
 			t.Fatalf("%s hätte abgelehnt werden müssen", bad)

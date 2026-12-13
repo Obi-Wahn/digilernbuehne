@@ -21,6 +21,18 @@ var BackgroundColors = []string{"dunkel", "tafelgruen", "blau", "lila", "hellgra
 // BackgroundPatterns sind die wählbaren Muster ("" = keins).
 var BackgroundPatterns = []string{"", "karo", "linien", "punkte"}
 
+// BackgroundMotifs sind die mitgelieferten, selbst gezeichneten Motive
+// ("" = keins). Die Zeichnungen liegen als SVG in web/static/hintergruende.
+var BackgroundMotifs = []string{
+	"",
+	// Schule
+	"kreidetafel", "schreibtisch", "entdecken", "heft",
+	// Jahreszeiten
+	"fruehling", "sommer", "herbst", "winter",
+	// Feste
+	"weihnachten", "ostern", "fasching", "halloween", "silvester", "geburtstag",
+}
+
 // MaxBackgroundImage ist die größte erlaubte Bilddatei in Bytes.
 const MaxBackgroundImage = 3 << 20
 
@@ -28,6 +40,8 @@ const MaxBackgroundImage = 3 << 20
 type BackgroundView struct {
 	Color   string `json:"color"`
 	Pattern string `json:"pattern,omitempty"`
+	// Motif ist ein mitgeliefertes Motiv; es ersetzt Farbe und Muster.
+	Motif string `json:"motif,omitempty"`
 	// Image ist die Adresse des eigenen Bildes, falls eines gesetzt ist.
 	Image string `json:"image,omitempty"`
 }
@@ -35,6 +49,7 @@ type BackgroundView struct {
 type background struct {
 	color   string
 	pattern string
+	motif   string
 	image   []byte
 	mime    string
 	version int
@@ -44,14 +59,21 @@ func newBackground() background {
 	return background{color: "dunkel"}
 }
 
-func (b *background) set(color, pattern string) error {
+func (b *background) set(color, pattern, motif string) error {
 	if !slices.Contains(BackgroundColors, color) {
 		return errors.New("unbekannte Hintergrundfarbe")
 	}
 	if !slices.Contains(BackgroundPatterns, pattern) {
 		return errors.New("unbekanntes Muster")
 	}
-	b.color, b.pattern = color, pattern
+	if !slices.Contains(BackgroundMotifs, motif) {
+		return errors.New("unbekanntes Motiv")
+	}
+	if motif != "" {
+		// Ein Motiv bringt seinen eigenen Hintergrund mit.
+		pattern = ""
+	}
+	b.color, b.pattern, b.motif = color, pattern, motif
 	return nil
 }
 
@@ -60,7 +82,7 @@ func (b *background) clearImage() {
 }
 
 func (b *background) view(code string) *BackgroundView {
-	v := &BackgroundView{Color: b.color, Pattern: b.pattern}
+	v := &BackgroundView{Color: b.color, Pattern: b.pattern, Motif: b.motif}
 	if b.image != nil {
 		v.Image = fmt.Sprintf("/api/rooms/%s/hintergrund?v=%d", url.PathEscape(code), b.version)
 	}

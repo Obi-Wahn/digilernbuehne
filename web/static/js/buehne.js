@@ -62,13 +62,36 @@ export const BG_COLORS = [
 export const BG_PATTERNS = [["", "Keins"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
 const LIGHT = new Set(["hellgrau", "weiss", "sand", "mint"]);
 
+/**
+ * Mitgelieferte Motive, selbst gezeichnet (SVG in /hintergruende, CSS in
+ * app.css [data-motiv]). Sie schmücken vor allem die Ränder, damit die
+ * Werkzeuge in der Mitte gut lesbar bleiben. light = heller Grund.
+ */
+export const BG_MOTIF_GROUPS = [
+  ["Schule", [
+    ["kreidetafel", "Kreidetafel"], ["schreibtisch", "Schreibtisch", true],
+    ["entdecken", "Entdecken"], ["heft", "Rechenheft", true],
+  ]],
+  ["Jahreszeiten", [
+    ["fruehling", "Frühling", true], ["sommer", "Sommer", true],
+    ["herbst", "Herbst", true], ["winter", "Winter"],
+  ]],
+  ["Feste", [
+    ["weihnachten", "Weihnachten"], ["ostern", "Ostern", true], ["fasching", "Fasching"],
+    ["halloween", "Halloween"], ["silvester", "Silvester"], ["geburtstag", "Geburtstag", true],
+  ]],
+];
+const LIGHT_MOTIFS = new Set(BG_MOTIF_GROUPS.flatMap(([, list]) => list.filter((m) => m[2]).map((m) => m[0])));
+
 /** Setzt den Hintergrund der Bühne (Farbe, Muster oder eigenes Bild) auf el. */
 export function applyBackground(el, bg) {
   if (!el) return;
   const color = bg?.color || "dunkel";
   el.dataset.bg = color;
-  el.dataset.pattern = bg?.image ? "" : bg?.pattern || "";
-  el.classList.toggle("bg-light", LIGHT.has(color) && !bg?.image);
+  const motif = bg?.image ? "" : bg?.motif || "";
+  el.dataset.motiv = motif;
+  el.dataset.pattern = bg?.image || motif ? "" : bg?.pattern || "";
+  el.classList.toggle("bg-light", !bg?.image && (motif ? LIGHT_MOTIFS.has(motif) : LIGHT.has(color)));
   el.classList.toggle("bg-image", !!bg?.image);
   // Nur eigene Adressen vom Server (/api/rooms/…), nie fremde.
   const img = bg?.image && bg.image.startsWith("/api/rooms/") ? bg.image : "";
