@@ -99,7 +99,10 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 /* Leere Tafel: Titel, große Uhr mit Datum und Beitritt (QR-Code, Raumcode).
    Querformat: Uhr links, Beitritt rechts. Hochformat: untereinander.
    Größen in cq-Einheiten, damit der Platz genutzt wird. */
-.board-welcome { height: calc(100vh - 3rem); container-type: size; }
+/* Die leere Tafel liegt über der (leeren) Werkzeugfläche, damit die Seite
+   nie höher als der Bildschirm wird. Sonst zeigt der Hintergrund nur einen
+   Ausschnitt des Motivs. */
+.board-welcome { position: fixed; top: 0; left: 0; right: 0; height: calc(100vh - 3rem); container-type: size; }
 .board-welcome[hidden] { display: none; }
 .welcome-inner {
   height: 100%; box-sizing: border-box; padding: 2cqh 3cqw 0;
@@ -322,7 +325,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 [data-motiv="geburtstag"] { background-color: #fff5e8; background-image: url("/hintergruende/geburtstag.svg"); }
 /* Auf der Tafel gilt der Hintergrund für den sichtbaren Bildschirm, auch wenn
    die Seite (z. B. mit der leeren Tafel) höher ist als das Fenster. */
-.page-board[data-bg] { background-attachment: fixed; }
+body.page-board[data-bg] { background-attachment: fixed; }
 /* Motive: Texte der leeren Tafel und die Fußzeile liegen auf einer ruhigen
    Fläche über dem Motiv, damit keine Verzierung sie verdeckt. */
 .page-board.bg-motif .board-welcome h1, .page-board.bg-motif .welcome-time, .page-board.bg-motif .join-text {
