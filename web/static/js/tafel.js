@@ -3,6 +3,7 @@
 // zeigt sie nur, was die Lehrkraft freigibt.
 import { connect, serverNow, tabClientId, ToolHost } from "/js/client.js";
 import { applyBackground, applyLayout, stageSlot } from "/js/buehne.js";
+import { farbschemaKnopf } from "/js/farbschema.js";
 
 const ROOM_KEY = "dlb-tafel-raum";
 const DISPLAY_KEY = "dlb-tafel-anzeige";
@@ -25,7 +26,8 @@ function setStandby(on) {
   $("roomInfo").hidden = on;
   if (on) {
     $("welcome").hidden = true;
-    applyBackground(document.body, null);
+    // Wartende Anzeige: Farbschema nach Knopf unten rechts (Standard dunkel).
+    applyBackground(document.body, { color: "standard", scheme: "auto" });
     host.sync([], {});
     tick();
   }
@@ -73,6 +75,7 @@ const conn = connect(
       $("students").textContent = st.room.studentCount;
       document.body.dataset.count = shown.length;
       applyBackground(document.body, st.room.background);
+      schemeButton.hidden = st.room.background?.scheme !== "auto";
       const layout = st.room.layout;
       applyLayout(host, shown, layout);
       host.sync(shown, st.tools).then(() => applyLayout(host, shown, layout));
@@ -127,6 +130,10 @@ $("takeOver").addEventListener("submit", (e) => {
   if (code) location.assign(`/tafel?raum=${encodeURIComponent(code)}`);
 });
 
+// Der Knopf zählt nur auf der wartenden Anzeige und wenn die Lehrkraft das
+// Farbschema der Tafel auf „Automatisch“ stellt.
+const schemeButton = farbschemaKnopf();
+$("fullscreen").before(schemeButton);
 $("fullscreen").addEventListener("click", () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.();

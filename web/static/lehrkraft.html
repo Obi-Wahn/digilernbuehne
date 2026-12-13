@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lehrkraft · DigiLernbühne</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="/js/farbschema-start.js"></script>
   <link rel="stylesheet" href="/css/app.css">
   <script type="module" src="/js/lehrkraft.js"></script>
 </head>
 <body class="page-teacher">
   <section id="login" class="panel narrow" hidden>
-    <h1>Anmeldung Lehrkraft</h1>
+    <div class="panel-head"><h1>Anmeldung Lehrkraft</h1><span data-farbschema-knopf></span></div>
     <form id="loginForm">
       <label>PIN <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
       <button class="primary" type="submit">Anmelden</button>
@@ -18,7 +20,7 @@
   </section>
 
   <section id="rooms" class="panel narrow" hidden>
-    <h1>Neue Tafel</h1>
+    <div class="panel-head"><h1>Neue Tafel</h1><span data-farbschema-knopf></span></div>
     <p class="muted">Wartende Anzeigen zeigen Datum, Uhrzeit und einen dreistelligen Anzeigecode.
       Wähle die Anzeige in deinem Raum, dann erscheint die neue Tafel dort sofort.</p>
     <ul id="displayList" class="room-list"></ul>
@@ -41,6 +43,7 @@
       <span id="boardState" class="pill"></span>
       <span id="status" class="status"></span>
       <span class="spacer"></span>
+      <span data-farbschema-knopf></span>
       <button id="switchRoom" class="ghost small" type="button">Raum wechseln</button>
       <button id="endBoard" class="small danger" type="button">Tafel beenden</button>
       <button id="logout2" class="ghost small" type="button">Abmelden</button>
@@ -111,6 +114,9 @@
   </section>
   <section id="bgPanel" class="bg-panel" role="dialog" aria-label="Hintergrund der Bühne" hidden>
     <h2>Hintergrund</h2>
+    <p class="bg-label">Farbschema der Kacheln</p>
+    <div id="bgSchemes" class="row segmented bg-schemes" role="group" aria-label="Farbschema der Tafel"></div>
+    <p class="muted small-text bg-scheme-hint">Gilt für Tafel und Schülergeräte. „Automatisch“: jedes Gerät nach seiner eigenen Einstellung.</p>
     <p class="bg-label">Farbe</p>
     <div id="bgColors" class="swatches"></div>
     <p class="bg-label">Muster</p>

@@ -263,10 +263,10 @@ func TestBackground(t *testing.T) {
 		b, _ := c.last(t)["room"].(map[string]any)["background"].(map[string]any)
 		return b
 	}
-	if b := bg(board); b["color"] != "dunkel" || b["pattern"] != nil {
+	if b := bg(board); b["color"] != "standard" || b["pattern"] != nil || b["scheme"] != "dunkel" {
 		t.Fatalf("Standard-Hintergrund: %v", b)
 	}
-	if b := bg(student); b["color"] != "dunkel" {
+	if b := bg(student); b["color"] != "standard" {
 		t.Fatalf("Schüler sehen den Hintergrund der Tafel: %v", b)
 	}
 	r.Handle(teacher, act("", "background", `{"color":"tafelgruen","pattern":"karo"}`))
@@ -290,6 +290,24 @@ func TestBackground(t *testing.T) {
 	r.Handle(board, act("", "background", `{"color":"weiss"}`))
 	if board.last(t)["type"] != "error" {
 		t.Fatal("nur die Lehrkraft wählt den Hintergrund")
+	}
+
+	// Farbschema der Tafel: unabhängig vom Hintergrund, nur die Lehrkraft.
+	r.Handle(teacher, act("", "scheme", `{"scheme":"hell"}`))
+	if b := bg(board); b["scheme"] != "hell" || b["color"] != "tafelgruen" {
+		t.Fatalf("Farbschema: %v", b)
+	}
+	r.Handle(teacher, act("", "scheme", `{"scheme":"lila"}`))
+	if teacher.last(t)["type"] != "error" {
+		t.Fatal("unbekanntes Farbschema hätte abgelehnt werden müssen")
+	}
+	r.Handle(student, act("", "scheme", `{"scheme":"dunkel"}`))
+	if student.last(t)["type"] != "error" {
+		t.Fatal("nur die Lehrkraft wählt das Farbschema")
+	}
+	r.Handle(teacher, act("", "scheme", `{"scheme":"auto"}`))
+	if b := bg(board); b["scheme"] != "auto" {
+		t.Fatalf("Farbschema auto: %v", b)
 	}
 
 	if err := r.SetBackgroundImage([]byte("kein Bild")); err == nil {

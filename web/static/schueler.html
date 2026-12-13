@@ -4,12 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Schüler · DigiLernbühne</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="/js/farbschema-start.js"></script>
   <link rel="stylesheet" href="/css/app.css">
   <script type="module" src="/js/schueler.js"></script>
 </head>
 <body class="page-student">
   <section id="join" class="panel narrow" hidden>
-    <h1>Beitreten</h1>
+    <div class="panel-head"><h1>Beitreten</h1><span data-farbschema-knopf></span></div>
     <form id="joinForm">
       <label>Raumcode <input id="code" autocapitalize="characters" maxlength="5" required autocomplete="off"></label>
       <label>Name oder Kürzel <input id="name" maxlength="24" required autocomplete="off"></label>
@@ -25,6 +27,7 @@
       <span>Raum <strong id="roomCode"></strong></span>
       <span id="status" class="status"></span>
       <span class="spacer"></span>
+      <span data-farbschema-knopf></span>
       <button id="leave" class="ghost small" type="button">Verlassen</button>
     </header>
     <p id="waiting" class="muted center">Warte auf die Lehrkraft …</p>

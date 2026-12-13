@@ -1,6 +1,7 @@
 // Schüler-Ansicht: Beitritt mit Raumcode und frei gewähltem Namen, ohne Konto.
 import { connect, h, tabClientId, ToolHost } from "/js/client.js";
 import { applyBackground, placeSlot } from "/js/buehne.js";
+import "/js/farbschema.js";
 
 const JOIN_KEY = "dlb-schueler";
 const $ = (id) => document.getElementById(id);
