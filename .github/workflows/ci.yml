@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: PDF.js holen
+        run: go generate ./web
       - name: Formatierung prüfen
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
@@ -56,6 +58,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - name: PDF.js holen
+        run: go generate ./web
       - name: Bauen
         env:
           GOOS: ${{ matrix.goos }}

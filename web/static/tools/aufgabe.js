@@ -2,6 +2,7 @@
 // mit bis zu drei Ebenen. Beim Durchgehen wird der aktuelle Schritt
 // hervorgehoben, erledigte Schritte bekommen einen Haken.
 import { h } from "/js/client.js";
+import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -134,17 +135,30 @@ export function mount(el, role, ctx) {
   const list = h("ol", { class: "schritte" });
 
   if (role !== "lehrkraft") {
-    el.append(title, text, list);
+    // Angehängte Dateien: auf der Tafel nur ein Hinweis, bei Schülern Knöpfe.
+    const files = role === "schueler" ? studentList() : boardHint({ compact: true });
+    el.append(title, text, list, files.el);
     return {
       update(v) {
         if (!v) return;
+        files.update(v.files || [], "aufgabe");
+        if (v.onlyFiles) {
+          // Aufgabentext nur auf der Tafel: Schüler bekommen nur die Dateien.
+          title.textContent = "Dateien zur Aufgabe";
+          title.hidden = false;
+          text.hidden = true;
+          list.hidden = true;
+          return;
+        }
         el.dataset.size = v.size || "m";
         title.textContent = v.title;
         title.hidden = !v.title;
         const free = v.style === "frei";
         const empty = free ? !v.text : !(v.steps || []).length;
         text.hidden = !free && !(empty && !v.title);
-        text.textContent = empty ? (v.title ? "" : "Noch keine Aufgabe.") : free ? v.text : "";
+        const hasFiles = (v.files || []).length > 0;
+        text.textContent = empty ? (v.title || hasFiles ? "" : "Noch keine Aufgabe.") : free ? v.text : "";
+        if (empty && !v.title && hasFiles) text.hidden = true;
         list.hidden = free;
         if (!free) renderSteps(list, v);
         list.querySelector(".now")?.scrollIntoView({ block: "nearest" });
@@ -171,6 +185,7 @@ export function mount(el, role, ctx) {
   const walk = h("input", { type: "checkbox" });
   const walkLabel = h("label", { class: "inline" }, walk, " Schritte durchgehen");
   const state = h("span", { class: "muted small-text" });
+  const files = teacherFiles(ctx, { label: "Dateien anhängen …" });
   let dirty = false;
   let view = { steps: [], current: -1 };
 
@@ -228,6 +243,11 @@ export function mount(el, role, ctx) {
       ),
     ),
     walkPanel,
+    h("details", { class: "aufgabe-dateien" },
+      h("summary", {}, "Dateien zur Aufgabe"),
+      h("p", { class: "muted small-text" }, "Die Schülergeräte bekommen die Dateien zum Herunterladen, auch wenn der Text nur auf der Tafel steht. Die Tafel zeigt nur einen Hinweis."),
+      files.el,
+    ),
   );
   showStyle();
 
@@ -235,6 +255,9 @@ export function mount(el, role, ctx) {
     update(v) {
       if (!v) return;
       view = v;
+      files.update(v.files || []);
+      const det = el.querySelector(".aufgabe-dateien");
+      if ((v.files || []).length && det && !det.dataset.auf) (det.open = true, det.dataset.auf = "1");
       size.value = v.size || "m";
       style.value = v.style || "nummern";
       students.checked = v.students;

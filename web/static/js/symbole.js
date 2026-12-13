@@ -99,6 +99,12 @@ const SYMBOLE = {
     ["circle", { cx: 8, cy: 9, r: 1.8 }],
     ["path", { d: "M2.5 17.5l5.5-5 4 3.5 3.5-3 6 5" }],
   ],
+  // Dateien: Pfeil nach unten in eine Schale (Herunterladen)
+  dateien: [
+    ["path", { d: "M12 3v11.5" }],
+    ["path", { d: "M7 10l5 5 5-5" }],
+    ["path", { d: "M3.5 16v3a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3" }],
+  ],
 };
 
 /** Liefert das Symbol eines Werkzeugs als SVG-Element (Ersatz: Anfangsbuchstabe). */

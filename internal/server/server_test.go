@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -512,6 +513,32 @@ func TestToolUpload(t *testing.T) {
 	}
 	if res, _ := http.Get(ts.URL + path + "/0123456789abcdef"); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("unbekanntes Bild: %d", res.StatusCode)
+	}
+
+	// Datei zum Herunterladen: Name aus der Anfrage, Abruf als Anhang.
+	if st := apiCall(t, ts, token, http.MethodPost, path+"?art=unsinn", "Hallo", nil); st != http.StatusBadRequest {
+		t.Fatalf("unbekannte Art: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodPost, path+"?art=download&name="+url.QueryEscape("Übung 1.txt"), "Hallo", nil); st != http.StatusNoContent {
+		t.Fatalf("Datei hochladen: %d", st)
+	}
+	m = board.until(func(m map[string]any) bool {
+		v, _ := m["tools"].(map[string]any)["bild"].(map[string]any)
+		f, _ := v["files"].([]any)
+		return len(f) == 1
+	})
+	file := m["tools"].(map[string]any)["bild"].(map[string]any)["files"].([]any)[0].(map[string]any)
+	if _, ok := file["cleaned"]; ok {
+		t.Error("Tafel erfährt Details zur Bereinigung")
+	}
+	res, err = http.Get(ts.URL + path + "/" + file["id"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ = io.ReadAll(res.Body)
+	res.Body.Close()
+	if cd := res.Header.Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment") || !strings.Contains(cd, "%C3%9Cbung%201.txt") || string(body) != "Hallo" {
+		t.Fatalf("Download: %q %q", cd, body)
 	}
 
 	apiCall(t, ts, token, http.MethodDelete, "/api/rooms/"+code, "", nil)

@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -75,6 +76,7 @@ func (s *Server) routes() {
 	s.mux.Handle("GET /js/", files)
 	s.mux.Handle("GET /hintergruende/", files)
 	s.mux.Handle("GET /tools/", files)
+	s.mux.Handle("GET /vendor/", files) // PDF.js (beim Bauen geholt)
 
 	s.mux.HandleFunc("POST /api/login", s.handleLogin)
 	s.mux.HandleFunc("POST /api/logout", s.handleLogout)
@@ -247,7 +249,13 @@ func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": fmt.Sprintf("die Datei ist zu groß (höchstens %d MB)", tools.MaxUpload>>20)})
 		return
 	}
-	if err := rm.Upload(r.PathValue("tool"), data); err != nil {
+	q := r.URL.Query()
+	up := tools.Upload{Data: data, Name: q.Get("name"), Kind: q.Get("art")}
+	if up.Kind != tools.KindDefault && up.Kind != tools.KindDownload {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unbekannte Art der Datei"})
+		return
+	}
+	if err := rm.Upload(r.PathValue("tool"), up); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -263,16 +271,23 @@ func (s *Server) handleToolFile(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	data, mime, ok := rm.ToolFile(r.PathValue("tool"), r.PathValue("name"))
+	f, ok := rm.ToolFile(r.PathValue("tool"), r.PathValue("name"))
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	w.Header().Set("Content-Type", mime)
-	// Der Inhalt unter einem Namen ändert sich nie.
-	w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
-	w.Header().Set("Content-Disposition", "inline")
-	w.Write(data)
+	w.Header().Set("Content-Type", f.Mime)
+	if f.Name != "" {
+		// Dateien zum Herunterladen: nie im Browser öffnen, sondern speichern.
+		// Der Name kann sich ändern (Umbenennen), daher nicht lange cachen.
+		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+	} else {
+		// Der Inhalt unter einem Namen ändert sich nie.
+		w.Header().Set("Cache-Control", "private, max-age=86400, immutable")
+		w.Header().Set("Content-Disposition", "inline")
+	}
+	w.Write(f.Data)
 }
 
 func (s *Server) handleDisplays(w http.ResponseWriter, r *http.Request) {

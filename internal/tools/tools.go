@@ -141,16 +141,44 @@ type StudentAware interface {
 }
 
 // MaxUpload ist die größte Datei in Bytes, die der Server für ein Werkzeug
-// überhaupt annimmt. Werkzeuge können kleinere Grenzen setzen.
-const MaxUpload = 10 << 20
+// überhaupt annimmt. Werkzeuge können kleinere Grenzen setzen (Bilder z. B.
+// 10 MB).
+const MaxUpload = 20 << 20
+
+// Arten hochgeladener Dateien.
+const (
+	// KindDefault ist die übliche Datei des Werkzeugs, z. B. ein Bild.
+	KindDefault = ""
+	// KindDownload ist eine Datei, die Schüler herunterladen können.
+	KindDownload = "download"
+)
+
+// Upload ist eine von der Lehrkraft hochgeladene Datei.
+type Upload struct {
+	Data []byte
+	// Name ist der Dateiname, den die Lehrkraft angegeben hat (kann leer sein).
+	Name string
+	// Kind ist KindDefault oder KindDownload.
+	Kind string
+}
+
+// File ist eine Datei eines Werkzeugs zum Abruf.
+type File struct {
+	Data []byte
+	Mime string
+	// Name ist der Dateiname beim Herunterladen. Leer heißt: im Browser
+	// anzeigen (z. B. ein Bild), sonst wird die Datei heruntergeladen.
+	Name string
+}
 
 // Uploader können Werkzeuge implementieren, die Dateien der Lehrkraft
-// annehmen (z. B. Bilder). Die Dateien liegen nur im Arbeitsspeicher des
-// Raums. Beide Methoden laufen wie alle anderen unter der Sperre des Raums.
+// annehmen (z. B. Bilder oder Dateien zum Herunterladen). Die Dateien liegen
+// nur im Arbeitsspeicher des Raums. Beide Methoden laufen wie alle anderen
+// unter der Sperre des Raums.
 type Uploader interface {
 	// Upload prüft und übernimmt eine hochgeladene Datei.
-	Upload(data []byte) error
+	Upload(u Upload) error
 	// File liefert die Datei mit dem Namen name zum Abruf. Namen müssen
 	// unvorhersehbar sein, weil der Abruf nur den Raumcode prüft.
-	File(name string) (data []byte, mime string, ok bool)
+	File(name string) (File, bool)
 }
