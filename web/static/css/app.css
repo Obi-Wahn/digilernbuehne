@@ -66,7 +66,7 @@
    (Standard) oder hell, je nach data-tafel (siehe applyBackground). Innerhalb
    der Bühne gelten die Seitenfarben der Kacheln, damit Werkzeuge mit
    var(--fg), var(--card) usw. automatisch passen. */
-.page-board, .student-stage {
+.page-board, .student-stage, .student-welcome {
   --b-bg: #0f1720; --b-tile: #1b2633; --b-tile-shadow: none;
   --fg: #f1f5f9; --muted: #94a3b8; --card: #1b2633; --line: rgba(255, 255, 255, .25);
   --soft: rgba(255, 255, 255, .08); --soft-2: rgba(255, 255, 255, .14);
@@ -76,7 +76,7 @@
   --o-fg: #f1f5f9; --o-muted: #94a3b8; --o-line: #334155;
   color-scheme: dark;
 }
-[data-tafel="hell"]:is(.page-board, .student-stage) {
+[data-tafel="hell"]:is(.page-board, .student-stage, .student-welcome) {
   --b-bg: #e8edf2; --b-tile: #ffffff; --b-tile-shadow: 0 2px 10px rgba(15, 23, 32, .12), 0 0 0 1px rgba(15, 23, 32, .06);
   --fg: #1d2733; --muted: #5f6b78; --card: #ffffff; --line: rgba(15, 23, 32, .2);
   --soft: rgba(15, 23, 32, .05); --soft-2: rgba(15, 23, 32, .1);
@@ -84,7 +84,7 @@
   --gruen: #15803d; --rot: #dc2626; --gelb: #b45309; --blau: #1d4ed8; --orange: #c2410c; --pink: #be185d; --lila: #6d28d9;
   color-scheme: light;
 }
-.bg-light:is(.page-board, .student-stage) { --o-fg: #1d2733; --o-muted: #475569; --o-line: #94a3b8; }
+.bg-light:is(.page-board, .student-stage, .student-welcome) { --o-fg: #1d2733; --o-muted: #475569; --o-line: #94a3b8; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }
@@ -409,9 +409,10 @@ body.page-board[data-bg] { background-attachment: fixed; }
 /* Motive: Texte der leeren Tafel und die Fußzeile liegen auf einer ruhigen
    Fläche über dem Motiv, damit keine Verzierung sie verdeckt.
    Die Flächen folgen dem Farbschema der Kacheln (dunkel oder hell). */
-.page-board { --box-bg: rgba(15, 23, 32, .82); --box-fg: #f1f5f9; --box-muted: #94a3b8; }
-.page-board[data-tafel="hell"] { --box-bg: rgba(255, 255, 255, .9); --box-fg: #1d2733; --box-muted: #475569; }
-.page-board.bg-motif :is(.board-welcome h1, .welcome-time, .join-text, .board-footer > :not([hidden]):not(:empty)) {
+:is(.page-board, .student-welcome) { --box-bg: rgba(15, 23, 32, .82); --box-fg: #f1f5f9; --box-muted: #94a3b8; }
+[data-tafel="hell"]:is(.page-board, .student-welcome) { --box-bg: rgba(255, 255, 255, .9); --box-fg: #1d2733; --box-muted: #475569; }
+.page-board.bg-motif :is(.board-welcome h1, .welcome-time, .join-text, .board-footer > :not([hidden]):not(:empty)),
+.student-welcome.bg-motif :is(h1, .welcome-time, .welcome-hint) {
   background: var(--box-bg); color: var(--box-fg); --muted: var(--box-muted);
 }
 .page-board.bg-motif .board-footer > :not([hidden]):not(:empty) { border-color: var(--box-muted); }
@@ -419,9 +420,11 @@ body.page-board[data-bg] { background-attachment: fixed; }
 .page-board.bg-motif .join-text { padding: 1.5cqh 2.5cqw; }
 .page-board.bg-motif .welcome-time { padding: 2cqh 3cqw; }
 .page-board.bg-motif .board-footer > :not([hidden]):not(:empty) { border-radius: 8px; padding: .2rem .6rem; }
+.student-welcome.bg-motif :is(h1, .welcome-time, .welcome-hint) { border-radius: min(2.5cqw, 4cqh); padding: 1.2cqh 2.2cqw; }
 /* Helle Hintergründe: Schrift außerhalb der Werkzeuge dunkel (--o-fg, siehe oben). */
 .page-board.bg-image .board-welcome h1, .page-board.bg-image .board-welcome .code,
-.page-board.bg-image .welcome-clock, .page-board.bg-image .welcome-date { text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+.page-board.bg-image .welcome-clock, .page-board.bg-image .welcome-date,
+.student-welcome.bg-image :is(h1, .welcome-clock, .welcome-date, .welcome-hint) { text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
 
 /* Auswahl des Hintergrunds */
 .bg-panel {
@@ -465,6 +468,20 @@ body.page-board[data-bg] { background-attachment: fixed; }
   /* So groß, dass die ganze Bühne ohne Scrollen sichtbar ist. */
   width: min(100%, (100dvh - 3.5rem) * var(--aspect, 1.7778) + 2rem);
 }
+/* Leere Tafel auf Schülergeräten: wie die große Tafel (Uhr, Datum,
+   Hintergrund, Farbschema), aber ohne QR-Code, weil man schon verbunden ist.
+   Füllt den Platz unter der Kopfzeile auf jedem Gerät. */
+#room.is-empty { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+#room.is-empty > .student-tools { display: none; }
+.student-welcome {
+  position: relative; flex: 1; min-height: 0; height: auto; margin: 0 .5rem .5rem;
+  border-radius: 10px; overflow: hidden;
+}
+.student-welcome .welcome-inner { grid-template: "title" auto "time" 1fr "join" auto / 1fr; row-gap: 2cqh; padding: 3cqh 4cqw 4cqh; }
+.student-welcome h1 { font-size: max(1.2rem, min(5cqw, 7cqh)); padding: .2em .6em; }
+.student-welcome .welcome-clock { font-size: min(27cqw, 36cqh); }
+.student-welcome .welcome-date { font-size: max(1rem, min(4cqw, 5cqh)); }
+.student-welcome .welcome-hint { grid-area: join; font-size: max(1rem, min(3cqw, 4.5cqh)); padding: .4em .9em; opacity: .9; }
 .student-stage { position: relative; aspect-ratio: var(--aspect, 1.7778); border-radius: 10px; }
 .student-stage:not([data-bg]) { background-color: var(--b-bg); }
 .student-stage > .student-slot { position: absolute; padding: .4rem; }
