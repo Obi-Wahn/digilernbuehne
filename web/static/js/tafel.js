@@ -69,6 +69,7 @@ const conn = connect(
       if (standby) return;
       const shown = st.room.shown.filter((id) => id in st.tools);
       $("welcome").hidden = shown.length > 0;
+      tick();
       $("students").textContent = st.room.studentCount;
       document.body.dataset.count = shown.length;
       applyBackground(document.body, st.room.background);
@@ -104,14 +105,19 @@ window.addEventListener("resize", () => {
   resizeTimer = setTimeout(reportScreen, 300);
 });
 
-// ---- Datum und Uhrzeit der wartenden Anzeige ----
+// ---- Datum und Uhrzeit: auf der wartenden Anzeige und auf der leeren Tafel ----
 const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
 const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+function setText(id, text) {
+  const el = $(id);
+  if (el.textContent !== text) el.textContent = text;
+}
 function tick() {
-  if (!standby) return;
+  const [clock, date] = standby ? ["clock", "date"] : !$("welcome").hidden ? ["welcomeClock", "welcomeDate"] : [];
+  if (!clock) return;
   const now = new Date(serverNow());
-  $("clock").textContent = timeFmt.format(now);
-  $("date").textContent = dateFmt.format(now);
+  setText(clock, timeFmt.format(now));
+  setText(date, dateFmt.format(now));
 }
 setInterval(tick, 1000);
 

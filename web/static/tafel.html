@@ -23,13 +23,19 @@
     </div>
   </section>
   <section id="welcome" class="board-welcome" hidden>
-    <h1>DigiLernbühne</h1>
-    <div class="join">
-      <img id="qr" alt="QR-Code zum Beitreten" width="320" height="320">
-      <div>
-        <p>Raumcode</p>
-        <p id="code" class="code">·····</p>
-        <p id="joinUrl" class="muted"></p>
+    <div class="welcome-inner">
+      <h1>DigiLernbühne</h1>
+      <div class="welcome-time">
+        <p id="welcomeClock" class="welcome-clock">--:--</p>
+        <p id="welcomeDate" class="welcome-date"></p>
+      </div>
+      <div class="join">
+        <img id="qr" alt="QR-Code zum Beitreten" width="320" height="320">
+        <div class="join-text">
+          <p>Raumcode</p>
+          <p id="code" class="code">·····</p>
+          <p id="joinUrl" class="muted join-url"></p>
+        </div>
       </div>
     </div>
   </section>
