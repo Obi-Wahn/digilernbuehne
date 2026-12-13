@@ -98,6 +98,8 @@ Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schül
 
 Die Lehrkraft wählt eine Farbe (`dunkel`, `tafelgruen`, `blau`, `lila`, `hellgrau`, `weiss`, `sand`, `mint`) und optional ein Muster (`karo`, `linien`, `punkte`). Die Muster sind reines CSS, es gibt keine Bilddateien. Tafel und Lehrkraft erhalten `room.background` mit `color`, `pattern` und gegebenenfalls `image`, Schüler nichts.
 
+Statt Farbe und Muster kann die Lehrkraft ein mitgeliefertes Motiv wählen (`motif`), gruppiert nach Schule (`kreidetafel`, `schreibtisch`, `entdecken`, `heft`), Jahreszeiten (`fruehling`, `sommer`, `herbst`, `winter`) und Festen (`weihnachten`, `ostern`, `fasching`, `halloween`, `silvester`, `geburtstag`). Die Motive sind selbst gezeichnete SVG-Dateien in `web/static/hintergruende/` und werden mit der Programmdatei ausgeliefert, also auch offline. Jede Datei hat keine feste Größe: Verschachtelte `<svg>` mit `preserveAspectRatio` heften die Zeichnungen an Ecken und Ränder, sodass sie auf jedem Seitenverhältnis passen und die Mitte für die Werkzeuge frei bleibt. Ein Motiv ersetzt das Muster; welche Motive hell sind (dunkle Schrift außerhalb der Werkzeuge), steht in `BG_MOTIF_GROUPS` in `/js/buehne.js`.
+
 Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` hoch (nur mit Token, PNG, JPEG oder WebP bis 3 MB, geprüft am Dateiinhalt, Metadaten werden entfernt, siehe unten). Es liegt nur im Arbeitsspeicher des Raums und ist mit „Tafel beenden“ gelöscht. Tafel und Lehrkraft laden es über `GET /api/rooms/{code}/hintergrund?v=N`. Wer den Raumcode kennt, kann es abrufen, so wie die Tafel selbst.
 
 ```json

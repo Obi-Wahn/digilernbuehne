@@ -178,6 +178,7 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		At      *[2]float64 `json:"at"`
 		Color   string      `json:"color"`
 		Pattern string      `json:"pattern"`
+		Motif   string      `json:"motif"`
 	}
 	if len(m.Data) > 0 {
 		if err := json.Unmarshal(m.Data, &p); err != nil {
@@ -245,7 +246,7 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		r.layout.arrange(r.shown, r.sizeOf)
 		return true, nil
 	case "background":
-		if err := r.bg.set(p.Color, p.Pattern); err != nil {
+		if err := r.bg.set(p.Color, p.Pattern, p.Motif); err != nil {
 			return false, err
 		}
 		return true, nil

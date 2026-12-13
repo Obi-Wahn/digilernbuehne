@@ -3,7 +3,7 @@ import { connect, h, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { symbol } from "/js/symbole.js";
-import { BG_COLORS, BG_PATTERNS, snapRect } from "/js/buehne.js";
+import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, snapRect } from "/js/buehne.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
 // aber nur auf die Tafel.
@@ -609,14 +609,25 @@ function placePanel() {
 // ---- Hintergrund der Bühne ----
 $("bgColors").replaceChildren(
   ...BG_COLORS.map(([key, name]) =>
-    h("button", { type: "button", class: "swatch", "data-bg": key, title: name, "aria-label": name, onclick: () => sendBackground({ color: key }) }),
+    h("button", { type: "button", class: "swatch", "data-bg": key, title: name, "aria-label": name, onclick: () => sendBackground({ color: key, motif: "" }) }),
   ),
 );
 $("bgPatterns").replaceChildren(
   ...BG_PATTERNS.map(([key, name]) =>
-    h("button", { type: "button", class: "swatch pattern", "data-bg": "hellgrau", "data-pattern": key, title: name, onclick: () => sendBackground({ pattern: key }) },
+    h("button", { type: "button", class: "swatch pattern", "data-bg": "hellgrau", "data-pattern": key, title: name, onclick: () => sendBackground({ pattern: key, motif: "" }) },
       h("span", {}, name)),
   ),
+);
+$("bgMotifs").replaceChildren(
+  ...BG_MOTIF_GROUPS.flatMap(([group, list]) => [
+    h("p", { class: "bg-sublabel" }, group),
+    h("div", { class: "swatches" },
+      ...list.map(([key, name]) =>
+        h("button", { type: "button", class: "swatch motif", "data-motiv": key, title: name, onclick: () => sendBackground({ motif: key }) },
+          h("span", {}, name)),
+      ),
+    ),
+  ]),
 );
 
 function currentBackground() {
@@ -625,7 +636,7 @@ function currentBackground() {
 
 function sendBackground(change) {
   const bg = { ...currentBackground(), ...change };
-  conn.action("", "background", { color: bg.color, pattern: bg.pattern || "" });
+  conn.action("", "background", { color: bg.color, pattern: bg.pattern || "", motif: bg.motif || "" });
   // Farbe oder Muster gewählt: ein eigenes Bild würde sie verdecken.
   if (currentBackground().image) conn.action("", "noImage");
 }
@@ -633,12 +644,19 @@ function sendBackground(change) {
 function renderBgPanel() {
   const bg = currentBackground();
   for (const b of $("bgColors").children) {
-    b.classList.toggle("chosen", !bg.image && b.dataset.bg === bg.color);
-    b.setAttribute("aria-pressed", String(!bg.image && b.dataset.bg === bg.color));
+    const on = !bg.image && !bg.motif && b.dataset.bg === bg.color;
+    b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
   }
   for (const b of $("bgPatterns").children) {
-    b.classList.toggle("chosen", !bg.image && b.dataset.pattern === (bg.pattern || ""));
-    b.setAttribute("aria-pressed", String(!bg.image && b.dataset.pattern === (bg.pattern || "")));
+    const on = !bg.image && !bg.motif && b.dataset.pattern === (bg.pattern || "");
+    b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+  for (const b of $("bgMotifs").querySelectorAll(".swatch")) {
+    const on = !bg.image && b.dataset.motiv === bg.motif;
+    b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
   }
   $("bgNoImage").hidden = !bg.image;
 }

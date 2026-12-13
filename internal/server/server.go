@@ -74,6 +74,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /schueler", page("schueler.html"))
 	s.mux.Handle("GET /css/", files)
 	s.mux.Handle("GET /js/", files)
+	s.mux.Handle("GET /hintergruende/", files)
 	s.mux.Handle("GET /tools/", files)
 	s.mux.Handle("GET /vendor/", files) // PDF.js (beim Bauen geholt)
 

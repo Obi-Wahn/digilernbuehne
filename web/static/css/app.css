@@ -303,6 +303,23 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 }
 [data-pattern="linien"] { background-image: linear-gradient(to bottom, var(--pat) 1px, transparent 1px); background-size: 100% 40px; background-repeat: repeat; }
 [data-pattern="punkte"] { background-image: radial-gradient(circle, var(--pat) 2px, transparent 2.5px); background-size: 28px 28px; background-repeat: repeat; }
+/* Mitgelieferte Motive (selbst gezeichnete SVG in /hintergruende). Die SVG
+   passen sich jedem Seitenverhältnis an und schmücken vor allem die Ränder. */
+[data-motiv]:not([data-motiv=""]) { background-size: 100% 100%; background-repeat: no-repeat; background-position: center; }
+[data-motiv="kreidetafel"] { background-color: #1f3d2b; background-image: url("/hintergruende/kreidetafel.svg"); }
+[data-motiv="schreibtisch"] { background-color: #f4ead8; background-image: url("/hintergruende/schreibtisch.svg"); }
+[data-motiv="entdecken"] { background-color: #132a4a; background-image: url("/hintergruende/entdecken.svg"); }
+[data-motiv="heft"] { background-color: #fbfcfe; background-image: url("/hintergruende/heft.svg"); }
+[data-motiv="fruehling"] { background-color: #e6f4ff; background-image: url("/hintergruende/fruehling.svg"); }
+[data-motiv="sommer"] { background-color: #cfeefe; background-image: url("/hintergruende/sommer.svg"); }
+[data-motiv="herbst"] { background-color: #fbecd6; background-image: url("/hintergruende/herbst.svg"); }
+[data-motiv="winter"] { background-color: #1d3557; background-image: url("/hintergruende/winter.svg"); }
+[data-motiv="weihnachten"] { background-color: #14324a; background-image: url("/hintergruende/weihnachten.svg"); }
+[data-motiv="ostern"] { background-color: #f1f8e9; background-image: url("/hintergruende/ostern.svg"); }
+[data-motiv="fasching"] { background-color: #2a1b4d; background-image: url("/hintergruende/fasching.svg"); }
+[data-motiv="halloween"] { background-color: #36215a; background-image: url("/hintergruende/halloween.svg"); }
+[data-motiv="silvester"] { background-color: #1f2f6a; background-image: url("/hintergruende/silvester.svg"); }
+[data-motiv="geburtstag"] { background-color: #fff5e8; background-image: url("/hintergruende/geburtstag.svg"); }
 /* Helle Hintergründe: Schrift außerhalb der Werkzeuge dunkel. */
 .page-board.bg-light .board-welcome, .page-board.bg-light .board-footer { color: #1d2733; }
 .page-board.bg-light .muted, .page-board.bg-light .board-footer button { color: #475569; }
@@ -312,7 +329,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 
 /* Auswahl des Hintergrunds */
 .bg-panel {
-  position: fixed; z-index: 50; left: 0; top: 0; width: min(21rem, calc(100vw - 16px));
+  position: fixed; z-index: 50; left: 0; top: 0; width: min(21.5rem, calc(100vw - 16px));
   max-height: calc(100vh - 16px); overflow: auto;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: 0 12px 32px rgba(15, 23, 32, .25); padding: .75rem 1rem 1rem;
@@ -323,6 +340,12 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .swatch { width: 40px; height: 40px; padding: 0; border: 2px solid var(--line); border-radius: 8px; }
 .swatch.pattern { width: auto; min-width: 4rem; padding: 0 .5rem; color: #1d2733; font-size: .8rem; }
 .swatch.pattern span { background: rgba(255, 255, 255, .85); border-radius: 4px; padding: 0 .25rem; }
+.bg-sublabel { margin: .5rem 0 .25rem; font-size: .8rem; color: var(--muted); }
+.swatch.motif {
+  width: 6.1rem; height: auto; aspect-ratio: 16 / 9; display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 0 .2rem; color: #1d2733; font-size: .72rem; overflow: hidden;
+}
+.swatch.motif span { background: rgba(255, 255, 255, .88); border-radius: 4px; padding: 0 .3rem; }
 .swatch.chosen { border-color: #fff; box-shadow: 0 0 0 3px var(--accent); }
 .file-button {
   display: inline-block; cursor: pointer; margin: 0; padding: .25rem .6rem; font-size: .9rem;

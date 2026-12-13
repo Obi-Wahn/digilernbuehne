@@ -353,6 +353,24 @@ func TestPagesAndHeaders(t *testing.T) {
 	}
 }
 
+// Jedes wählbare Motiv braucht seine Zeichnung (als SVG ausgeliefert).
+func TestBackgroundMotifs(t *testing.T) {
+	ts := newTestServer(t)
+	for _, m := range room.BackgroundMotifs {
+		if m == "" {
+			continue
+		}
+		res, err := http.Get(ts.URL + "/hintergruende/" + m + ".svg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "image/svg+xml") {
+			t.Errorf("Motiv %s: %d %s", m, res.StatusCode, res.Header.Get("Content-Type"))
+		}
+	}
+}
+
 func TestLoginLockout(t *testing.T) {
 	ts := newTestServer(t)
 	for range maxFails {
