@@ -387,9 +387,10 @@ type YouInfo struct {
 	Name string     `json:"name,omitempty"`
 }
 
-func (r *Room) stateLocked(a tools.Actor) State {
-	students := map[string]string{}
-	board := false
+// presenceLocked liefert die verbundenen Schüler (Geräte-ID → Name) und ob
+// eine Tafel verbunden ist.
+func (r *Room) presenceLocked() (students map[string]string, board bool) {
+	students = map[string]string{}
 	for c := range r.clients {
 		ca := c.Actor()
 		switch ca.Role {
@@ -399,6 +400,11 @@ func (r *Room) stateLocked(a tools.Actor) State {
 			board = true
 		}
 	}
+	return students, board
+}
+
+func (r *Room) stateLocked(a tools.Actor) State {
+	students, board := r.presenceLocked()
 	st := State{
 		Type:       "state",
 		ServerTime: time.Now().UnixMilli(),
@@ -488,8 +494,9 @@ type Summary struct {
 func (r *Room) summary() Summary {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	st := r.stateLocked(tools.Actor{Role: tools.RoleBoard})
-	return Summary{r.Code, st.Room.StudentCount, st.Room.BoardOnline, r.created.UnixMilli()}
+	// Nur Anwesenheit zählen, ohne den Zustand der Werkzeuge zu berechnen.
+	students, board := r.presenceLocked()
+	return Summary{r.Code, len(students), board, r.created.UnixMilli()}
 }
 
 func (r *Room) idleSince() (time.Time, bool) {

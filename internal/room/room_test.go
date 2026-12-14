@@ -162,6 +162,12 @@ func TestHubEnd(t *testing.T) {
 	student := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Anna"}}
 	r.Join(board)
 	r.Join(student)
+	r.Join(&fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Anna"}}) // zweiter Tab
+
+	// Die Raumliste zählt Geräte-IDs, nicht Verbindungen.
+	if l := h.List(); len(l) != 1 || l[0].StudentCount != 1 || !l[0].BoardOnline {
+		t.Fatalf("Raumliste: %+v", l)
+	}
 
 	if !h.End(strings.ToLower(r.Code)) {
 		t.Fatal("Raum nicht beendet")
