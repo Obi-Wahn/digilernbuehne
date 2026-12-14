@@ -167,8 +167,14 @@ func TestHandleSettings(t *testing.T) {
 	if err := in.Handle(teacher, "aspect", json.RawMessage(`{"value":50}`)); err == nil {
 		t.Fatal("Seitenverhältnis nicht geprüft")
 	}
+	if err := in.Handle(teacher, "big", json.RawMessage(`{"on":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.Handle(student, "big", json.RawMessage(`{"on":false}`)); err != tools.ErrForbidden {
+		t.Fatalf("Schüler schaltet groß: %v", err)
+	}
 	v := in.View(student).(map[string]any)
-	if v["paper"] != "karo" || v["aspect"] != 1.78 {
+	if v["paper"] != "karo" || v["aspect"] != 1.78 || v["big"] != true {
 		t.Fatalf("View %v", v)
 	}
 }

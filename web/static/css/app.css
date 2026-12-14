@@ -1194,3 +1194,15 @@ body.page-board[data-bg] { background-attachment: fixed; }
 .wb-vollbild .wb-lk-flaeche { aspect-ratio: auto; border: 0; box-shadow: var(--b-tile-shadow); }
 :root.wb-offen, :root.wb-offen body { overflow: hidden; }
 @media (max-width: 560px) { .wb-gross-text { display: none; } }
+
+/* Schüler: Knopf „Groß“ und Vollbild */
+.wb-halter { position: relative; width: 100%; height: 100%; }
+.whiteboard-schueler .wb-halter { height: auto; }
+.whiteboard-tafel .wb-halter { height: 100%; }
+.wb-gross-schueler {
+  position: absolute; right: .4rem; bottom: .4rem; min-width: 2.25rem; min-height: 2.25rem; padding: .25rem;
+  background: var(--card); color: var(--fg); border-color: var(--line); opacity: .9;
+}
+.wb-vollbild-schueler .wb-leiste { justify-content: space-between; }
+.wb-titel { font-weight: 700; padding-left: .3rem; }
+.wb-vollbild-schueler .wb-flaeche { aspect-ratio: auto; border: 0; border-radius: 12px; box-shadow: var(--b-tile-shadow); }

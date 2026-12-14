@@ -11,6 +11,7 @@
 // zwischengespeicherten Ebene, nur Striche, die gerade entstehen, werden
 // bei jedem Bild neu gezeichnet.
 import { h } from "/js/client.js";
+import { farbschema } from "/js/farbschema.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
 const PREFS_KEY = "dlb-whiteboard";
@@ -383,6 +384,83 @@ function viewer(el, ctx, extraClass = "") {
   };
 }
 
+// ---------- Schüler: Vollbild ----------
+
+/**
+ * Schüleransicht mit Knopf „Groß“: Die Fläche füllt dann den ganzen
+ * Bildschirm des Geräts und bleibt live. Schaltet die Lehrkraft „Bei allen
+ * Schülern groß zeigen“ ein, öffnet sie sich von selbst; schließen kann
+ * jeder für sich.
+ */
+function studentView(el, ctx) {
+  const v0 = viewer(el, ctx);
+  const { box } = v0;
+  const holder = h("div", { class: "wb-halter" });
+  box.replaceWith(holder);
+  holder.append(box);
+  const openBtn = h("button", { type: "button", class: "wb-knopf wb-gross-schueler", title: "Groß zeigen", "aria-label": "Whiteboard groß zeigen", onclick: () => setBig(true) }, icon(ICONS.gross));
+  holder.append(openBtn);
+  const closeBtn = h("button", { type: "button", class: "wb-knopf primary", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", {}, "Schließen"));
+  const overlay = h("div", { class: "wb-vollbild wb-vollbild-schueler", role: "dialog", "aria-label": "Whiteboard groß" },
+    h("div", { class: "wb-leiste" }, h("span", { class: "wb-titel" }, "Whiteboard"), h("div", { class: "wb-gruppe wb-rechts" }, closeBtn)));
+  let big = false;
+  let aspect = 1.6;
+  let lastTeacherBig = false;
+
+  function layoutBig() {
+    const barH = overlay.firstElementChild.getBoundingClientRect().height + 16;
+    const w = Math.min(window.innerWidth - 16, (window.innerHeight - barH - 16) * aspect);
+    box.style.width = `${Math.floor(w)}px`;
+    box.style.height = `${Math.floor(w / aspect)}px`;
+  }
+  function setBig(on) {
+    if (on === big) return;
+    big = on;
+    if (on) {
+      // Farben wie die Kachel: Farbschema der Bühne, sonst des Geräts.
+      overlay.dataset.tafel = el.closest("[data-tafel]")?.dataset.tafel || farbschema();
+      overlay.append(box);
+      document.body.append(overlay);
+      document.documentElement.classList.add("wb-offen");
+      layoutBig();
+      window.addEventListener("resize", layoutBig);
+      closeBtn.focus();
+    } else {
+      window.removeEventListener("resize", layoutBig);
+      box.style.width = box.style.height = "";
+      holder.prepend(box);
+      overlay.remove();
+      document.documentElement.classList.remove("wb-offen");
+    }
+  }
+  function onKey(e) {
+    if (big && e.key === "Escape") {
+      e.preventDefault();
+      setBig(false);
+    }
+  }
+  document.addEventListener("keydown", onKey);
+
+  return {
+    update(v) {
+      if (!v) return;
+      v0.update(v);
+      aspect = v.aspect || 1.6;
+      if (big) layoutBig();
+      // Nur beim Umschalten der Lehrkraft folgen, damit Schließen hält.
+      const teacherBig = !!v.big;
+      if (teacherBig !== lastTeacherBig) setBig(teacherBig);
+      lastTeacherBig = teacherBig;
+    },
+    live: v0.live,
+    destroy() {
+      setBig(false);
+      document.removeEventListener("keydown", onKey);
+      v0.destroy();
+    },
+  };
+}
+
 // ---------- Lehrkraft: Zeichnen ----------
 
 function loadPrefs() {
@@ -450,6 +528,7 @@ function teacherView(el, ctx) {
   const paper = h("select", { "aria-label": "Papier", onchange: () => ctx.action("paper", { paper: paper.value }) },
     ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
   const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
+  const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const savePng = h("button", { type: "button", class: "ghost", onclick: download }, "Als Bild speichern");
   const clear = h("button", { type: "button", class: "ghost danger", onclick: () => ctx.action("clear") }, "Alles löschen");
   const hint = h("p", { class: "small-text muted wb-hinweis" });
@@ -460,6 +539,7 @@ function teacherView(el, ctx) {
     h("div", { class: "row wb-einstellungen" },
       h("label", { class: "inline" }, "Papier ", paper),
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
+      h("label", { class: "inline", title: "Das Whiteboard füllt bei allen Schülern den Bildschirm. Schließen kann jeder selbst, mit „Groß“ geht es wieder auf." }, studentsBig, " Bei allen Schülern groß zeigen"),
     ),
     hint,
     h("div", { class: "row" }, savePng, clear),
@@ -679,6 +759,7 @@ function teacherView(el, ctx) {
       v0.update(v);
       el.style.setProperty("--wb-aspect", String(aspect));
       if (document.activeElement !== paper) paper.value = v.paper || "";
+      studentsBig.checked = !!v.big;
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
       requestAnimationFrame(fitShape);
     },
@@ -695,5 +776,6 @@ function teacherView(el, ctx) {
 export function mount(el, role, ctx) {
   el.classList.add("whiteboard", `whiteboard-${role}`);
   if (role === "lehrkraft") return teacherView(el, ctx);
+  if (role === "schueler") return studentView(el, ctx);
   return viewer(el, ctx);
 }
