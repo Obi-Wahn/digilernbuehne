@@ -315,6 +315,12 @@ func TestBackground(t *testing.T) {
 	if b := bg(board); b["scheme"] != "auto" {
 		t.Fatalf("Farbschema auto: %v", b)
 	}
+	for _, s := range []string{"tafelgruen", "sand"} {
+		r.Handle(teacher, act("", "scheme", `{"scheme":"`+s+`"}`))
+		if b := bg(board); b["scheme"] != s {
+			t.Fatalf("farbiges Thema %s: %v", s, b)
+		}
+	}
 
 	if err := r.SetBackgroundImage([]byte("kein Bild")); err == nil {
 		t.Fatal("Text hätte abgelehnt werden müssen")
@@ -336,4 +342,44 @@ func tinyPNG() []byte {
 	var b bytes.Buffer
 	png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 2, 2)))
 	return b.Bytes()
+}
+
+func TestTileColor(t *testing.T) {
+	hub := NewHub(tools.NewRegistry(timer.Tool{}))
+	r := hub.Create()
+	board := &fakeClient{actor: tools.Actor{Role: tools.RoleBoard, ClientID: "board"}}
+	teacher := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "teacher"}}
+	student := &fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "s1", Name: "Kim"}}
+	r.Join(board)
+	r.Join(teacher)
+	r.Join(student)
+	colors := func(c *fakeClient) map[string]any {
+		m, _ := c.last(t)["room"].(map[string]any)["layout"].(map[string]any)["colors"].(map[string]any)
+		return m
+	}
+	// Farbe lässt sich schon wählen, bevor das Werkzeug auf der Tafel liegt.
+	r.Handle(teacher, act("", "tileColor", `{"tool":"timer","color":"orange"}`))
+	if c := colors(teacher); c["timer"] != "orange" {
+		t.Fatalf("Farbe vor dem Anzeigen: %v", c)
+	}
+	r.Handle(teacher, act("", "show", `{"tool":"timer"}`))
+	if c := colors(board); c["timer"] != "orange" {
+		t.Fatalf("Kachelfarbe: %v", c)
+	}
+	r.Handle(teacher, act("", "tileColor", `{"tool":"timer","color":"url(x)"}`))
+	if teacher.last(t)["type"] != "error" {
+		t.Fatal("unbekannte Farbe hätte abgelehnt werden müssen")
+	}
+	r.Handle(teacher, act("", "tileColor", `{"tool":"gibtsnicht","color":"rot"}`))
+	if teacher.last(t)["type"] != "error" {
+		t.Fatal("unbekanntes Werkzeug hätte abgelehnt werden müssen")
+	}
+	r.Handle(student, act("", "tileColor", `{"tool":"timer","color":"rot"}`))
+	if student.last(t)["type"] != "error" {
+		t.Fatal("nur die Lehrkraft wählt die Kachelfarbe")
+	}
+	r.Handle(teacher, act("", "tileColor", `{"tool":"timer","color":""}`))
+	if c := colors(board); c != nil {
+		t.Fatalf("Farbe zurückgesetzt: %v", c)
+	}
 }

@@ -1,6 +1,6 @@
 // Schüler-Ansicht: Beitritt mit Raumcode und frei gewähltem Namen, ohne Konto.
 import { connect, formatCode, h, normalizeCode, serverNow, tabClientId, ToolHost } from "/js/client.js";
-import { applyBackground, placeSlot } from "/js/buehne.js";
+import { applyBackground, applyTileColor, applyTileScheme, placeSlot } from "/js/buehne.js";
 import "/js/farbschema.js";
 
 const JOIN_KEY = "dlb-schueler";
@@ -101,6 +101,8 @@ function arrange(st) {
   stage.style.setProperty("--aspect", String(st.room.layout?.aspect || 16 / 9));
   tools.style.setProperty("--aspect", String(st.room.layout?.aspect || 16 / 9));
   applyBackground(stage, isWide ? st.room.background : null);
+  // Auch die Liste auf schmalen Geräten zeigt die Kacheln in den Farben der Tafel.
+  applyTileScheme(tools, st.room.background);
 
   // Breit: Stapelreihenfolge wie auf der Tafel. Schmal: Lesereihenfolge.
   const ids = [...(isWide ? onBoard : readingOrder(onBoard, rects)), ...extra];
@@ -110,6 +112,7 @@ function arrange(st) {
       if (!el) return;
       const onStage = staged.has(id);
       el.classList.toggle("on-stage", onStage);
+      applyTileColor(el, st.room.layout, id);
       // Auf der Bühne sieht die Kachel aus wie auf der Tafel.
       const card = el.firstElementChild;
       card.classList.toggle("card", !onStage);

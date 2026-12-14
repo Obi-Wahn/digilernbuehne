@@ -66,7 +66,7 @@
    (Standard) oder hell, je nach data-tafel (siehe applyBackground). Innerhalb
    der Bühne gelten die Seitenfarben der Kacheln, damit Werkzeuge mit
    var(--fg), var(--card) usw. automatisch passen. */
-.page-board, .student-stage, .student-welcome, .wb-tafelfarben, .wb-vollbild {
+.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild {
   --b-bg: #0f1720; --b-tile: #1b2633; --b-tile-shadow: none;
   --fg: #f1f5f9; --muted: #94a3b8; --card: #1b2633; --line: rgba(255, 255, 255, .25);
   --soft: rgba(255, 255, 255, .08); --soft-2: rgba(255, 255, 255, .14);
@@ -76,7 +76,7 @@
   --o-fg: #f1f5f9; --o-muted: #94a3b8; --o-line: #334155;
   color-scheme: dark;
 }
-[data-tafel="hell"]:is(.page-board, .student-stage, .student-welcome, .wb-tafelfarben, .wb-vollbild) {
+[data-tafel="hell"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild) {
   --b-bg: #e8edf2; --b-tile: #ffffff; --b-tile-shadow: 0 2px 10px rgba(15, 23, 32, .12), 0 0 0 1px rgba(15, 23, 32, .06);
   --fg: #1d2733; --muted: #5f6b78; --card: #ffffff; --line: rgba(15, 23, 32, .2);
   --soft: rgba(15, 23, 32, .05); --soft-2: rgba(15, 23, 32, .1);
@@ -84,6 +84,53 @@
   --gruen: #15803d; --rot: #dc2626; --gelb: #b45309; --blau: #1d4ed8; --orange: #c2410c; --pink: #be185d; --lila: #6d28d9;
   color-scheme: light;
 }
+/* Farbige Themen für alle Kacheln (data-kachel, siehe BOARD_THEMES in
+   /js/buehne.js). Sie bauen auf dunkel bzw. hell auf (data-tafel) und
+   ändern nur Grund-, Kachel- und Schriftfarben; die Signalfarben bleiben. */
+:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau):is(
+  [data-kachel="tafelgruen"], [data-kachel="nachtblau"], [data-kachel="aubergine"]) { --line: rgba(255, 255, 255, .25); --accent-text: #a9c8ff; }
+[data-kachel="tafelgruen"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau) {
+  --b-bg: #13261d; --b-tile: #1f4636; --card: #1f4636; --fg: #f4f1e2; --muted: #b8cbbd;
+}
+[data-kachel="nachtblau"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau) {
+  --b-bg: #0b1430; --b-tile: #1c2c5a; --card: #1c2c5a; --fg: #eef2ff; --muted: #aab8dc;
+}
+[data-kachel="aubergine"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau) {
+  --b-bg: #1d0f25; --b-tile: #3a1e48; --card: #3a1e48; --fg: #f8eefc; --muted: #cdb6da;
+}
+[data-kachel="sand"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau) {
+  --b-bg: #eadfc8; --b-tile: #fcf7ea; --card: #fcf7ea; --fg: #2b2418; --muted: #6b5d47;
+}
+[data-kachel="mint"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau) {
+  --b-bg: #d3ece1; --b-tile: #f1faf6; --card: #f1faf6; --fg: #17302a; --muted: #4a6a5e;
+}
+[data-kachel="himmel"]:is(.page-board, .student-stage, .student-welcome, .student-tools, .wb-tafelfarben, .wb-vollbild, .thema-vorschau) {
+  --b-bg: #d6e5f5; --b-tile: #f3f8fe; --card: #f3f8fe; --fg: #172438; --muted: #4c5f78;
+}
+
+/* Eigene Farbe einer Kachel (data-farbe an der Hülle, siehe TILE_COLORS):
+   Grund leicht getönt, oben ein Streifen in der vollen Farbe. --kf ist die
+   Farbe, --kf-anteil wie stark sie den neutralen Grund --kf-grund tönt.
+   Neutral statt Themenfarbe, damit z. B. Orange auf Nachtblau nicht grau wird. */
+:is(.page-board, .student-stage, .student-tools) { --kf-anteil: 20%; --kf-grund: #1b2633; }
+[data-tafel="hell"]:is(.page-board, .student-stage, .student-tools) { --kf-anteil: 13%; --kf-grund: #ffffff; }
+[data-farbe="blau"] { --kf: var(--blau); }
+[data-farbe="gruen"] { --kf: var(--gruen); }
+[data-farbe="gelb"] { --kf: var(--gelb); }
+[data-farbe="orange"] { --kf: var(--orange); }
+[data-farbe="rot"] { --kf: var(--rot); }
+[data-farbe="pink"] { --kf: var(--pink); }
+[data-farbe="lila"] { --kf: var(--lila); }
+:is(.stage-slot, .student-slot)[data-farbe]:not([data-farbe=""]) {
+  --kachel: color-mix(in srgb, var(--kf) var(--kf-anteil), var(--kf-grund));
+}
+:is(.stage-slot, .student-slot)[data-farbe]:not([data-farbe=""]) > :is(.board-tool, .card) {
+  --b-tile: var(--kachel); --card: var(--kachel);
+  background-color: var(--kachel); border-top: .5rem solid var(--kf);
+}
+/* Liste auf schmalen Schülergeräten: Kacheln in den Farben der Tafel. */
+.student-tools > .student-slot > .card { color: var(--fg); }
+
 .bg-light:is(.page-board, .student-stage, .student-welcome) { --o-fg: #1d2733; --o-muted: #475569; --o-line: #94a3b8; }
 
 * { box-sizing: border-box; }
@@ -451,6 +498,13 @@ body.page-board[data-bg] { background-attachment: fixed; }
 .bg-scheme-hint { margin: .35rem 0 0; }
 .swatch[data-bg="standard"] { background: linear-gradient(135deg, #0f1720 50%, #e8edf2 50%); }
 .bg-panel h2 { margin: 0 0 .25rem; }
+.bg-themes { margin-top: .4rem; }
+.swatch.thema-vorschau { width: auto; height: auto; min-width: 5.2rem; padding: .3rem; background: var(--b-bg); }
+.swatch.thema-vorschau span { display: block; background: var(--b-tile); color: var(--fg); border-radius: 5px; padding: .25rem .4rem; font-size: .8rem; }
+.kachelfarbe-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: -.25rem 0 .75rem; }
+.kachelfarbe-row .swatch { width: 28px; height: 28px; border-radius: 50%; }
+.swatch.kachelfarbe { background: var(--kf); }
+.swatch.kachelfarbe[data-farbe=""] { background: linear-gradient(135deg, transparent 45%, var(--muted) 45%, var(--muted) 55%, transparent 55%), var(--card); }
 .bg-label { margin: .75rem 0 .35rem; font-weight: 600; font-size: .9rem; }
 .swatches { display: flex; flex-wrap: wrap; gap: .4rem; }
 .swatch { width: 40px; height: 40px; padding: 0; border: 2px solid var(--line); border-radius: 8px; }

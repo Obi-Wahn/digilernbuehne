@@ -177,7 +177,7 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
      // ctx.action(name, data) schickt eine Aktion an das eigene Werkzeug
      // nur Lehrkraft: ctx.upload(datei, {art, name}) lädt hoch (tools.Uploader),
      // ctx.fitTile(breite / höhe) passt die Kachel an ein Seitenverhältnis an,
-     // ctx.tile() liefert Form (aspect) und Farbschema (scheme) der Kachel auf der Tafel
+     // ctx.tile() liefert Form (aspect), Farbschema (scheme: "dunkel"/"hell") und farbiges Thema (kachel) der Kachel auf der Tafel
      return { update(view) { … }, live(data) { … }, destroy() { … } };
    }
    ```

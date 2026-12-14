@@ -25,6 +25,7 @@ export function applyLayout(host, shown, layout, skip) {
     const el = host.mounted.get(id)?.el;
     if (!el) return;
     el.style.zIndex = String(i + 1);
+    applyTileColor(el, layout, id);
     if (id !== skip) placeSlot(el, layout.rects[id]);
   });
 }
@@ -89,10 +90,50 @@ export const BOARD_SCHEMES = [
   ["dunkel", "Dunkel"], ["hell", "Hell"], ["auto", "Automatisch"],
 ];
 
-/** Geltendes Farbschema der Kacheln: "auto" heißt nach Einstellung dieses Geräts. */
+/**
+ * Farbige Themen für alle Kacheln; die Farben stehen in app.css
+ * ([data-kachel]). light = helle Kacheln mit dunkler Schrift.
+ */
+export const BOARD_THEMES = [
+  ["tafelgruen", "Tafelgrün"], ["nachtblau", "Nachtblau"], ["aubergine", "Aubergine"],
+  ["sand", "Sand", true], ["mint", "Mint", true], ["himmel", "Himmel", true],
+];
+const THEME_LIGHT = new Map(BOARD_THEMES.map(([key, , light]) => [key, !!light]));
+
+/** Wählbare Farben einer einzelnen Kachel ("" = wie das Farbschema), siehe app.css [data-farbe]. */
+export const TILE_COLORS = [
+  ["", "Wie das Farbschema"], ["blau", "Blau"], ["gruen", "Grün"], ["gelb", "Gelb"], ["orange", "Orange"],
+  ["rot", "Rot"], ["pink", "Pink"], ["lila", "Lila"],
+];
+
+/**
+ * Geltendes Farbschema der Kacheln, "hell" oder "dunkel": "auto" heißt nach
+ * Einstellung dieses Geräts, ein Thema nach seiner Helligkeit.
+ */
 export function boardScheme(bg) {
   const s = bg?.scheme;
-  return s === "hell" || s === "dunkel" ? s : s === "auto" ? farbschema() : "dunkel";
+  if (s === "hell" || s === "dunkel") return s;
+  if (s === "auto") return farbschema();
+  if (THEME_LIGHT.has(s)) return THEME_LIGHT.get(s) ? "hell" : "dunkel";
+  return "dunkel";
+}
+
+/** Farbiges Thema der Kacheln oder "" für Dunkel/Hell. */
+export function boardTheme(bg) {
+  return THEME_LIGHT.has(bg?.scheme) ? bg.scheme : "";
+}
+
+/** Setzt nur das Farbschema der Kacheln auf el (ohne Hintergrund), z. B. für die Liste auf dem Handy. */
+export function applyTileScheme(el, bg) {
+  if (!el) return;
+  el.dataset.tafel = boardScheme(bg);
+  el.dataset.kachel = boardTheme(bg);
+}
+
+/** Setzt die eigene Farbe einer Kachel auf ihre Hülle el. */
+export function applyTileColor(el, layout, id) {
+  const c = layout?.colors?.[id] || "";
+  if ((el.dataset.farbe || "") !== c) el.dataset.farbe = c;
 }
 
 // Zuletzt gesetzte Hintergründe, damit „auto“ einem Wechsel des Geräts folgt.
@@ -110,6 +151,7 @@ export function applyBackground(el, bg) {
   applied.set(el, bg);
   const scheme = boardScheme(bg);
   el.dataset.tafel = scheme;
+  el.dataset.kachel = boardTheme(bg);
   const color = bg?.color || "standard";
   el.dataset.bg = color;
   const motif = bg?.image ? "" : bg?.motif || "";

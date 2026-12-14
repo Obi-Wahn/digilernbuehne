@@ -3,7 +3,7 @@ import { connect, formatCode, h, normalizeCode, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { symbol } from "/js/symbole.js";
-import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, snapRect } from "/js/buehne.js";
+import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
 import "/js/farbschema.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
@@ -265,10 +265,11 @@ function toolExtras(id) {
 function tileShape(id) {
   const content = $("stageContent");
   const scheme = content.dataset.tafel || "dunkel";
+  const kachel = content.dataset.kachel || "";
   const body = isShown(id) ? content.querySelector(`.stage-slot[data-tool="${CSS.escape(id)}"] .tool-body`) : null;
   const w = body?.offsetWidth || 0;
   const hh = body?.offsetHeight || 0;
-  return { aspect: w > 20 && hh > 20 ? Math.round((w / hh) * 1000) / 1000 : 0, scheme };
+  return { aspect: w > 20 && hh > 20 ? Math.round((w / hh) * 1000) / 1000 : 0, scheme, kachel };
 }
 
 // Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch. art "download"
@@ -534,6 +535,12 @@ function updatePanelHead() {
   $("toolPanelToggle").classList.toggle("primary", !isShown(id));
   $("toolPanelStudentsRow").hidden = !(SETTINGS_ONLY.has(id) && info?.studentView);
   $("toolPanelStudents").checked = isForStudents(id);
+  const color = lastState?.room.layout?.colors?.[id] ?? "";
+  for (const b of $("toolPanelColors").children) {
+    const on = b.dataset.farbe === color;
+    b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
 }
 
 $("toolPanelStudents").addEventListener("change", (e) => {
@@ -631,6 +638,17 @@ $("bgSchemes").replaceChildren(
     h("button", { type: "button", class: "small seg", "data-scheme": key, onclick: () => conn.action("", "scheme", { scheme: key }) }, name),
   ),
 );
+$("bgThemes").replaceChildren(
+  ...BOARD_THEMES.map(([key, name]) =>
+    h("button", { type: "button", class: "swatch thema-vorschau", "data-kachel": key, "data-scheme": key, title: `Kacheln ${name}`, onclick: () => conn.action("", "scheme", { scheme: key }) },
+      h("span", {}, name)),
+  ),
+);
+$("toolPanelColors").replaceChildren(
+  ...TILE_COLORS.map(([key, name]) =>
+    h("button", { type: "button", class: "swatch kachelfarbe", "data-farbe": key, title: name, "aria-label": name, onclick: () => panel.id && conn.action("", "tileColor", { tool: panel.id, color: key }) }),
+  ),
+);
 $("bgPatterns").replaceChildren(
   ...BG_PATTERNS.map(([key, name]) =>
     h("button", { type: "button", class: "swatch pattern", "data-bg": "hellgrau", "data-pattern": key, title: name, onclick: () => sendBackground({ pattern: key, motif: "" }) },
@@ -674,6 +692,11 @@ function renderBgPanel() {
   }
   for (const b of $("bgMotifs").querySelectorAll(".swatch")) {
     const on = !bg.image && b.dataset.motiv === bg.motif;
+    b.classList.toggle("chosen", on);
+    b.setAttribute("aria-pressed", String(on));
+  }
+  for (const b of $("bgThemes").children) {
+    const on = b.dataset.scheme === bg.scheme;
     b.classList.toggle("chosen", on);
     b.setAttribute("aria-pressed", String(on));
   }

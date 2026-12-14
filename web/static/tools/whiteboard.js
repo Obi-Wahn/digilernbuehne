@@ -450,7 +450,9 @@ function studentView(el, ctx) {
     big = on;
     if (on) {
       // Farben wie die Kachel: Farbschema der Bühne, sonst des Geräts.
-      overlay.dataset.tafel = el.closest("[data-tafel]")?.dataset.tafel || farbschema();
+      const buehne = el.closest("[data-tafel]");
+      overlay.dataset.tafel = buehne?.dataset.tafel || farbschema();
+      overlay.dataset.kachel = buehne?.dataset.kachel || "";
       surface.fixedAspect = aspect;
       overlay.prepend(box);
       document.body.append(overlay);
@@ -609,6 +611,7 @@ function teacherView(el, ctx) {
     const t = ctx.tile?.();
     const a = t?.aspect || view?.aspect || 1.6;
     if (t?.scheme) box.dataset.tafel = colorGroup.dataset.tafel = t.scheme;
+    if (t) box.dataset.kachel = colorGroup.dataset.kachel = t.kachel || "";
     surface.refreshColors();
     if (Math.abs(a - aspect) > 0.005) {
       aspect = a;
@@ -635,6 +638,7 @@ function teacherView(el, ctx) {
     big = on;
     if (on) {
       overlay.dataset.tafel = box.dataset.tafel || "dunkel";
+      overlay.dataset.kachel = box.dataset.kachel || "";
       overlay.append(drawing);
       bar.querySelector(".wb-rechts").append(doneBtn);
       bigBtn.hidden = true;
