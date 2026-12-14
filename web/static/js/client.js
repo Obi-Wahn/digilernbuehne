@@ -81,6 +81,9 @@ export function connect(makeHello, handlers) {
             for (const fn of roomListeners) fn(currentRoom);
           }
           handlers.onWelcome?.(msg);
+          // Nach einem Neuverbinden können Live-Nachrichten fehlen; Werkzeuge
+          // mit Live-Nachrichten holen sich dann den Stand neu.
+          window.dispatchEvent(new Event("dlb-verbunden"));
           break;
         case "standby":
           handlers.onStatus?.("verbunden");
@@ -93,6 +96,13 @@ export function connect(makeHello, handlers) {
         case "state":
           clockOffset = msg.serverTime - Date.now();
           handlers.onState?.(msg);
+          break;
+        case "live":
+          // Kleine Änderung eines Werkzeugs (z. B. Striche beim Zeichnen),
+          // ohne vollständigen Zustand. Geht an alle eingebundenen Werkzeuge.
+          for (const host of hosts) {
+            if (host.container.isConnected) host.live(msg.tool, msg.data);
+          }
           break;
         case "error":
           if (msg.fatal) stopped = true;
@@ -160,6 +170,9 @@ export function tabClientId(key) {
  * Jedes Modul exportiert mount(el, role, ctx) und liefert {update(view)}.
  */
 const moduleCache = new Map();
+
+// Alle ToolHosts der Seite, damit Live-Nachrichten ihre Werkzeuge erreichen.
+const hosts = new Set();
 export function loadTool(id) {
   if (!/^[a-z0-9-]+$/.test(id)) return Promise.reject(new Error("ungültige Werkzeug-ID"));
   if (!moduleCache.has(id)) moduleCache.set(id, import(`/tools/${id}.js`));
@@ -186,6 +199,12 @@ export class ToolHost {
     this.wrap = wrap || ((id, body) => body);
     this.mounted = new Map(); // id -> {el, api}
     this.pending = new Set();
+    hosts.add(this);
+  }
+
+  /** Reicht eine Live-Nachricht an das Werkzeug id weiter (siehe tools.Streamer). */
+  live(id, data) {
+    this.mounted.get(id)?.api?.live?.(data);
   }
 
   /** ids: Reihenfolge der anzuzeigenden Werkzeuge, views: Zustände je ID. */

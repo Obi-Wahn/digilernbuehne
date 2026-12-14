@@ -66,7 +66,7 @@
    (Standard) oder hell, je nach data-tafel (siehe applyBackground). Innerhalb
    der Bühne gelten die Seitenfarben der Kacheln, damit Werkzeuge mit
    var(--fg), var(--card) usw. automatisch passen. */
-.page-board, .student-stage, .student-welcome {
+.page-board, .student-stage, .student-welcome, .wb-tafelfarben, .wb-vollbild {
   --b-bg: #0f1720; --b-tile: #1b2633; --b-tile-shadow: none;
   --fg: #f1f5f9; --muted: #94a3b8; --card: #1b2633; --line: rgba(255, 255, 255, .25);
   --soft: rgba(255, 255, 255, .08); --soft-2: rgba(255, 255, 255, .14);
@@ -76,7 +76,7 @@
   --o-fg: #f1f5f9; --o-muted: #94a3b8; --o-line: #334155;
   color-scheme: dark;
 }
-[data-tafel="hell"]:is(.page-board, .student-stage, .student-welcome) {
+[data-tafel="hell"]:is(.page-board, .student-stage, .student-welcome, .wb-tafelfarben, .wb-vollbild) {
   --b-bg: #e8edf2; --b-tile: #ffffff; --b-tile-shadow: 0 2px 10px rgba(15, 23, 32, .12), 0 0 0 1px rgba(15, 23, 32, .06);
   --fg: #1d2733; --muted: #5f6b78; --card: #ffffff; --line: rgba(15, 23, 32, .2);
   --soft: rgba(15, 23, 32, .05); --soft-2: rgba(15, 23, 32, .1);
@@ -1096,3 +1096,87 @@ body.page-board[data-bg] { background-attachment: fixed; }
 @media (max-width: 560px) {
   .topbar .farbschema-text { display: none; }
 }
+
+/* ---------- Werkzeug: Whiteboard ---------- */
+/* Die Fläche hat die Farbe der Kachel; Papier als Muster mit --wb-raster. */
+.wb-flaeche {
+  position: relative; overflow: hidden; background-color: var(--b-tile, var(--card));
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  --wb-linie: rgba(128, 128, 128, .28);
+  /* Textmarker in Gelb: kräftiges Leuchtgelb statt des dunkleren Signalgelbs. */
+  --wb-marker-gelb: #facc15;
+}
+.wb-canvas { position: absolute; left: 0; top: 0; display: block; }
+.wb-flaeche[data-papier="karo"] {
+  background-image: linear-gradient(var(--wb-linie) 1px, transparent 1px), linear-gradient(90deg, var(--wb-linie) 1px, transparent 1px);
+  background-size: calc(var(--wb-raster, 24px) / 2) calc(var(--wb-raster, 24px) / 2);
+}
+.wb-flaeche[data-papier="linien"] {
+  background-image: linear-gradient(transparent calc(var(--wb-raster, 24px) - 1px), var(--wb-linie) 1px);
+  background-size: 100% var(--wb-raster, 24px);
+}
+.wb-flaeche[data-papier="punkte"] {
+  background-image: radial-gradient(circle, var(--wb-linie) 1.5px, transparent 2px);
+  background-size: var(--wb-raster, 24px) var(--wb-raster, 24px);
+}
+
+/* Tafel und Schülerbühne: Fläche füllt die Kachel. */
+.board-tool.tool-whiteboard { padding: clamp(.25rem, 1.2%, .6rem); }
+.board-tool .tool-body.whiteboard-tafel { width: 100%; height: 100%; }
+.whiteboard-tafel .wb-flaeche { width: 100%; height: 100%; border-radius: 12px; }
+/* Schmale Schülergeräte: Form der Kachel auf der Tafel. */
+.whiteboard-schueler .wb-flaeche { width: 100%; aspect-ratio: var(--wb-aspect, 1.6); border-radius: 8px; border: 1px solid var(--line); }
+
+/* Lehrkraft */
+.whiteboard-lehrkraft { display: grid; gap: .6rem; }
+.wb-zeichnen { display: grid; gap: .5rem; }
+.wb-lk-flaeche { width: 100%; aspect-ratio: var(--wb-aspect, 1.6); border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; }
+.wb-lk-flaeche[data-werkzeug="radierer"] { cursor: cell; }
+.wb-leiste { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
+.wb-gruppe { display: flex; gap: .25rem; align-items: center; }
+.wb-rechts { margin-left: auto; }
+.wb-knopf {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
+  min-width: 2.5rem; min-height: 2.5rem; padding: .3rem .45rem; border-radius: 10px;
+}
+.wb-knopf.aktiv { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-fg); }
+.wb-symbol { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wb-farbe {
+  width: 2rem; height: 2rem; min-height: 0; padding: 0; border-radius: 50%;
+  border: 2px solid var(--line); box-shadow: inset 0 0 0 3px var(--card);
+}
+.wb-farbe.aktiv { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Farbtupfer in den Farben der Tafel-Kacheln. */
+.wb-farbe-fg { background: var(--fg); }
+.wb-farbe-rot { background: var(--rot); }
+.wb-farbe-blau { background: var(--blau); }
+.wb-farbe-gruen { background: var(--gruen); }
+.wb-farbe-gelb { background: var(--gelb); }
+.wb-farbe-orange { background: var(--orange); }
+.wb-farbe-lila { background: var(--lila); }
+.wb-farbe-pink { background: var(--pink); }
+.wb-dicke span { display: block; border-radius: 50%; background: currentColor; }
+.wb-dicke-0 span { width: 4px; height: 4px; }
+.wb-dicke-1 span { width: 8px; height: 8px; }
+.wb-dicke-2 span { width: 14px; height: 14px; }
+.wb-einstellungen { align-items: center; gap: .5rem 1.25rem; flex-wrap: wrap; }
+.wb-hinweis { margin: 0; }
+/* Farben der Leiste wie auf der Tafel (Farbtupfer und Fläche passen zusammen). */
+.wb-leiste .wb-farben { padding: .25rem .4rem; border-radius: 99px; background: var(--b-tile); gap: .3rem; }
+.wb-farben .wb-farbe { box-shadow: inset 0 0 0 3px var(--b-tile); }
+
+/* Groß zeichnen: Fläche über dem ganzen Bildschirm. */
+.wb-vollbild {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center;
+  padding: .5rem; gap: .5rem; background: var(--b-bg); color: var(--fg);
+}
+.wb-vollbild .wb-zeichnen { width: 100%; justify-items: center; }
+.wb-vollbild .wb-leiste {
+  width: 100%; padding: .35rem .5rem; border-radius: 14px; background: var(--b-tile); box-shadow: var(--b-tile-shadow);
+}
+.wb-vollbild .wb-knopf { background: transparent; color: var(--fg); border-color: var(--line); }
+.wb-vollbild .wb-knopf.aktiv { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.wb-vollbild .wb-knopf.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.wb-vollbild .wb-lk-flaeche { aspect-ratio: auto; border: 0; box-shadow: var(--b-tile-shadow); }
+:root.wb-offen, :root.wb-offen body { overflow: hidden; }
+@media (max-width: 560px) { .wb-gross-text { display: none; } }

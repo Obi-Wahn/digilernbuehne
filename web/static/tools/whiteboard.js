@@ -1,0 +1,699 @@
+// Frontend des Whiteboards. Die Lehrkraft zeichnet mit Stift, Finger oder
+// Maus, Tafel und Schülergeräte zeigen die Striche live.
+//
+// Eingabe über Pointer Events: Apple Pencil (iPad) und Surface-Stift melden
+// sich als pointerType "pen" mit Druckstärke. Sobald ein Stift erkannt wurde,
+// zeichnet nur noch der Stift, damit die aufliegende Hand keine Striche
+// macht. Die Radiertaste des Surface-Stifts radiert.
+//
+// Striche kommen als Live-Nachrichten (begin/points/end/remove/add/clear/all)
+// und werden auf ein Canvas gezeichnet. Fertige Striche liegen auf einer
+// zwischengespeicherten Ebene, nur Striche, die gerade entstehen, werden
+// bei jedem Bild neu gezeichnet.
+import { h } from "/js/client.js";
+
+const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
+const PREFS_KEY = "dlb-whiteboard";
+
+/** Farben: Namen der CSS-Variablen, damit sie zum Farbschema der Tafel passen. */
+export const COLORS = [
+  ["fg", "Schwarz oder Weiß (je nach Farbschema)"], ["rot", "Rot"], ["blau", "Blau"], ["gruen", "Grün"],
+  ["gelb", "Gelb"], ["orange", "Orange"], ["lila", "Lila"], ["pink", "Pink"],
+];
+const SIZES = [["fein", 25], ["mittel", 50], ["dick", 100]];
+const MARKER_FACTOR = 3.5;
+const PAPERS = [["", "Leer"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
+
+/** Breite eines Strichs bei Druck p (0 bis 100). */
+function widthAt(size, p) {
+  return size * (0.3 + 1.4 * (p / 100));
+}
+
+// ---------- Modell und Zeichnen ----------
+
+class Surface {
+  constructor(box) {
+    this.box = box;
+    this.canvas = h("canvas", { class: "wb-canvas", "aria-hidden": "true" });
+    box.append(this.canvas);
+    this.ctx = this.canvas.getContext("2d");
+    this.base = document.createElement("canvas"); // fertige Striche
+    this.strokes = [];
+    this.byId = new Map();
+    this.active = new Set(); // Striche, die gerade entstehen
+    this.drawn = 0; // so viele Striche liegen schon auf der Ebene base
+    this.baseDirty = true;
+    this.frame = 0;
+    this.W = 0;
+    this.H = 0;
+    this.scale = 1;
+    this.extent = { x: WIDTH, y: 0 };
+    this.palette = {};
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(box);
+  }
+
+  destroy() {
+    this.ro.disconnect();
+    if (this.frame) cancelAnimationFrame(this.frame);
+  }
+
+  resize() {
+    const r = this.box.getBoundingClientRect();
+    const W = Math.max(1, Math.round(r.width));
+    const H = Math.max(1, Math.round(r.height));
+    if (W === this.W && H === this.H) return;
+    this.W = W;
+    this.H = H;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    this.dpr = dpr;
+    for (const c of [this.canvas, this.base]) {
+      c.width = Math.round(W * dpr);
+      c.height = Math.round(H * dpr);
+    }
+    this.canvas.style.width = `${W}px`;
+    this.canvas.style.height = `${H}px`;
+    // Raster des Papiers wächst mit der Fläche.
+    this.box.style.setProperty("--wb-raster", `${(W / 25).toFixed(2)}px`);
+    this.updateScale();
+    this.invalidate();
+  }
+
+  /** Maßstab: Breite der Fläche = WIDTH; ragt etwas heraus, wird alles kleiner. */
+  updateScale() {
+    if (!this.W) return;
+    const pageH = (WIDTH * this.H) / this.W;
+    const ex = Math.max(WIDTH, this.extent.x);
+    const ey = Math.max(pageH, this.extent.y);
+    const s = Math.min(this.W / ex, this.H / ey);
+    if (Math.abs(s - this.scale) > 1e-9) {
+      this.scale = s;
+      this.baseDirty = true;
+    }
+  }
+
+  /** Einheiten pro CSS-Pixel bei der aktuellen Größe (für die Eingabe). */
+  toUnits(px, py) {
+    return [Math.round(px / this.scale), Math.round(py / this.scale)];
+  }
+
+  grow(s, from = 0) {
+    const pad = s.size;
+    for (let i = from * 3; i < s.pts.length; i += 3) {
+      if (s.pts[i] + pad > this.extent.x) this.extent.x = s.pts[i] + pad;
+      if (s.pts[i + 1] + pad > this.extent.y) this.extent.y = s.pts[i + 1] + pad;
+    }
+  }
+
+  recomputeExtent() {
+    this.extent = { x: WIDTH, y: 0 };
+    for (const s of this.strokes) this.grow(s);
+  }
+
+  readPalette() {
+    // Ohne Platz im Dokument gibt es keine Farben; später erneut lesen.
+    if (!this.box.isConnected) return false;
+    const cs = getComputedStyle(this.box);
+    const p = {};
+    for (const [name] of COLORS) {
+      p[name] = cs.getPropertyValue(`--${name}`).trim() || "#888";
+      p[`marker-${name}`] = cs.getPropertyValue(`--wb-marker-${name}`).trim() || p[name];
+    }
+    const changed = Object.keys(p).some((n) => p[n] !== this.palette[n]);
+    this.palette = p;
+    return changed;
+  }
+
+  /** Farbschema kann sich geändert haben (wird bei jedem Zustand geprüft). */
+  refreshColors() {
+    if (this.readPalette()) this.invalidate();
+  }
+
+  invalidate() {
+    this.baseDirty = true;
+    this.schedule();
+  }
+
+  schedule() {
+    if (!this.frame) this.frame = requestAnimationFrame(() => this.render());
+  }
+
+  // Live-Nachrichten anwenden. Alles ist so gebaut, dass doppelte
+  // Nachrichten (eigenes Echo vom Server) nichts verdoppeln.
+  apply(m) {
+    switch (m?.op) {
+      case "all":
+        this.strokes = (m.strokes || []).map(norm);
+        this.byId = new Map(this.strokes.map((s) => [s.id, s]));
+        this.active.clear();
+        this.recomputeExtent();
+        break;
+      case "begin": {
+        if (!m.stroke || this.byId.has(m.stroke.id)) return;
+        const s = norm(m.stroke);
+        this.strokes.push(s);
+        this.byId.set(s.id, s);
+        this.active.add(s.id);
+        this.grow(s);
+        break;
+      }
+      case "points": {
+        const s = this.byId.get(m.id);
+        if (!s || !Array.isArray(m.pts)) return;
+        const have = s.pts.length / 3;
+        const skip = have - m.from;
+        if (skip < 0 || skip * 3 >= m.pts.length) return;
+        s.pts.push(...m.pts.slice(skip * 3));
+        this.grow(s, have);
+        if (!this.active.has(s.id)) this.baseDirty = true;
+        break;
+      }
+      case "end":
+        this.finish(m.id);
+        break;
+      case "remove": {
+        const gone = new Set(m.ids || []);
+        this.strokes = this.strokes.filter((s) => !gone.has(s.id));
+        for (const id of gone) {
+          this.byId.delete(id);
+          this.active.delete(id);
+        }
+        this.recomputeExtent();
+        this.baseDirty = true;
+        break;
+      }
+      case "add":
+        for (const it of m.items || []) {
+          if (!it.stroke || this.byId.has(it.stroke.id)) continue;
+          const s = norm(it.stroke);
+          this.strokes.splice(Math.min(it.index, this.strokes.length), 0, s);
+          this.byId.set(s.id, s);
+          this.grow(s);
+        }
+        this.baseDirty = true;
+        break;
+      case "clear":
+        this.strokes = [];
+        this.byId.clear();
+        this.active.clear();
+        this.recomputeExtent();
+        this.baseDirty = true;
+        break;
+      default:
+        return;
+    }
+    this.updateScale();
+    this.schedule();
+  }
+
+  /** Strich ist fertig: auf die Ebene der fertigen Striche legen. */
+  finish(id) {
+    if (!this.active.delete(id)) return;
+    const i = this.strokes.findIndex((s) => s.id === id);
+    // Nur anhängen, wenn kein fertiger Strich darüber liegt; sonst neu aufbauen.
+    if (!this.baseDirty && i >= 0 && this.strokes.slice(i + 1).every((s) => this.active.has(s.id))) {
+      this.drawStroke(this.baseCtx(), this.strokes[i]);
+    } else {
+      this.baseDirty = true;
+    }
+    this.schedule();
+  }
+
+  baseCtx() {
+    const c = this.base.getContext("2d");
+    c.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
+    return c;
+  }
+
+  render() {
+    this.frame = 0;
+    if (!this.W) return;
+    if (this.baseDirty) {
+      this.baseDirty = false;
+      // Die Fläche kann umgezogen sein (z. B. auf die Schülerbühne) oder das
+      // Farbschema hat gewechselt.
+      this.readPalette();
+      const b = this.base.getContext("2d");
+      b.setTransform(1, 0, 0, 1, 0, 0);
+      b.clearRect(0, 0, this.base.width, this.base.height);
+      const c = this.baseCtx();
+      for (const s of this.strokes) if (!this.active.has(s.id)) this.drawStroke(c, s);
+    }
+    const ctx = this.ctx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.base, 0, 0);
+    if (this.active.size) {
+      ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
+      for (const s of this.strokes) if (this.active.has(s.id)) this.drawStroke(ctx, s);
+    }
+  }
+
+  drawStroke(ctx, s, palette = this.palette) {
+    const pts = s.pts;
+    const n = pts.length / 3;
+    if (!n) return;
+    const color = (s.kind === "marker" && palette[`marker-${s.color}`]) || palette[s.color] || palette.fg;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    if (s.kind === "marker") {
+      // Textmarker: gleich breit, durchscheinend, ein einziger Pfad, damit
+      // sich der Strich nicht selbst abdunkelt.
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = s.size;
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      if (n === 1) ctx.lineTo(pts[0] + 0.1, pts[1]);
+      smoothPath(ctx, pts, n);
+      ctx.stroke();
+    } else if (n === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0], pts[1], widthAt(s.size, pts[2]) / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Stift: Breite folgt dem Druck, deshalb Stück für Stück.
+      let px = pts[0];
+      let py = pts[1];
+      for (let i = 1; i < n; i++) {
+        const x = pts[i * 3];
+        const y = pts[i * 3 + 1];
+        const last = i === n - 1;
+        const mx = last ? x : (x + pts[i * 3 + 3]) / 2;
+        const my = last ? y : (y + pts[i * 3 + 4]) / 2;
+        ctx.lineWidth = widthAt(s.size, (pts[i * 3 - 1] + pts[i * 3 + 2]) / 2);
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.quadraticCurveTo(x, y, mx, my);
+        ctx.stroke();
+        px = mx;
+        py = my;
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Striche, die der Radierer an Punkt (x, y) mit Radius r berührt. */
+  hits(x, y, r) {
+    const out = [];
+    for (const s of this.strokes) {
+      const pad = r + (s.kind === "marker" ? s.size : widthAt(s.size, 100)) / 2;
+      const pts = s.pts;
+      for (let i = 0; i < pts.length; i += 3) {
+        const x0 = pts[i];
+        const y0 = pts[i + 1];
+        const x1 = i + 3 < pts.length ? pts[i + 3] : x0;
+        const y1 = i + 3 < pts.length ? pts[i + 4] : y0;
+        if (segDist(x, y, x0, y0, x1, y1) <= pad) {
+          out.push(s.id);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Zeichnet alles als Bild (für „Als Bild speichern“). */
+  toBlob(background, cb) {
+    const W = 2400;
+    const ratio = this.W && this.H ? this.H / this.W : 0.625;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = Math.round(W * ratio);
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, c.width, c.height);
+    const pageH = WIDTH * ratio;
+    const s = Math.min(W / Math.max(WIDTH, this.extent.x), c.height / Math.max(pageH, this.extent.y));
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    for (const st of this.strokes) this.drawStroke(ctx, st);
+    c.toBlob(cb, "image/png");
+  }
+}
+
+function norm(s) {
+  return { id: s.id, kind: s.kind, color: s.color, size: s.size, pts: Array.isArray(s.pts) ? s.pts.slice() : [] };
+}
+
+/** Glatte Linie durch die Mittelpunkte zwischen den Punkten. */
+function smoothPath(ctx, pts, n) {
+  for (let i = 1; i < n; i++) {
+    const x = pts[i * 3];
+    const y = pts[i * 3 + 1];
+    if (i === n - 1) ctx.lineTo(x, y);
+    else ctx.quadraticCurveTo(x, y, (x + pts[i * 3 + 3]) / 2, (y + pts[i * 3 + 4]) / 2);
+  }
+}
+
+function segDist(px, py, x0, y0, x1, y1) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = dx * dx + dy * dy;
+  let t = len ? ((px - x0) * dx + (py - y0) * dy) / len : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+}
+
+// ---------- Gemeinsam für alle Rollen ----------
+
+/** Fläche mit Papier und Live-Anbindung; holt beim Start den Stand. */
+function viewer(el, ctx, extraClass = "") {
+  const box = h("div", { class: `wb-flaeche ${extraClass}` });
+  el.append(box);
+  const surface = new Surface(box);
+  const sync = () => ctx.action("sync");
+  window.addEventListener("dlb-verbunden", sync);
+  sync();
+  return {
+    box,
+    surface,
+    update(v) {
+      if (!v) return;
+      box.dataset.papier = v.paper || "";
+      el.style.setProperty("--wb-aspect", String(v.aspect || 1.6));
+      surface.refreshColors();
+    },
+    live: (m) => surface.apply(m),
+    destroy() {
+      window.removeEventListener("dlb-verbunden", sync);
+      surface.destroy();
+    },
+  };
+}
+
+// ---------- Lehrkraft: Zeichnen ----------
+
+function loadPrefs() {
+  try {
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+  } catch {
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false };
+  }
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+/** Kleines, selbst gezeichnetes Symbol (24×24, Linien in Textfarbe). */
+function icon(paths) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "wb-symbol");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of paths) {
+    const p = document.createElementNS(SVG, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  return svg;
+}
+const ICONS = {
+  stift: ["M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z", "M14.5 6l3.5 3.5"],
+  marker: ["M7 14l7.5-9.5 5 4L12 18z", "M7 14l-1.5 4.5L12 18", "M4 21h8"],
+  radierer: ["M8.5 20l-4.6-4.6a1.8 1.8 0 0 1 0-2.6l8.6-8.6a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6L12.5 20z", "M8 9l7 7", "M8.5 20H20"],
+  undo: ["M9 7L4.5 11.5 9 16", "M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2"],
+  redo: ["M15 7l4.5 4.5L15 16", "M19.5 11.5H10a5.5 5.5 0 0 0 0 11h2"],
+  gross: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
+  fertig: ["M5 12.5l4.5 4.5L19 7.5"],
+};
+
+function teacherView(el, ctx) {
+  const prefs = loadPrefs();
+  const save = () => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  const v0 = viewer(el, ctx, "wb-lk-flaeche wb-tafelfarben");
+  const { box, surface } = v0;
+  box.setAttribute("aria-label", "Zeichenfläche");
+  let view = null;
+
+  // --- Werkzeugleiste ---
+  const toolBtn = (id, label) =>
+    h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => setPref("tool", id) }, icon(ICONS[id]));
+  const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker"), toolBtn("radierer", "Radierer (löscht ganze Striche)")];
+  const colorBtns = COLORS.map(([c, label]) =>
+    h("button", { type: "button", class: `wb-farbe wb-farbe-${c}`, "data-wb-color": c, title: label, "aria-label": label, onclick: () => setPref("color", c) }));
+  const sizeBtns = SIZES.map(([label], i) =>
+    h("button", { type: "button", class: `wb-knopf wb-dicke wb-dicke-${i}`, "data-wb-size": String(i), title: `Strich ${label}`, "aria-label": `Strich ${label}`, onclick: () => setPref("size", i) }, h("span", {})));
+  // Farbtupfer in den Farben der Tafel-Kacheln (Weiß statt Schwarz auf dunkler Tafel).
+  const colorGroup = h("div", { class: "wb-gruppe wb-farben wb-tafelfarben" }, ...colorBtns);
+  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => ctx.action("undo") }, icon(ICONS.undo));
+  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => ctx.action("redo") }, icon(ICONS.redo));
+  const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Groß zeichnen", "aria-label": "Groß zeichnen", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Groß zeichnen"));
+  const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
+    h("div", { class: "wb-gruppe" }, ...tools),
+    colorGroup,
+    h("div", { class: "wb-gruppe" }, ...sizeBtns),
+    h("div", { class: "wb-gruppe" }, undo, redo),
+    h("div", { class: "wb-gruppe wb-rechts" }, bigBtn),
+  );
+
+  // --- Einstellungen unter der Fläche ---
+  const paper = h("select", { "aria-label": "Papier", onchange: () => ctx.action("paper", { paper: paper.value }) },
+    ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
+  const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
+  const savePng = h("button", { type: "button", class: "ghost", onclick: download }, "Als Bild speichern");
+  const clear = h("button", { type: "button", class: "ghost danger", onclick: () => ctx.action("clear") }, "Alles löschen");
+  const hint = h("p", { class: "small-text muted wb-hinweis" });
+
+  const drawing = h("div", { class: "wb-zeichnen" }, bar, box);
+  el.append(
+    drawing,
+    h("div", { class: "row wb-einstellungen" },
+      h("label", { class: "inline" }, "Papier ", paper),
+      h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
+    ),
+    hint,
+    h("div", { class: "row" }, savePng, clear),
+  );
+
+  function setPref(k, v) {
+    prefs[k] = v;
+    save();
+    paint();
+  }
+  function paint() {
+    for (const b of tools) b.classList.toggle("aktiv", b.dataset.wbTool === prefs.tool);
+    for (const b of colorBtns) b.classList.toggle("aktiv", b.dataset.wbColor === prefs.color);
+    for (const b of sizeBtns) b.classList.toggle("aktiv", Number(b.dataset.wbSize) === prefs.size);
+    for (const b of [...tools, ...colorBtns, ...sizeBtns]) b.setAttribute("aria-pressed", String(b.classList.contains("aktiv")));
+    penOnly.checked = prefs.penOnly;
+    box.dataset.werkzeug = prefs.tool;
+    hint.textContent = prefs.penSeen
+      ? "Stift erkannt. Mit „Nur der Stift zeichnet“ kann die Hand auf dem Bildschirm liegen. Die Radiertaste des Stifts radiert."
+      : "Zeichnen mit Stift, Finger oder Maus. Mit Apple Pencil oder Surface-Stift zählt die Druckstärke.";
+  }
+  paint();
+
+  // --- Form der Kachel: gleich wie auf der Tafel ---
+  let aspect = 1.6;
+  function fitShape() {
+    const t = ctx.tile?.();
+    const a = t?.aspect || view?.aspect || 1.6;
+    if (t?.scheme) box.dataset.tafel = colorGroup.dataset.tafel = t.scheme;
+    surface.refreshColors();
+    if (Math.abs(a - aspect) > 0.005) {
+      aspect = a;
+      el.style.setProperty("--wb-aspect", String(a));
+      if (big) layoutBig();
+    }
+    // Schmale Schülergeräte kennen so die Form der Kachel.
+    if (t?.aspect && view && Math.abs(t.aspect - view.aspect) > 0.02) ctx.action("aspect", { value: t.aspect });
+  }
+
+  // --- Groß zeichnen: Fläche füllt den Bildschirm ---
+  let big = false;
+  const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard groß" });
+  const doneBtn = h("button", { type: "button", class: "wb-knopf primary", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", {}, "Fertig"));
+  function layoutBig() {
+    const barH = bar.getBoundingClientRect().height + 16;
+    const aw = window.innerWidth - 16;
+    const ah = window.innerHeight - barH - 16;
+    const w = Math.min(aw, ah * aspect);
+    box.style.width = `${Math.floor(w)}px`;
+    box.style.height = `${Math.floor(w / aspect)}px`;
+  }
+  function setBig(on) {
+    big = on;
+    if (on) {
+      overlay.dataset.tafel = box.dataset.tafel || "dunkel";
+      overlay.append(drawing);
+      bar.querySelector(".wb-rechts").append(doneBtn);
+      bigBtn.hidden = true;
+      document.body.append(overlay);
+      document.documentElement.classList.add("wb-offen");
+      layoutBig();
+      window.addEventListener("resize", layoutBig);
+    } else {
+      window.removeEventListener("resize", layoutBig);
+      box.style.width = box.style.height = "";
+      doneBtn.remove();
+      bigBtn.hidden = false;
+      el.prepend(drawing);
+      overlay.remove();
+      document.documentElement.classList.remove("wb-offen");
+    }
+  }
+  function onKey(e) {
+    if (!big && !el.contains(document.activeElement)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (big && e.key === "Escape") setBig(false);
+    else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) ctx.action("undo");
+    else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) ctx.action("redo");
+    else return;
+    e.preventDefault();
+    e.stopPropagation(); // Escape schließt sonst auch das Einstellungsfenster
+  }
+  document.addEventListener("keydown", onKey, true);
+
+  // --- Zeichnen ---
+  let current = null; // {pointerId, stroke, sent, buffer, timer, erase}
+  const rand = () => Math.random().toString(36).slice(2, 8);
+  let counter = 0;
+
+  function point(e) {
+    const r = box.getBoundingClientRect();
+    const [x, y] = surface.toUnits(e.clientX - r.left, e.clientY - r.top);
+    const p = e.pointerType === "pen" && e.pressure > 0 ? Math.round(e.pressure * 100) : 50;
+    return [x, y, p];
+  }
+
+  function flush() {
+    if (!current || current.erase) return;
+    clearTimeout(current.timer);
+    current.timer = 0;
+    const s = current.stroke;
+    const n = s.pts.length / 3;
+    if (n > current.sent) {
+      ctx.action("points", { id: s.id, from: current.sent, pts: s.pts.slice(current.sent * 3) });
+      current.sent = n;
+    }
+  }
+
+  function eraseAt(e) {
+    const [x, y] = point(e);
+    const hit = surface.hits(x, y, 150);
+    if (hit.length) {
+      surface.apply({ op: "remove", ids: hit });
+      ctx.action("erase", { ids: hit });
+    }
+  }
+
+  box.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "pen" && !prefs.penSeen) {
+      prefs.penSeen = true;
+      prefs.penOnly = true; // ab jetzt Handballen ignorieren (abschaltbar)
+      save();
+      paint();
+    }
+    if (current) return; // nur ein Finger bzw. Stift gleichzeitig
+    if (e.pointerType === "touch" && prefs.penOnly) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    try {
+      box.setPointerCapture(e.pointerId);
+    } catch {
+      // ohne Capture geht es auch, solange der Zeiger auf der Fläche bleibt
+    }
+    // Radiertaste des Stifts (Surface) oder gewählter Radierer.
+    const erase = prefs.tool === "radierer" || (e.buttons & 32) !== 0 || e.button === 5;
+    if (erase) {
+      current = { pointerId: e.pointerId, erase: true };
+      eraseAt(e);
+      return;
+    }
+    const marker = prefs.tool === "marker";
+    const base = SIZES[prefs.size]?.[1] || 50;
+    const stroke = {
+      id: `${rand()}${(counter++).toString(36)}`,
+      kind: marker ? "marker" : "stift",
+      color: prefs.color,
+      size: Math.round(marker ? base * MARKER_FACTOR : base),
+      pts: point(e),
+    };
+    surface.apply({ op: "begin", stroke });
+    current = { pointerId: e.pointerId, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0 };
+    ctx.action("begin", stroke);
+  });
+
+  box.addEventListener("pointermove", (e) => {
+    if (!current || e.pointerId !== current.pointerId) return;
+    e.preventDefault();
+    const events = e.getCoalescedEvents?.() || [e];
+    if (current.erase) {
+      for (const ev of events.length ? events : [e]) eraseAt(ev);
+      return;
+    }
+    const s = current.stroke;
+    const from = s.pts.length / 3;
+    const add = [];
+    let lx = s.pts[s.pts.length - 3];
+    let ly = s.pts[s.pts.length - 2];
+    for (const ev of events.length ? events : [e]) {
+      const [x, y, p] = point(ev);
+      // Sehr nahe Punkte weglassen (spart Daten, sieht gleich aus).
+      if (Math.hypot(x - lx, y - ly) < 6) continue;
+      add.push(x, y, p);
+      lx = x;
+      ly = y;
+    }
+    if (!add.length) return;
+    surface.apply({ op: "points", id: s.id, from, pts: add });
+    // Gesammelt verschicken: höchstens etwa 25 Nachrichten pro Sekunde.
+    if (s.pts.length / 3 - current.sent > 150) flush();
+    else if (!current.timer) current.timer = setTimeout(flush, 40);
+  });
+
+  function end(e) {
+    if (!current || e.pointerId !== current.pointerId) return;
+    if (!current.erase) {
+      flush();
+      ctx.action("end", { id: current.stroke.id });
+      surface.apply({ op: "end", id: current.stroke.id });
+    }
+    current = null;
+  }
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+  // Kein Kontextmenü und keine Lupe beim langen Drücken (iPad).
+  box.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  function download() {
+    const bg = getComputedStyle(box).getPropertyValue("--b-tile").trim() || "#ffffff";
+    surface.toBlob(bg, (blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = h("a", { href: url, download: "whiteboard.png" });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+  }
+
+  const ro = new ResizeObserver(() => requestAnimationFrame(fitShape));
+  ro.observe(el);
+
+  return {
+    update(v) {
+      if (!v) return;
+      view = v;
+      v0.update(v);
+      el.style.setProperty("--wb-aspect", String(aspect));
+      if (document.activeElement !== paper) paper.value = v.paper || "";
+      // Nach dem Zustand hat die Vorschau ihre neue Größe.
+      requestAnimationFrame(fitShape);
+    },
+    live: v0.live,
+    destroy() {
+      if (big) setBig(false);
+      ro.disconnect();
+      document.removeEventListener("keydown", onKey, true);
+      v0.destroy();
+    },
+  };
+}
+
+export function mount(el, role, ctx) {
+  el.classList.add("whiteboard", `whiteboard-${role}`);
+  if (role === "lehrkraft") return teacherView(el, ctx);
+  return viewer(el, ctx);
+}

@@ -105,6 +105,13 @@ const SYMBOLE = {
     ["path", { d: "M7 10l5 5 5-5" }],
     ["path", { d: "M3.5 16v3a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3" }],
   ],
+  // Whiteboard: Tafel auf Ständer mit einer geschwungenen Linie und Stift
+  whiteboard: [
+    ["rect", { x: 2.5, y: 3.5, width: 19, height: 13, rx: 1.5 }],
+    ["path", { d: "M8 16.5l-2 5M16 16.5l2 5" }],
+    ["path", { d: "M5.5 12c1.5-3 3-3 4 0s2.5 3 4 0" }],
+    ["path", { d: "M15.5 12.5l3.5-5" }],
+  ],
   // Schul-Apps: vier abgerundete App-Kacheln, eine davon gefüllt
   schulapps: [
     ["rect", { x: 3, y: 3, width: 7.5, height: 7.5, rx: 2 }],

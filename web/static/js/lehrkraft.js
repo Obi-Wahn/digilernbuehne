@@ -256,7 +256,19 @@ function toolExtras(id) {
   return {
     upload: (file, opts) => uploadToolFile(id, file, opts),
     fitTile: (ratio) => fitTileTo(id, ratio),
+    tile: () => tileShape(id),
   };
+}
+
+// Form und Farbschema der Kachel eines Werkzeugs auf der Tafel, gemessen an
+// der Vorschau (die Vorschau ist ein verkleinertes Abbild der Tafel).
+function tileShape(id) {
+  const content = $("stageContent");
+  const scheme = content.dataset.tafel || "dunkel";
+  const body = isShown(id) ? content.querySelector(`.stage-slot[data-tool="${CSS.escape(id)}"] .tool-body`) : null;
+  const w = body?.offsetWidth || 0;
+  const hh = body?.offsetHeight || 0;
+  return { aspect: w > 20 && hh > 20 ? Math.round((w / hh) * 1000) / 1000 : 0, scheme };
 }
 
 // Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch. art "download"
@@ -544,7 +556,8 @@ $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }))
 // auf die Werkzeugleiste nicht (die entscheiden selbst).
 document.addEventListener("pointerdown", (e) => {
   if (!panel.id) return;
-  if (e.target.closest("#toolPanel, .stage-item, #toolbar")) return;
+  // .wb-vollbild: Whiteboard „Groß zeichnen“ gehört zum Fenster.
+  if (e.target.closest("#toolPanel, .stage-item, #toolbar, .wb-vollbild")) return;
   closePanel();
 }, true);
 document.addEventListener("pointerdown", (e) => {
