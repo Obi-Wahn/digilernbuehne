@@ -336,6 +336,28 @@ class Surface {
     const ctx = c.getContext("2d");
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, c.width, c.height);
+    // Papier mitspeichern (wie im CSS: Raster = Breite / 25, Karo halb so groß).
+    const paper = this.box.dataset.papier || "";
+    if (paper) {
+      const g = W / 25;
+      ctx.fillStyle = ctx.strokeStyle = getComputedStyle(this.box).getPropertyValue("--wb-linie").trim() || "rgba(128, 128, 128, .28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (paper === "karo") {
+        for (let x = g / 2; x < W; x += g / 2) ctx.rect(Math.round(x), 0, 2, c.height);
+        for (let y = g / 2; y < c.height; y += g / 2) ctx.rect(0, Math.round(y), W, 2);
+        ctx.fill();
+      } else if (paper === "linien") {
+        for (let y = g; y < c.height; y += g) ctx.rect(0, Math.round(y) - 2, W, 2);
+        ctx.fill();
+      } else if (paper === "punkte") {
+        for (let y = g / 2; y < c.height; y += g) for (let x = g / 2; x < W; x += g) {
+          ctx.moveTo(x + 3, y);
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+    }
     const pageH = WIDTH * ratio;
     const s = Math.min(W / Math.max(WIDTH, this.extent.x), c.height / Math.max(pageH, this.extent.y));
     ctx.setTransform(s, 0, 0, s, 0, 0);
@@ -535,6 +557,7 @@ const ICONS = {
   gross: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
   fertig: ["M5 12.5l4.5 4.5L19 7.5"],
   zu: ["M6 6l12 12", "M18 6L6 18"],
+  speichern: ["M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M4.5 16.5v2.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-2.5"],
   tafel: ["M3 5h18v12H3z", "M7 9l-2 2 2 2", "M17 9l2 2-2 2", "M9 21h6M12 17v4"],
 };
 
@@ -634,6 +657,14 @@ function teacherView(el, ctx) {
   let big = false;
   const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard groß" });
   const doneBtn = h("button", { type: "button", class: "wb-knopf primary", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", {}, "Fertig"));
+  // In der Großansicht liegen Papier und Speichern in der Leiste, weil die
+  // Einstellungen darunter verdeckt sind.
+  const bigPaper = h("select", { class: "wb-papier", title: "Papier", "aria-label": "Papier", onchange: () => {
+    paper.value = bigPaper.value;
+    ctx.action("paper", { paper: bigPaper.value });
+  } }, ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
+  const bigSave = h("button", { type: "button", class: "wb-knopf", title: "Als Bild speichern", "aria-label": "Als Bild speichern", onclick: () => download() }, icon(ICONS.speichern));
+  const bigExtras = h("div", { class: "wb-gruppe" }, bigPaper, bigSave);
   function layoutBig() {
     const barH = bar.getBoundingClientRect().height + 16;
     const aw = window.innerWidth - 16;
@@ -648,6 +679,8 @@ function teacherView(el, ctx) {
       overlay.dataset.tafel = box.dataset.tafel || "dunkel";
       overlay.dataset.kachel = box.dataset.kachel || "";
       overlay.append(drawing);
+      bigPaper.value = paper.value;
+      bar.querySelector(".wb-rechts").before(bigExtras);
       bar.querySelector(".wb-rechts").append(doneBtn);
       bigBtn.hidden = true;
       document.body.append(overlay);
@@ -658,6 +691,7 @@ function teacherView(el, ctx) {
       window.removeEventListener("resize", layoutBig);
       box.style.width = box.style.height = "";
       doneBtn.remove();
+      bigExtras.remove();
       bigBtn.hidden = false;
       el.prepend(drawing);
       overlay.remove();
@@ -849,6 +883,7 @@ function teacherView(el, ctx) {
       v0.update(v);
       el.style.setProperty("--wb-aspect", String(aspect));
       if (document.activeElement !== paper) paper.value = v.paper || "";
+      if (document.activeElement !== bigPaper) bigPaper.value = v.paper || "";
       studentsBig.checked = !!v.big;
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
       requestAnimationFrame(fitShape);
