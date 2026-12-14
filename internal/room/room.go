@@ -121,6 +121,12 @@ func (r *Room) Handle(c Client, m Message) {
 	r.lastActive = time.Now()
 	a := c.Actor()
 
+	if m.Tool != "" {
+		if done := r.streamLocked(c, a, m); done {
+			return
+		}
+	}
+
 	var err error
 	layoutOnly := false
 	if m.Tool == "" {
@@ -282,17 +288,83 @@ func (r *Room) toFrontLocked(id string) {
 }
 
 func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
-	// Schüler und Tafel dürfen nur freigegebene Werkzeuge bedienen.
-	released := slices.Contains(r.shown, m.Tool) ||
-		(a.Role == tools.RoleStudent && slices.Contains(r.forStudents, m.Tool))
-	if a.Role != tools.RoleTeacher && !released {
-		return errors.New("dieses Werkzeug ist gerade nicht freigegeben")
-	}
-	in, err := r.instanceLocked(m.Tool)
+	in, err := r.usableLocked(a, m.Tool)
 	if err != nil {
 		return err
 	}
 	return in.Handle(a, m.Action, m.Data)
+}
+
+// usableLocked liefert die Instanz eines Werkzeugs, wenn a es bedienen darf.
+func (r *Room) usableLocked(a tools.Actor, id string) (tools.Instance, error) {
+	// Schüler und Tafel dürfen nur freigegebene Werkzeuge bedienen.
+	released := slices.Contains(r.shown, id) ||
+		(a.Role == tools.RoleStudent && slices.Contains(r.forStudents, id))
+	if a.Role != tools.RoleTeacher && !released {
+		return nil, errors.New("dieses Werkzeug ist gerade nicht freigegeben")
+	}
+	return r.instanceLocked(id)
+}
+
+// streamLocked verarbeitet Live-Aktionen von Werkzeugen, die tools.Streamer
+// umsetzen. done meldet, dass die Nachricht damit erledigt ist.
+func (r *Room) streamLocked(c Client, a tools.Actor, m Message) (done bool) {
+	t, ok := r.reg.Get(m.Tool)
+	if !ok {
+		return false
+	}
+	in, err := r.usableLocked(a, m.Tool)
+	if err != nil {
+		return false // Handle meldet den Fehler
+	}
+	st, isStreamer := in.(tools.Streamer)
+	if !isStreamer {
+		return false
+	}
+	out, ok, err := st.Stream(a, m.Action, m.Data)
+	if !ok {
+		return false
+	}
+	if err != nil {
+		c.Send(mustJSON(map[string]any{"type": "error", "message": err.Error()}))
+		return true
+	}
+	if out.Sender != nil {
+		c.Send(mustJSON(liveMessage{"live", m.Tool, out.Sender}))
+	}
+	if out.All != nil {
+		msg := mustJSON(liveMessage{"live", m.Tool, out.All})
+		for other := range r.clients {
+			if r.seesToolLocked(other.Actor().Role, t) {
+				other.Send(msg)
+			}
+		}
+	}
+	if out.State {
+		r.broadcastLocked()
+	}
+	return true
+}
+
+type liveMessage struct {
+	Type string `json:"type"` // "live"
+	Tool string `json:"tool"`
+	Data any    `json:"data"`
+}
+
+// seesToolLocked meldet, ob Geräte der Rolle role das Werkzeug t gerade
+// angezeigt bekommen (wie in stateLocked).
+func (r *Room) seesToolLocked(role tools.Role, t tools.Tool) bool {
+	id := t.Info().ID
+	switch role {
+	case tools.RoleTeacher:
+		return true
+	case tools.RoleBoard:
+		return slices.Contains(r.shown, id)
+	case tools.RoleStudent:
+		return t.Info().StudentView && (slices.Contains(r.shown, id) || slices.Contains(r.forStudents, id))
+	}
+	return false
 }
 
 // studentsLocked liefert die verbundenen Schüler, einmal je ClientID,

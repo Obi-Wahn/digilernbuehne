@@ -185,3 +185,25 @@ type Uploader interface {
 	// belegen (für die Speichergrenzen pro Tafel und Server).
 	Size() int
 }
+
+// Live ist das Ergebnis einer Live-Aktion (siehe Streamer).
+type Live struct {
+	// All geht sofort an alle Geräte, die das Werkzeug sehen (auch an den
+	// Absender). nil heißt: nichts verschicken.
+	All any
+	// Sender geht nur an das Gerät, das die Aktion ausgelöst hat.
+	Sender any
+	// State: danach zusätzlich den vollständigen Zustand an alle schicken.
+	State bool
+}
+
+// Streamer können Werkzeuge implementieren, die viele kleine Änderungen in
+// kurzer Zeit haben, z. B. Striche beim Zeichnen. Statt nach jeder Aktion
+// den ganzen Zustand aller Werkzeuge an alle Geräte zu schicken, reicht der
+// Raum nur die kleine Änderung weiter (Nachrichtentyp "live").
+//
+// Der Raum ruft Stream vor Handle auf. Liefert Stream ok = false, ist es
+// keine Live-Aktion und Handle übernimmt wie gewohnt.
+type Streamer interface {
+	Stream(a Actor, action string, data json.RawMessage) (out Live, ok bool, err error)
+}

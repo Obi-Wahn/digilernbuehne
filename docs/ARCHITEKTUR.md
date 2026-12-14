@@ -144,6 +144,20 @@ Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; 
 - Ist die Zentrale als `localhost` eingetragen, gelten für die Apps die Schulnetz-Adresse, die die Zentrale meldet, ersatzweise im Browser der Rechnername, unter dem die DigiLernbühne geöffnet wurde.
 - Pro Raum kann die Lehrkraft einzelne Apps ausblenden und „nur Symbole“ wählen (nur RAM).
 
+### Live-Nachrichten (Whiteboard)
+
+Normalerweise schickt der Raum nach jeder Aktion allen Geräten ihren vollständigen Zustand. Beim Zeichnen kämen so viele Nachrichten pro Sekunde mit allen Strichen zusammen. Werkzeuge mit vielen kleinen Änderungen erfüllen deshalb zusätzlich `tools.Streamer`: Der Raum ruft `Stream(actor, action, data)` vor `Handle` auf. Liefert es `ok`, gibt es statt des Zustands eine kleine Nachricht `{"type":"live","tool":"whiteboard","data":…}`, und zwar `All` an alle Geräte, die das Werkzeug gerade sehen (wie im Zustand: Lehrkraft immer, Tafel wenn es auf der Tafel liegt, Schüler zusätzlich nur mit Schüleransicht), und `Sender` nur an das auslösende Gerät. Mit `State` folgt zusätzlich der normale Zustand. Im Browser reicht `ToolHost` Live-Nachrichten an `live(data)` des Werkzeugs weiter.
+
+Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
+
+- Nur die Lehrkraft zeichnet. Ein Strich beginnt mit `begin` (ID, Art `stift` oder `marker`, Farbe, Breite, erster Punkt), bekommt mit `points` weitere Punkte ab Nummer `from` und endet mit `end`. Punkte sind ganze Zahlen `x, y, Druck` (Breite der Fläche 10000 Einheiten, Druck 0 bis 100). Schon bekannte Punkte werden übersprungen, doppelte Nachrichten verdoppeln also nichts.
+- `erase` (Radierer, ganze Striche), `undo`, `redo` und `clear` gehen ebenfalls live an alle (`remove`, `add` mit Stelle in der Reihenfolge, `clear`).
+- Wer das Werkzeug neu einbindet oder sich neu verbunden hat (Browser-Ereignis `dlb-verbunden`), holt mit `sync` einmal alle Striche (`all`, nur an den Absender).
+- Im normalen Zustand stehen nur Papier (`paper`) und Form der Kachel (`aspect`, damit schmale Schülergeräte die Form kennen).
+- Farben sind Namen der CSS-Farbvariablen (`fg`, `rot`, `blau` …), damit die Striche zum Farbschema der Tafel passen.
+- Grenzen: 3000 Striche, 150 000 Punkte, 100 Schritte zum Rückgängigmachen. Alles nur im Arbeitsspeicher.
+- Im Browser zeichnet die Lehrkraft mit Pointer Events. Apple Pencil und Surface-Stift melden sich als `pen` mit Druckstärke; sobald ein Stift erkannt ist, zeichnet nur noch der Stift (Handballen). Die Radiertaste des Surface-Stifts radiert.
+
 ## Ein neues Werkzeug hinzufügen
 
 1. **Server-Teil** `internal/tools/<id>/<id>.go` mit einem Typ, der `tools.Tool` erfüllt:
@@ -153,6 +167,7 @@ Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; 
      - `View(actor)` legt fest, was diese Rolle sieht (`nil` heißt nichts).
      - `Leave(clientID)` löscht die Daten eines Schülers, der gegangen ist.
    - Methoden laufen unter der Sperre des Raums, eigene Mutexe sind also nicht nötig.
+   - Hat ein Werkzeug viele kleine Änderungen in kurzer Zeit (wie das Whiteboard), erfüllt es zusätzlich `tools.Streamer` (siehe „Live-Nachrichten“).
    - Braucht ein Werkzeug die Liste der gerade verbundenen Schüler (wie Zufallsauswahl und Gruppen), erfüllt die Instanz zusätzlich `tools.StudentAware`. Der Raum ruft dann `SetStudents(liste)` beim Anlegen und bei jedem Beitritt und Verlassen auf. Eine gespeicherte Namensliste gibt es nicht.
 2. **In `main.go`** in `registry()` eintragen.
 3. **Browser-Teil** `web/static/tools/<id>.js`:
@@ -161,8 +176,9 @@ Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; 
      // role: "tafel" | "lehrkraft" | "schueler"
      // ctx.action(name, data) schickt eine Aktion an das eigene Werkzeug
      // nur Lehrkraft: ctx.upload(datei, {art, name}) lädt hoch (tools.Uploader),
-     // ctx.fitTile(breite / höhe) passt die Kachel an ein Seitenverhältnis an
-     return { update(view) { … }, destroy() { … } };
+     // ctx.fitTile(breite / höhe) passt die Kachel an ein Seitenverhältnis an,
+     // ctx.tile() liefert Form (aspect) und Farbschema (scheme) der Kachel auf der Tafel
+     return { update(view) { … }, live(data) { … }, destroy() { … } };
    }
    ```
    `mount` wird einmal aufgerufen und `update` bei jeder Änderung. Eingabefelder bleiben also erhalten.

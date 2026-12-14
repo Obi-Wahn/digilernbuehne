@@ -33,6 +33,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/schulapps"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/uhr"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/whiteboard"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/wortwolke"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/wuerfel"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/zufall"
@@ -61,6 +62,7 @@ func registry(apps *schulapps.Quelle) *tools.Registry {
 		bild.Tool{},
 		dateien.Tool{},
 		schulapps.Tool{Quelle: apps},
+		whiteboard.Tool{},
 	)
 }
 
