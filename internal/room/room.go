@@ -263,6 +263,12 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 			return false, err
 		}
 		return true, nil
+	case "tileColor":
+		// Eigene Farbe einer Kachel; gilt auch, solange sie nicht auf der Tafel liegt.
+		if _, ok := r.reg.Get(p.Tool); !ok {
+			return false, errors.New("unbekanntes Werkzeug")
+		}
+		return true, r.layout.setColor(p.Tool, p.Color)
 	case "noImage":
 		r.bg.clearImage()
 		return true, nil

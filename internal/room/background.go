@@ -33,9 +33,16 @@ var BackgroundMotifs = []string{
 	"weihnachten", "ostern", "fasching", "halloween", "silvester", "geburtstag",
 }
 
-// BoardSchemes sind die Farbschemata der Tafel: "dunkel" (Standard), "hell"
-// oder "auto" (jedes Gerät nach seiner eigenen Einstellung).
-var BoardSchemes = []string{"dunkel", "hell", "auto"}
+// BoardSchemes sind die Farbschemata der Kacheln: "dunkel" (Standard),
+// "hell", "auto" (jedes Gerät nach seiner eigenen Einstellung) oder ein
+// farbiges Thema. Die Farbwerte stehen im CSS ([data-kachel]).
+var BoardSchemes = []string{
+	"dunkel", "hell", "auto",
+	// dunkle Themen
+	"tafelgruen", "nachtblau", "aubergine",
+	// helle Themen
+	"sand", "mint", "himmel",
+}
 
 // MaxBackgroundImage ist die größte erlaubte Bilddatei in Bytes.
 const MaxBackgroundImage = 3 << 20

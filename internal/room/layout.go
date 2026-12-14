@@ -2,6 +2,7 @@ package room
 
 import (
 	"errors"
+	"maps"
 	"math"
 	"slices"
 )
@@ -52,17 +53,25 @@ type LayoutView struct {
 	// Screen ist die Breite der Bühne auf der Tafel in CSS-Pixeln, damit die
 	// Vorschau der Lehrkraft dieselben Schriftgrößen verwenden kann.
 	Screen int `json:"screen,omitempty"`
+	// Colors sind die eigenen Farben einzelner Kacheln (Werkzeug → Farbe).
+	// Kacheln ohne Eintrag nutzen das Farbschema der Tafel.
+	Colors map[string]string `json:"colors,omitempty"`
 }
+
+// TileColors sind die wählbaren Farben einer Kachel ("" = wie das
+// Farbschema). Die Farbwerte stehen im CSS ([data-farbe]).
+var TileColors = []string{"", "blau", "gruen", "gelb", "orange", "rot", "pink", "lila"}
 
 type layout struct {
 	grid   Grid
 	rects  map[string]Rect // auch für ausgeblendete Werkzeuge, damit sie an ihren Platz zurückkehren
 	aspect float64
 	screen int
+	colors map[string]string // eigene Kachelfarben, bleiben auch beim Ausblenden
 }
 
 func newLayout() layout {
-	return layout{grid: DefaultGrid, rects: map[string]Rect{}, aspect: defaultAspect}
+	return layout{grid: DefaultGrid, rects: map[string]Rect{}, aspect: defaultAspect, colors: map[string]string{}}
 }
 
 // view liefert die Rechtecke aller angezeigten Werkzeuge.
@@ -72,6 +81,11 @@ func (l *layout) view(shown []string) *LayoutView {
 		if r, ok := l.rects[id]; ok {
 			v.Rects[id] = r
 		}
+	}
+	// Alle Farben, damit die Lehrkraft sie auch bei Werkzeugen sieht, die
+	// gerade nicht auf der Tafel liegen.
+	if len(l.colors) > 0 {
+		v.Colors = maps.Clone(l.colors)
 	}
 	return v
 }
@@ -140,6 +154,19 @@ func finite(vs ...float64) bool {
 		}
 	}
 	return true
+}
+
+// setColor gibt einer Kachel eine eigene Farbe ("" = wie das Farbschema).
+func (l *layout) setColor(id, color string) error {
+	if !slices.Contains(TileColors, color) {
+		return errors.New("unbekannte Kachelfarbe")
+	}
+	if color == "" {
+		delete(l.colors, id)
+	} else {
+		l.colors[id] = color
+	}
+	return nil
 }
 
 // set setzt Position und Größe eines Werkzeugs.

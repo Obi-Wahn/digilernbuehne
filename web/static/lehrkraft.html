@@ -117,13 +117,19 @@
         <input id="toolPanelStudents" type="checkbox"> Auf Schülergeräten, auch ohne Tafel
       </label>
     </div>
+    <div class="kachelfarbe-row">
+      <span class="small-text">Kachelfarbe</span>
+      <div id="toolPanelColors" class="swatches" role="group" aria-label="Farbe der Kachel"></div>
+    </div>
     <div id="toolPanelBody" class="tool-panel-body"></div>
   </section>
   <section id="bgPanel" class="bg-panel" role="dialog" aria-label="Hintergrund der Bühne" hidden>
     <h2>Hintergrund</h2>
     <p class="bg-label">Farbschema der Kacheln</p>
     <div id="bgSchemes" class="row segmented bg-schemes" role="group" aria-label="Farbschema der Tafel"></div>
-    <p class="muted small-text bg-scheme-hint">Gilt für Tafel und Schülergeräte. „Automatisch“: jedes Gerät nach seiner eigenen Einstellung.</p>
+    <div id="bgThemes" class="swatches bg-themes" role="group" aria-label="Farbige Kacheln"></div>
+    <p class="muted small-text bg-scheme-hint">Gilt für Tafel und Schülergeräte. „Automatisch“: jedes Gerät nach seiner eigenen Einstellung.
+      Einzelne Kacheln färbst du in ihren Einstellungen.</p>
     <p class="bg-label">Farbe</p>
     <div id="bgColors" class="swatches"></div>
     <p class="bg-label">Muster</p>
