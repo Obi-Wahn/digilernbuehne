@@ -353,6 +353,29 @@ func TestPagesAndHeaders(t *testing.T) {
 	}
 }
 
+// Ein gefälschter Host-Header darf nichts in die CSP schreiben.
+func TestConnectSrc(t *testing.T) {
+	cases := map[string]string{
+		"192.168.1.20:8080":       "'self' ws://192.168.1.20:8080 wss://192.168.1.20:8080",
+		"tafel.local":             "'self' ws://tafel.local wss://tafel.local",
+		"[fd00::1]:8080":          "'self' ws://[fd00::1]:8080 wss://[fd00::1]:8080",
+		"":                        "'self'",
+		"a.example; script-src *": "'self'",
+		"a.example;report-uri=x":  "'self'",
+		"a.example:80;x":          "'self'",
+		"a.example *":             "'self'",
+		"[nicht-ip]:80":           "'self'",
+		"[fd00::1]":               "'self' ws://[fd00::1] wss://[fd00::1]",
+		"fd00::1":                 "'self'",
+		"a.example:":              "'self'",
+	}
+	for host, want := range cases {
+		if got := connectSrc(host); got != want {
+			t.Errorf("connectSrc(%q) = %q, erwartet %q", host, got, want)
+		}
+	}
+}
+
 // Jedes wählbare Motiv braucht seine Zeichnung (als SVG ausgeliefert).
 func TestBackgroundMotifs(t *testing.T) {
 	ts := newTestServer(t)
