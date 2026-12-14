@@ -254,7 +254,7 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
 .display-buttons { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .card.link.primary-card { border-color: var(--accent); }
 .card.link.primary-card strong { color: var(--accent-text); }
-.teacher-layout { padding: 1rem; }
+.teacher-layout { padding: .5rem; }
 /* Schülerliste: nur ein kleiner Knopf mit Anzahl rechts über der Bühne, die Liste schwebt bei Bedarf darüber. */
 .students-pop { position: relative; margin-left: auto; }
 .students-btn { display: inline-flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -266,6 +266,18 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
   box-shadow: 0 12px 32px var(--shadow);
 }
 .students-panel[hidden] { display: none; }
+/* Bedienhinweise der Bühne: kleiner ?-Knopf statt Text unter der Bühne, damit die Bühne mehr Höhe bekommt. */
+.help-pop { position: relative; }
+.help-btn { width: 2.1rem; padding-left: 0; padding-right: 0; font-weight: 700; }
+.help-panel {
+  position: absolute; z-index: 40; right: 0; top: calc(100% + .4rem);
+  width: min(22rem, calc(100vw - 2rem)); padding: .6rem .8rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 12px 32px var(--shadow); font-size: .85rem; line-height: 1.4;
+}
+.help-panel[hidden] { display: none; }
+.help-panel h2 { margin: 0 0 .3rem; font-size: .95rem; }
+.help-panel p { margin: 0; }
 .students-panel h2 { margin: 0 0 .3rem; font-size: .95rem; }
 .students-panel .student-list { display: block; overflow-y: auto; min-height: 0; font-size: .9rem; line-height: 1.4; }
 .students-panel .student-list li { padding: .1rem .3rem; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -276,11 +288,12 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
 .room-list { gap: .5rem; margin: 1rem 0; }
 /* Bühne in der Lehrkraft-Ansicht: verkleinertes Abbild der Tafel zum Anordnen. */
 .teacher-main { display: grid; gap: 1rem; align-content: start; min-width: 0; }
-.stage-panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .75rem; }
+.stage-panel { padding: .6rem .75rem .75rem; }
+.stage-panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .5rem; }
 .stage-panel > header h2 { margin: 0; }
 .stage-panel select { padding: .25rem .5rem; }
 .stage {
-  position: relative; width: 100%; margin: 0 auto; overflow: hidden;
+  position: relative; width: 100%; margin: 0; overflow: hidden;
   background: #0f1720; border-radius: 10px; user-select: none; -webkit-user-select: none;
 }
 .stage-content { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; }
@@ -317,15 +330,16 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
   border-radius: 50%; border: 0; background: rgba(15, 23, 32, .8); color: #f1f5f9;
 }
 .stage-remove:hover { background: var(--help); }
-.stage-help { margin: .5rem 0 0; }
 
 /* Werkzeugleiste am linken Rand der Bühne: ein Symbol je Werkzeug, zum Antippen oder Draufziehen. */
 .stage-wrap { display: flex; gap: .6rem; align-items: flex-start; }
 .stage-wrap .stage { flex: 1; min-width: 0; }
-.toolbar { display: flex; flex-direction: column; gap: .35rem; flex: none; width: 5.25rem; }
+/* Zwei Spalten, damit auch viele Werkzeuge ohne Scrollen neben die Bühne passen. */
+.toolbar { display: grid; grid-template-columns: repeat(2, 4.6rem); gap: .3rem; flex: none; align-content: start; }
 .tool-btn {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem;
-  min-height: 3.4rem; padding: .3rem .25rem; font-size: .72rem; line-height: 1.1; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem;
+  min-width: 0; min-height: 3.1rem; padding: .25rem .2rem; font-size: .68rem; line-height: 1.1; text-align: center;
+  hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
 }
 .tool-btn.dragging { opacity: .5; cursor: grabbing; }
@@ -336,7 +350,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
   display: grid; place-items: center; text-align: center; padding: .25rem;
   box-shadow: 0 0 0 1px var(--accent);
 }
-.tool-btn .symbol { width: 1.6rem; height: 1.6rem; }
+.tool-btn .symbol { width: 1.4rem; height: 1.4rem; flex: none; }
 .tool-btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-fg); }
 .tool-btn.students { border-style: dashed; border-color: var(--accent); }
 .tool-btn.open { box-shadow: 0 0 0 2px var(--accent); }
@@ -364,7 +378,7 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
     max-height: 60vh; border-radius: var(--radius) var(--radius) 0 0;
   }
   .stage-wrap { flex-direction: column; align-items: stretch; }
-  .toolbar { flex-direction: row; flex-wrap: wrap; width: auto; }
+  .toolbar { display: flex; flex-direction: row; flex-wrap: wrap; width: auto; }
   .tool-btn { min-width: 4rem; flex: 1 0 4rem; }
 }
 

@@ -751,6 +751,21 @@ document.addEventListener("keydown", (e) => {
     $("toggleStudents").focus();
   }
 });
+// ---- Bedienhinweise der Bühne: auf Klick auf „?“ ----
+function setHelpOpen(on) {
+  $("stageHelp").hidden = !on;
+  $("toggleStageHelp").setAttribute("aria-expanded", String(on));
+}
+$("toggleStageHelp").addEventListener("click", () => setHelpOpen($("stageHelp").hidden));
+document.addEventListener("pointerdown", (e) => {
+  if (!$("stageHelp").hidden && !e.target.closest(".help-pop")) setHelpOpen(false);
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("stageHelp").hidden) {
+    setHelpOpen(false);
+    $("toggleStageHelp").focus();
+  }
+});
 // Früherer Einklapp-Zustand wird nicht mehr gebraucht.
 localStorage.removeItem("dlb-schuelerliste-eingeklappt");
 
