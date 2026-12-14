@@ -535,6 +535,7 @@ const ICONS = {
   gross: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
   fertig: ["M5 12.5l4.5 4.5L19 7.5"],
   zu: ["M6 6l12 12", "M18 6L6 18"],
+  tafel: ["M3 5h18v12H3z", "M7 9l-2 2 2 2", "M17 9l2 2-2 2", "M9 21h6M12 17v4"],
 };
 
 function teacherView(el, ctx) {
@@ -558,12 +559,15 @@ function teacherView(el, ctx) {
   const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => ctx.action("undo") }, icon(ICONS.undo));
   const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => ctx.action("redo") }, icon(ICONS.redo));
   const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Groß zeichnen", "aria-label": "Groß zeichnen", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Groß zeichnen"));
+  // Kachel über die ganze Tafel und zurück (wie Doppelklick auf der Bühne).
+  const fillBtn = h("button", { type: "button", class: "wb-knopf wb-fuellen", title: "Auf der Tafel bildfüllend", "aria-label": "Auf der Tafel bildfüllend", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, icon(ICONS.tafel), h("span", { class: "wb-gross-text" }, "Tafel füllen"));
+  fillBtn.hidden = true;
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe" }, ...tools),
     colorGroup,
     h("div", { class: "wb-gruppe" }, ...sizeBtns),
     h("div", { class: "wb-gruppe" }, undo, redo),
-    h("div", { class: "wb-gruppe wb-rechts" }, bigBtn),
+    h("div", { class: "wb-gruppe wb-rechts" }, fillBtn, bigBtn),
   );
 
   // --- Einstellungen unter der Fläche ---
@@ -611,6 +615,10 @@ function teacherView(el, ctx) {
     const t = ctx.tile?.();
     const a = t?.aspect || view?.aspect || 1.6;
     if (t?.scheme) box.dataset.tafel = colorGroup.dataset.tafel = t.scheme;
+    fillBtn.hidden = !t?.aspect || !ctx.toggleFull;
+    fillBtn.classList.toggle("aktiv", !!t?.full);
+    fillBtn.setAttribute("aria-pressed", String(!!t?.full));
+    fillBtn.title = t?.full ? "Wieder die vorherige Größe auf der Tafel" : "Auf der Tafel bildfüllend";
     if (t) box.dataset.kachel = colorGroup.dataset.kachel = t.kachel || "";
     surface.refreshColors();
     if (Math.abs(a - aspect) > 0.005) {
@@ -669,7 +677,8 @@ function teacherView(el, ctx) {
   document.addEventListener("keydown", onKey, true);
 
   // --- Zeichnen ---
-  let current = null; // {pointerId, stroke, sent, buffer, timer, erase}
+  let current = null; // {pointerId, type, stroke, sent, timer, erase}
+  let lastPen = 0; // Ende des letzten Stiftstrichs (Handballen kurz danach ignorieren)
   const rand = () => Math.random().toString(36).slice(2, 8);
   let counter = 0;
 
@@ -708,8 +717,16 @@ function teacherView(el, ctx) {
       save();
       paint();
     }
+    // Der Stift hat immer Vorrang: Malt gerade ein Finger oder der
+    // Handballen, wird dieser Strich verworfen und der Stift übernimmt.
+    if (current && e.pointerType === "pen" && current.type !== "pen") abort();
     if (current) return; // nur ein Finger bzw. Stift gleichzeitig
-    if (e.pointerType === "touch" && prefs.penOnly) return;
+    // Handballen und Finger: nichts zeichnen, aber auch keine Geste
+    // (Scrollen, Zoomen) starten, die dem Stift die Eingabe wegnimmt.
+    if (e.pointerType === "touch" && (prefs.penOnly || Date.now() - lastPen < 1000)) {
+      e.preventDefault();
+      return;
+    }
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.preventDefault();
     try {
@@ -720,7 +737,7 @@ function teacherView(el, ctx) {
     // Radiertaste des Stifts (Surface) oder gewählter Radierer.
     const erase = prefs.tool === "radierer" || (e.buttons & 32) !== 0 || e.button === 5;
     if (erase) {
-      current = { pointerId: e.pointerId, erase: true };
+      current = { pointerId: e.pointerId, type: e.pointerType, erase: true };
       eraseAt(e);
       return;
     }
@@ -734,7 +751,7 @@ function teacherView(el, ctx) {
       pts: point(e),
     };
     surface.apply({ op: "begin", stroke });
-    current = { pointerId: e.pointerId, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0 };
+    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0 };
     ctx.action("begin", stroke);
   });
 
@@ -766,8 +783,24 @@ function teacherView(el, ctx) {
     else if (!current.timer) current.timer = setTimeout(flush, 40);
   });
 
+  // Strich eines Fingers abbrechen, weil der Stift kommt (Handballen).
+  function abort() {
+    if (!current) return;
+    clearTimeout(current.timer);
+    if (!current.erase) {
+      const id = current.stroke.id;
+      flush();
+      ctx.action("end", { id });
+      surface.apply({ op: "end", id });
+      surface.apply({ op: "remove", ids: [id] });
+      ctx.action("erase", { ids: [id] });
+    }
+    current = null;
+  }
+
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
+    if (current.type === "pen") lastPen = Date.now();
     if (!current.erase) {
       flush();
       ctx.action("end", { id: current.stroke.id });
@@ -779,6 +812,19 @@ function teacherView(el, ctx) {
   box.addEventListener("pointercancel", end);
   // Kein Kontextmenü und keine Lupe beim langen Drücken (iPad).
   box.addEventListener("contextmenu", (e) => e.preventDefault());
+  // Safari: Berührungen auf der Fläche starten keine Gesten (Zoomen,
+  // Doppeltipp, Lupe). Liegt die Hand beim Schreiben neben der Fläche auf,
+  // darf auch dort kein Scrollen beginnen, sonst bricht Safari den Strich
+  // des Stifts ab.
+  const noGesture = (e) => {
+    if (e.cancelable) e.preventDefault();
+  };
+  box.addEventListener("touchstart", noGesture, { passive: false });
+  box.addEventListener("touchmove", noGesture, { passive: false });
+  const whileWriting = (e) => {
+    if (current?.type === "pen" && e.cancelable) e.preventDefault();
+  };
+  document.addEventListener("touchmove", whileWriting, { passive: false });
 
   function download() {
     const bg = getComputedStyle(box).getPropertyValue("--b-tile").trim() || "#ffffff";
@@ -812,6 +858,7 @@ function teacherView(el, ctx) {
       if (big) setBig(false);
       ro.disconnect();
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("touchmove", whileWriting);
       v0.destroy();
     },
   };
