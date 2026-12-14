@@ -1235,6 +1235,8 @@ body.page-board[data-bg] { background-attachment: fixed; }
 
 /* Groß zeichnen: Fläche über dem ganzen Bildschirm. */
 .wb-vollbild {
+  /* Aufliegende Hand neben der Fläche startet kein Zoomen oder Scrollen. */
+  touch-action: none;
   position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center;
   padding: .5rem; gap: .5rem; background: var(--b-bg); color: var(--fg);
 }

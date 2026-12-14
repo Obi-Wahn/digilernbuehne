@@ -257,6 +257,7 @@ function toolExtras(id) {
     upload: (file, opts) => uploadToolFile(id, file, opts),
     fitTile: (ratio) => fitTileTo(id, ratio),
     tile: () => tileShape(id),
+    toggleFull: () => stage.toggleFull(id),
   };
 }
 
@@ -269,7 +270,9 @@ function tileShape(id) {
   const body = isShown(id) ? content.querySelector(`.stage-slot[data-tool="${CSS.escape(id)}"] .tool-body`) : null;
   const w = body?.offsetWidth || 0;
   const hh = body?.offsetHeight || 0;
-  return { aspect: w > 20 && hh > 20 ? Math.round((w / hh) * 1000) / 1000 : 0, scheme, kachel };
+  const r = isShown(id) ? stage.layout?.rects[id] : null;
+  const full = !!r && r.x === 0 && r.y === 0 && r.w === 1 && r.h === 1;
+  return { aspect: w > 20 && hh > 20 ? Math.round((w / hh) * 1000) / 1000 : 0, scheme, kachel, full };
 }
 
 // Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch. art "download"

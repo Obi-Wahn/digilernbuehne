@@ -156,7 +156,7 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
 - Im normalen Zustand stehen nur Papier (`paper`), Form der Kachel (`aspect`, damit schmale Schülergeräte die Form kennen) und `big`: Schaltet die Lehrkraft „Bei allen Schülern groß zeigen“ ein (Aktion `big`), öffnet sich das Whiteboard auf allen Schülergeräten bildschirmfüllend. Tippt ein Schüler selbst auf „Groß“, schaltet der Browser zusätzlich ins echte Vollbild (Fullscreen API; das braucht ein Antippen, iPhones können es für Webseiten nicht, dort bleibt es bildschirmfüllend in der Seite). Schüler können es selbst schließen und mit dem Knopf „Groß“ wieder öffnen; das Gerät folgt nur dem Umschalten der Lehrkraft.
 - Farben sind Namen der CSS-Farbvariablen (`fg`, `rot`, `blau` …), damit die Striche zum Farbschema der Tafel passen.
 - Grenzen: 3000 Striche, 150 000 Punkte, 100 Schritte zum Rückgängigmachen. Alles nur im Arbeitsspeicher.
-- Im Browser zeichnet die Lehrkraft mit Pointer Events. Apple Pencil und Surface-Stift melden sich als `pen` mit Druckstärke; sobald ein Stift erkannt ist, zeichnet nur noch der Stift (Handballen). Die Radiertaste des Surface-Stifts radiert.
+- Im Browser zeichnet die Lehrkraft mit Pointer Events. Apple Pencil und Surface-Stift melden sich als `pen` mit Druckstärke; sobald ein Stift erkannt ist, zeichnet nur noch der Stift (Handballen). Der Stift hat immer Vorrang: Ein Strich, den ein Finger oder der Handballen gerade zieht, wird verworfen, sobald der Stift aufsetzt. Berührungen auf der Fläche und während eines Stiftstrichs auch daneben starten keine Gesten (Scrollen, Zoomen), weil Safari sonst den Stiftstrich abbricht. Die Radiertaste des Surface-Stifts radiert.
 
 ## Ein neues Werkzeug hinzufügen
 
