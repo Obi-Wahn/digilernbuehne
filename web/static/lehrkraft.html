@@ -23,6 +23,9 @@
     <div class="panel-head"><h1>Neue Tafel</h1><span data-farbschema-knopf></span></div>
     <p class="muted">Wartende Anzeigen zeigen Datum, Uhrzeit und einen dreistelligen Anzeigecode.
       Wähle die Anzeige in deinem Raum, dann erscheint die neue Tafel dort sofort.</p>
+    <label class="start-template" id="startTemplateRow" hidden>Unterrichtsvorlage
+      <select id="startTemplate"><option value="">ohne Vorlage (leere Tafel)</option></select>
+    </label>
     <ul id="displayList" class="room-list"></ul>
     <p class="row"><button id="newBoard" type="button">Neue Tafel ohne Anzeige anlegen</button></p>
     <p id="roomsError" class="error" role="alert"></p>
@@ -69,6 +72,8 @@
             </select>
             <button id="arrange" class="small" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
             <button id="bgButton" class="small" type="button" aria-expanded="false" aria-controls="bgPanel">Hintergrund</button>
+            <button id="tplButton" class="small" type="button" aria-expanded="false" aria-controls="tplPanel"
+              title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlagen</button>
             <div class="students-pop">
               <button id="toggleStudents" class="small students-btn" type="button" aria-expanded="false"
                 aria-controls="studentsPanel" title="Verbundene Schüler anzeigen"><span id="studentsIcon" class="students-icon" aria-hidden="true"></span><span id="studentCount">0</span><span class="visually-hidden"> Schüler verbunden</span></button>
@@ -146,6 +151,31 @@
     <p class="muted small-text">PNG, JPEG oder WebP bis 3 MB. Bitte keine Fotos von Personen.
       Das Bild bleibt nur im Arbeitsspeicher des Servers und ist mit „Tafel beenden“ gelöscht.</p>
     <p id="bgError" class="error small-text" role="alert"></p>
+  </section>
+  <section id="tplPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="tplTitle" hidden>
+    <h2 id="tplTitle">Unterrichtsvorlagen</h2>
+    <form id="tplSave" class="tpl-save">
+      <label class="bg-label" for="tplName">Diese Tafel als Vorlage speichern</label>
+      <div class="row tpl-save-row">
+        <input id="tplName" maxlength="60" placeholder="z. B. Mathe 7b Einstieg Brüche" autocomplete="off">
+        <button class="primary small" type="submit">Speichern</button>
+      </div>
+      <p id="tplReplaceRow" class="row tpl-replace" hidden>
+        <span class="small-text">Diesen Namen gibt es schon.</span>
+        <button id="tplReplace" class="small danger" type="button">Überschreiben</button>
+      </p>
+    </form>
+    <p class="bg-label">Gespeicherte Vorlagen</p>
+    <ul id="tplList" class="tpl-list"></ul>
+    <div class="row">
+      <label class="button small file-button">Vorlage aus Datei …
+        <input id="tplFile" class="visually-hidden" type="file" accept=".json,application/json">
+      </label>
+    </div>
+    <p class="muted small-text tpl-note">Gespeichert werden Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und
+      Einstellungen (z. B. Aufgabentext, Timer-Dauer, Fragen, Links, Whiteboard-Zeichnung). Nichts von Schülern, keine
+      hochgeladenen Bilder oder Dateien. Alle Lehrkräfte mit der PIN sehen die Vorlagen.</p>
+    <p id="tplError" class="error small-text" role="alert"></p>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
 </body>

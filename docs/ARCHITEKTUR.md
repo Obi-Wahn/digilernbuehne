@@ -169,6 +169,7 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
    - Methoden laufen unter der Sperre des Raums, eigene Mutexe sind also nicht nötig.
    - Hat ein Werkzeug viele kleine Änderungen in kurzer Zeit (wie das Whiteboard), erfüllt es zusätzlich `tools.Streamer` (siehe „Live-Nachrichten“).
    - Braucht ein Werkzeug die Liste der gerade verbundenen Schüler (wie Zufallsauswahl und Gruppen), erfüllt die Instanz zusätzlich `tools.StudentAware`. Der Raum ruft dann `SetStudents(liste)` beim Anlegen und bei jedem Beitritt und Verlassen auf. Eine gespeicherte Namensliste gibt es nicht.
+   - Lassen sich Einstellungen oder Inhalte des Werkzeugs als Unterrichtsvorlage speichern (Text, Fragen, Dauer, Darstellung), erfüllt die Instanz zusätzlich `tools.Templater`: `Template()` liefert, was gespeichert wird, `ApplyTemplate(daten)` übernimmt es in eine frische Instanz und prüft dabei alles wie `Handle` (am einfachsten über die eigenen Aktionen mit `tools.Teacher`). Nie etwas von Schülern, keine hochgeladenen Dateien und keine laufenden Zustände (Timer läuft, Abstimmung offen). Vorlagen liegen in der SQLite-Tabelle `vorlagen`; beim Laden ersetzt `room.ApplyTemplate` alle Werkzeuge mit `Templater`, Werkzeuge ohne behalten ihren Stand (z. B. Bilder).
 2. **In `main.go`** in `registry()` eintragen.
 3. **Browser-Teil** `web/static/tools/<id>.js`:
    ```js

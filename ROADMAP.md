@@ -19,7 +19,7 @@ Timer, Meldungen, Zufallsauswahl, Gruppen bilden, Arbeitsform und Ampel, Uhr, W�
 
 ### Unterricht
 
-- **Unterrichtsvorlagen:** eine B체hne mit Aufgaben, Links und Abstimmungsfragen speichern und mit einem Klick wieder starten. Gespeichert werden nur Materialien, keine Sch체lerdaten.
+- **Unterrichtsvorlagen erweitern:** auf Wunsch Bilder und Dateien mitspeichern (brauchen Platz auf dem Server).
 - **Whiteboard erweitern:** mehrere Seiten, Text und Formen, Zeichnen direkt an einer Touch-Tafel und auf Wunsch einzelne Sch체ler mitzeichnen lassen.
 - **Feedback und Stimmungsbarometer:** kurze R체ckmeldung am Ende der Stunde, auf der Tafel nur als Summe.
 - **Sch체lerbeitr채ge:** Texte oder Fotos von Sch체lerger채ten, die erst nach Freigabe der Lehrkraft auf der Tafel erscheinen.

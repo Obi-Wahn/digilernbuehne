@@ -207,3 +207,26 @@ type Live struct {
 type Streamer interface {
 	Stream(a Actor, action string, data json.RawMessage) (out Live, ok bool, err error)
 }
+
+// Templater können Werkzeuge implementieren, deren Einstellungen und Inhalte
+// sich in einer Unterrichtsvorlage speichern lassen, z. B. der Text einer
+// Aufgabe, die Fragen einer Abstimmung oder die Dauer des Timers.
+//
+// Eine Vorlage liegt dauerhaft in der Datenbank des Servers. Sie darf daher
+// nie etwas von Schülern enthalten (Namen, Stimmen, Wörter, Meldungen,
+// Gruppen) und keine hochgeladenen Dateien. Laufende Zustände (Timer läuft,
+// Abstimmung offen) gehören auch nicht hinein: Eine geladene Vorlage ist
+// vorbereitet, gestartet wird im Unterricht.
+type Templater interface {
+	// Template liefert, was gespeichert werden soll (wird als JSON
+	// gespeichert). nil heißt: nichts Besonderes, Standard beim Laden.
+	Template() any
+	// ApplyTemplate übernimmt eine gespeicherte Vorlage in eine frisch
+	// angelegte Instanz. Die Daten kommen aus der Datenbank oder aus einer
+	// hochgeladenen Datei und müssen wie bei Handle geprüft werden.
+	ApplyTemplate(data json.RawMessage) error
+}
+
+// Teacher ist die Lehrkraft als Absender, z. B. wenn ein Werkzeug eine
+// Vorlage über seine eigenen Aktionen (mit deren Prüfungen) übernimmt.
+var Teacher = Actor{Role: RoleTeacher}

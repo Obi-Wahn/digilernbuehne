@@ -171,6 +171,7 @@ function teacherView(el, ctx) {
     live,
   );
 
+  let lastDraft = "";
   return {
     update(v) {
       if (!v) return;
@@ -184,6 +185,13 @@ function teacherView(el, ctx) {
         if (!question.value) question.value = v.question;
         if (!answers.value) answers.value = v.options.join("\n");
       }
+      // Vorbereitete Frage aus einer Unterrichtsvorlage: ins Formular legen.
+      const draftKey = v.draft ? JSON.stringify(v.draft) : "";
+      if (!has && draftKey && draftKey !== lastDraft) {
+        question.value = v.draft.question || "";
+        answers.value = v.draft.options.join("\n");
+      }
+      lastDraft = draftKey;
       if (!has) return;
       const who = `${votesText(v.total)} · ${v.students === 1 ? "1 Schüler" : `${v.students || 0} Schüler`} verbunden`;
       status.textContent = `${v.open ? "Läuft" : "Beendet"} · ${who}`;
