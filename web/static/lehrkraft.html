@@ -78,6 +78,16 @@
                 <p class="students-note">Für Zufall und Gruppen. Namen sind frei gewählt und werden nicht gespeichert.</p>
               </section>
             </div>
+            <div class="help-pop">
+              <button id="toggleStageHelp" class="small help-btn" type="button" aria-expanded="false"
+                aria-controls="stageHelp" title="Bedienung der Bühne">?<span class="visually-hidden"> Bedienung der Bühne</span></button>
+              <section id="stageHelp" class="help-panel" aria-labelledby="stageHelpTitle" hidden>
+                <h2 id="stageHelpTitle">So geht die Bühne</h2>
+                <p>Werkzeuge aus der Leiste auf die Bühne ziehen. Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
+            Doppelklick schaltet auf ganze Bühne, ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
+            Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
+              </section>
+            </div>
           </header>
           <div class="stage-wrap">
           <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
@@ -89,9 +99,6 @@
             <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug aus der Leiste links auf die Bühne oder tippe es an.</p>
           </div>
           </div>
-          <p class="muted small-text stage-help">Werkzeuge aus der Leiste auf die Bühne ziehen. Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
-            Doppelklick schaltet auf ganze Bühne, ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
-            Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
         </section>
       </main>
     </div>

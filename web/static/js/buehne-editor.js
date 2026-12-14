@@ -95,15 +95,15 @@ export class StageEditor {
   }
 
   /**
-   * Bühne so groß wie möglich: ganz im Fenster sichtbar (Platz für den
-   * Hinweis darunter), aber mindestens 60 % der Fensterhöhe; dann scrollt
+   * Bühne so groß wie möglich: ganz im Fenster sichtbar (nur der Rand der
+   * Karte darunter), aber mindestens 60 % der Fensterhöhe; dann scrollt
    * die Seite lieber, als dass die Bühne schrumpft.
    */
   fit() {
     const { stage } = this.els;
     if (!this.layout || !stage.offsetParent) return;
     const top = stage.getBoundingClientRect().top + window.scrollY;
-    const free = Math.max(window.innerHeight * 0.6, window.innerHeight - top - 64);
+    const free = Math.max(window.innerHeight * 0.6, window.innerHeight - top - 20);
     stage.style.maxWidth = `${Math.floor(free * this.layout.aspect)}px`;
   }
 
