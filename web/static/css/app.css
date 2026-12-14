@@ -1288,3 +1288,5 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   top: calc(.5rem + env(safe-area-inset-top)); right: calc(.5rem + env(safe-area-inset-right));
 }
 .wb-schwebend .wb-knopf { background: var(--card); color: var(--fg); border-color: var(--line); opacity: .85; }
+.wb-vollbild .wb-papier { min-height: 2.5rem; background: transparent; color: var(--fg); border-color: var(--line); }
+.wb-vollbild .wb-papier option { color: initial; }
