@@ -80,7 +80,7 @@ Die Werkzeuge liegen auf der Tafel frei auf einer Fläche, der Bühne. Position 
 - „Aufräumen“ (`arrange`) legt alle angezeigten Werkzeuge einmal in Standardgröße ohne Überlappung neben- und untereinander.
 - Das Raster (grob 12 × 6, mittel 24 × 12, fein 48 × 24) ist ein- und ausschaltbar. Ist es an, rasten Position und Größe auf dem Server ein.
 - Die Reihenfolge in `shown` ist der Stapel: Das zuletzt verschobene Werkzeug liegt oben.
-- Tafel und Lehrkraft erhalten `room.layout` mit `grid`, `rects`, `aspect` und `screen`. Schüler erhalten kein Layout, und Layout-Änderungen werden nicht an Schülergeräte geschickt.
+- Alle Rollen erhalten `room.layout` mit `grid`, `rects`, `aspect` und `screen`. Tafel und Lehrkraft bekommen Layout-Änderungen sofort, Schülergeräte gebündelt nach 250 ms (`scheduleStudentsLocked`), weil beim Ziehen viele Nachrichten kommen. Ab 700 px Breite zeigt die Schüleransicht die Werkzeuge damit wie auf der Tafel, schmaler als eine Spalte in Lesereihenfolge.
 - Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`). Ein Klick auf ein Werkzeug öffnet daneben ein schwebendes Fenster mit seinen Einstellungen (dem Lehrkraft-Teil des Werkzeugs). Alle Lehrkraft-Teile bleiben dafür eingebunden, das Fenster zeigt nur das gewählte. Gruppen, Meldungen und Zufallsauswahl lassen sich auch einstellen, wenn sie nicht auf der Tafel liegen.
 
 Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schülergeräte freigeben (Raum-Aktion `students` mit `{"tool":"zufall","on":true}`). Dann zieht sie zum Beispiel einen Namen nur für sich, und nur der gezogene Schüler sieht „Du bist dran“. Schüler finden solche Werkzeuge direkt in `room.shown`, die Lehrkraft zusätzlich in `room.forStudents`. Die Tafel sieht davon nichts.
@@ -96,11 +96,11 @@ Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schül
 
 ### Hintergrund der Bühne
 
-Die Lehrkraft wählt eine Farbe (`dunkel`, `tafelgruen`, `blau`, `lila`, `hellgrau`, `weiss`, `sand`, `mint`) und optional ein Muster (`karo`, `linien`, `punkte`). Die Muster sind reines CSS, es gibt keine Bilddateien. Tafel und Lehrkraft erhalten `room.background` mit `color`, `pattern` und gegebenenfalls `image`, Schüler nichts.
+Die Lehrkraft wählt eine Farbe (`dunkel`, `tafelgruen`, `blau`, `lila`, `hellgrau`, `weiss`, `sand`, `mint`) und optional ein Muster (`karo`, `linien`, `punkte`). Die Muster sind reines CSS, es gibt keine Bilddateien. Alle Rollen erhalten `room.background` mit `color`, `pattern` und gegebenenfalls `image`. Die Schüleransicht nutzt ihn nur in der breiten Darstellung wie auf der Tafel.
 
 Statt Farbe und Muster kann die Lehrkraft ein mitgeliefertes Motiv wählen (`motif`), gruppiert nach Schule (`kreidetafel`, `schreibtisch`, `entdecken`, `heft`), Jahreszeiten (`fruehling`, `sommer`, `herbst`, `winter`) und Festen (`weihnachten`, `ostern`, `fasching`, `halloween`, `silvester`, `geburtstag`). Die Motive sind selbst gezeichnete SVG-Dateien in `web/static/hintergruende/` und werden mit der Programmdatei ausgeliefert, also auch offline. Jede Datei hat keine feste Größe: Verschachtelte `<svg>` mit `preserveAspectRatio` heften die Zeichnungen an Ecken und Ränder, sodass sie auf jedem Seitenverhältnis passen und die Mitte für die Werkzeuge frei bleibt. Ein Motiv ersetzt das Muster; welche Motive hell sind (dunkle Schrift außerhalb der Werkzeuge), steht in `BG_MOTIF_GROUPS` in `/js/buehne.js`.
 
-Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` hoch (nur mit Token, PNG, JPEG oder WebP bis 3 MB, geprüft am Dateiinhalt, Metadaten werden entfernt, siehe unten). Es liegt nur im Arbeitsspeicher des Raums und ist mit „Tafel beenden“ gelöscht. Tafel und Lehrkraft laden es über `GET /api/rooms/{code}/hintergrund?v=N`. Wer den Raumcode kennt, kann es abrufen, so wie die Tafel selbst.
+Ein eigenes Bild lädt die Lehrkraft mit `POST /api/rooms/{code}/hintergrund` hoch (nur mit Token, PNG, JPEG oder WebP bis 3 MB, geprüft am Dateiinhalt, Metadaten werden entfernt, siehe unten). Es liegt nur im Arbeitsspeicher des Raums und ist mit „Tafel beenden“ gelöscht. Tafel, Lehrkraft und Schülergeräte (in der breiten Darstellung) laden es über `GET /api/rooms/{code}/hintergrund?v=N`. Wer den Raumcode kennt, kann es abrufen, so wie die Tafel selbst.
 
 ```json
 {"type":"action","tool":"","action":"background","data":{"color":"tafelgruen","pattern":"karo"}}       // Lehrkraft

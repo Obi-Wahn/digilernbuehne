@@ -143,13 +143,60 @@ func (s *Server) routes() {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	// Nur eigene Ressourcen: keine CDNs, keine externen Schriften, kein Tracking.
-	host := r.Host
 	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "+
-		"connect-src 'self' ws://"+host+" wss://"+host+"; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		"connect-src "+connectSrc(r.Host)+"; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
 	s.mux.ServeHTTP(w, r)
+}
+
+// connectSrc erlaubt Verbindungen nur zum eigenen Server. 'self' deckt
+// ws:// und wss:// zum selben Host erst ab Safari 15.5 ab, deshalb steht der
+// Host zusätzlich ausdrücklich da. Er kommt aus dem Host-Header der Anfrage
+// und wird nur übernommen, wenn er wie ein Hostname oder eine IP-Adresse mit
+// optionalem Port aussieht. So kann ein gefälschter Header keine weiteren
+// Quellen oder Direktiven in die CSP schreiben.
+func connectSrc(host string) string {
+	if !cspHostOK(host) {
+		return "'self'"
+	}
+	return "'self' ws://" + host + " wss://" + host
+}
+
+func cspHostOK(host string) bool {
+	if host == "" || len(host) > 255 {
+		return false
+	}
+	name, port := host, ""
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		name, port = h, p
+		if port == "" {
+			return false
+		}
+		for _, c := range port {
+			if c < '0' || c > '9' {
+				return false
+			}
+		}
+	}
+	if port == "" && strings.HasPrefix(name, "[") && strings.HasSuffix(name, "]") {
+		name = name[1 : len(name)-1]
+	}
+	if strings.HasPrefix(host, "[") || strings.Contains(name, ":") {
+		// IPv6-Adresse, im Host-Header immer in eckigen Klammern.
+		return strings.HasPrefix(host, "[") && strings.Contains(name, ":") && net.ParseIP(name) != nil
+	}
+	if name == "" {
+		return false
+	}
+	for _, c := range name {
+		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '-'
+		if !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
