@@ -55,6 +55,11 @@ type instance struct {
 	done  map[string]bool // Geräte, die abgestimmt und den Raum verlassen haben
 
 	students int // Zahl der verbundenen Schüler (nur die Zahl, keine Namen)
+
+	// Vorbereitete Frage aus einer Unterrichtsvorlage: Sie steht nur im
+	// Formular der Lehrkraft, gestartet wird erst im Unterricht.
+	draftQuestion string
+	draftOptions  []string
 }
 
 func (in *instance) SetStudents(list []tools.Student) { in.students = len(list) }
@@ -196,6 +201,9 @@ func (in *instance) View(a tools.Actor) any {
 	case tools.RoleTeacher:
 		v["counts"] = counts
 		v["students"] = in.students
+		if len(in.draftOptions) > 0 {
+			v["draft"] = map[string]any{"question": in.draftQuestion, "options": in.draftOptions}
+		}
 	case tools.RoleStudent:
 		mine := -1
 		if o, ok := in.votes[a.ClientID]; ok {

@@ -133,6 +133,13 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/rooms/{code}/hintergrund", s.handleBackground)
 	s.mux.HandleFunc("POST /api/rooms/{code}/werkzeuge/{tool}", s.handleToolUpload)
 	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
+	s.mux.HandleFunc("GET /api/vorlagen", s.handleTemplates)
+	s.mux.HandleFunc("POST /api/vorlagen", s.handleSaveTemplate)
+	s.mux.HandleFunc("POST /api/vorlagen/import", s.handleImportTemplate)
+	s.mux.HandleFunc("POST /api/vorlagen/{id}/laden", s.handleApplyTemplate)
+	s.mux.HandleFunc("PUT /api/vorlagen/{id}/name", s.handleRenameTemplate)
+	s.mux.HandleFunc("DELETE /api/vorlagen/{id}", s.handleDeleteTemplate)
+	s.mux.HandleFunc("GET /api/vorlagen/{id}/datei", s.handleExportTemplate)
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
@@ -254,18 +261,46 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCreateRoom legt für die Lehrkraft eine neue Tafel (einen Raum) an.
-// Die Tafel-Ansicht öffnet sie anschließend per Link oder Raumcode.
+// Die Tafel-Ansicht öffnet sie anschließend per Link oder Raumcode. Mit
+// {"vorlage": id} startet die Tafel mit einer Unterrichtsvorlage.
 func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.Valid(bearer(r)) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
 		return
 	}
+	var p struct {
+		Vorlage int64 `json:"vorlage"`
+	}
+	if body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024)); err != nil || (len(body) > 0 && json.Unmarshal(body, &p) != nil) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
+		return
+	}
+	var tmpl *room.Template
+	if p.Vorlage > 0 {
+		_, t, err := s.loadTemplate(p.Vorlage)
+		if err != nil {
+			templateError(w, err)
+			return
+		}
+		tmpl = &t
+	}
 	rm := s.hub.Create()
-	writeJSON(w, http.StatusCreated, map[string]string{
+	out := map[string]any{
 		"code":     rm.Code,
 		"boardUrl": s.boardURL(r, rm.Code),
 		"joinUrl":  s.joinURL(r, rm.Code),
-	})
+	}
+	if tmpl != nil {
+		hints, err := rm.ApplyTemplate(*tmpl)
+		if err != nil {
+			hints = []string{err.Error()}
+		}
+		if hints == nil {
+			hints = []string{}
+		}
+		out["hinweise"] = hints
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 // handleEndRoom beendet eine Tafel. Die Anzeige zeigt danach wieder Datum

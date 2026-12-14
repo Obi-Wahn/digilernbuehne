@@ -524,6 +524,25 @@ body.page-board[data-bg] { background-attachment: fixed; }
 .file-button:hover { border-color: var(--accent); }
 .file-button:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
 .bg-image-row { margin-top: 0; }
+/* Unterrichtsvorlagen */
+.tpl-panel { width: min(30rem, calc(100vw - 16px)); }
+.tpl-save .bg-label { display: block; }
+.tpl-save-row { margin-top: 0; flex-wrap: nowrap; }
+.tpl-save-row input { flex: 1; min-width: 0; }
+.tpl-replace { margin-top: .4rem; }
+.tpl-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; max-height: 22rem; overflow-y: auto; }
+.tpl-item { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; padding: .45rem .6rem;
+  border: 1px solid var(--line); border-radius: 8px; }
+.tpl-info { flex: 1 1 12rem; min-width: 0; display: grid; }
+.tpl-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpl-info span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+.tpl-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+.tpl-rename { margin: 0; flex-wrap: nowrap; }
+.tpl-rename input { flex: 1; min-width: 0; }
+button.primary.armed { background: var(--help); border-color: var(--help); color: #fff; }
+.tpl-note { margin: .6rem 0 0; }
+.start-template { display: grid; gap: .3rem; margin: .75rem 0 0; font-weight: 600; }
+.start-template select { font-weight: normal; }
 @media (max-width: 700px) {
   .bg-panel { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; border-radius: var(--radius) var(--radius) 0 0; }
 }

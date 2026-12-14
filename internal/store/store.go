@@ -1,7 +1,7 @@
 // Package store kapselt die lokale SQLite-Datenbank.
 //
-// Bewusst wird hier wenig gespeichert: im Moment nur Einstellungen wie der
-// PIN-Hash der Lehrkraft. Schülerdaten landen nicht in der Datenbank, solange
+// Bewusst wird hier wenig gespeichert: Einstellungen wie der PIN-Hash der
+// Lehrkraft und Unterrichtsvorlagen. Schülerdaten landen nicht in der Datenbank, solange
 // eine Lehrkraft das nicht ausdrücklich will (z. B. später für Sitzpläne).
 package store
 
@@ -24,6 +24,15 @@ var migrations = []string{
 	`CREATE TABLE settings (
 		key   TEXT PRIMARY KEY,
 		value TEXT NOT NULL
+	)`,
+	// Unterrichtsvorlagen der Lehrkräfte (Aufbau einer Tafel, ohne
+	// Schülerdaten). tools sind die Werkzeuge auf der Tafel für die Übersicht.
+	`CREATE TABLE vorlagen (
+		id      INTEGER PRIMARY KEY AUTOINCREMENT,
+		name    TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		tools   TEXT NOT NULL DEFAULT '[]',
+		data    TEXT NOT NULL,
+		updated INTEGER NOT NULL
 	)`,
 }
 

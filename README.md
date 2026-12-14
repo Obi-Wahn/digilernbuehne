@@ -82,7 +82,8 @@ Zufallsauswahl und Gruppen nutzen nur die Namen der gerade verbundenen Schüler.
 
 ## Datenschutz
 
-- Es gibt keine Schülerkonten und keine gespeicherte Namensliste. Die Datenbank auf dem Server enthält nur die PIN (als Hash) und Einstellungen wie die Adresse der Schulapp-Zentrale.
+- Es gibt keine Schülerkonten und keine gespeicherte Namensliste. Die Datenbank auf dem Server enthält nur die PIN (als Hash), Einstellungen wie die Adresse der Schulapp-Zentrale und die Unterrichtsvorlagen der Lehrkräfte.
+- Unterrichtsvorlagen speichern nur den Aufbau der Tafel: Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und Einstellungen der Werkzeuge (z. B. Aufgabentext, Timer-Dauer, Fragen von Abstimmung und Wortwolke, Links, Whiteboard-Zeichnung der Lehrkraft). Nichts von Schülern (Namen, Stimmen, Wörter, Meldungen, Gruppen), keine hochgeladenen Bilder oder Dateien und kein eigenes Hintergrundbild. Alle Lehrkräfte mit der PIN sehen dieselben Vorlagen. Als Datei lassen sie sich auf einen anderen Server mitnehmen.
 - Die Tafel zeigt bei Meldungen nur Anzahlen. Namen sieht nur die Lehrkraft.
 - Abstimmung und Wortwolke sind anonym: Niemand sieht, wer wie abgestimmt oder welches Wort geschickt hat, auch die Lehrkraft nicht. Der Server merkt sich nur im Arbeitsspeicher, welches Gerät (zufällige Kennung, kein Name) schon abgestimmt bzw. wie viele Wörter geschickt hat. Verlässt ein Schüler den Raum, bleibt seine Stimme in der Zählung, die Zuordnung zum Gerät wird gelöscht.
 - Whiteboard-Striche liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht. „Als Bild speichern“ entsteht im Browser der Lehrkraft.
