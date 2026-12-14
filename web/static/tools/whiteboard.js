@@ -450,7 +450,9 @@ function studentView(el, ctx) {
     big = on;
     if (on) {
       // Farben wie die Kachel: Farbschema der Bühne, sonst des Geräts.
-      overlay.dataset.tafel = el.closest("[data-tafel]")?.dataset.tafel || farbschema();
+      const buehne = el.closest("[data-tafel]");
+      overlay.dataset.tafel = buehne?.dataset.tafel || farbschema();
+      overlay.dataset.kachel = buehne?.dataset.kachel || "";
       surface.fixedAspect = aspect;
       overlay.prepend(box);
       document.body.append(overlay);
