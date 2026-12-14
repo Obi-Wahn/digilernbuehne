@@ -105,6 +105,7 @@ type instance struct {
 	points  int
 	paper   string
 	aspect  float64 // Breite/Höhe der Kachel, damit schmale Schülergeräte die Form kennen
+	big     bool    // auf Schülergeräten bildschirmfüllend zeigen
 
 	undo, redo []entry
 }
@@ -119,6 +120,7 @@ type payload struct {
 	Pts   []int    `json:"pts"`
 	Paper string   `json:"paper"`
 	Value float64  `json:"value"`
+	On    bool     `json:"on"`
 }
 
 func parse(data json.RawMessage) (payload, error) {
@@ -388,6 +390,8 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 			return errors.New("ungültiges Seitenverhältnis")
 		}
 		in.aspect = math.Round(p.Value*100) / 100
+	case "big":
+		in.big = p.On
 	default:
 		return tools.ErrUnknownAction(action)
 	}
@@ -396,7 +400,7 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 
 // View enthält nur die Einstellungen; die Striche kommen live (siehe Stream).
 func (in *instance) View(a tools.Actor) any {
-	return map[string]any{"paper": in.paper, "aspect": in.aspect, "width": Width}
+	return map[string]any{"paper": in.paper, "aspect": in.aspect, "width": Width, "big": in.big}
 }
 
 // Leave: Schüler hinterlassen keine Daten.
