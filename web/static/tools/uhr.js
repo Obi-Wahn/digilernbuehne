@@ -1,5 +1,5 @@
 // Frontend der Uhr. Die analoge Uhr ist selbst als SVG gezeichnet.
-import { h, serverNow } from "/js/client.js";
+import { abschnitt, h, serverNow } from "/js/client.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
@@ -45,7 +45,10 @@ export function mount(el, role, ctx) {
   let analogBox;
   if (role === "lehrkraft") {
     analogBox = h("input", { type: "checkbox", onchange: (e) => ctx.action("analog", { on: e.target.checked }) });
-    el.append(h("label", { class: "inline" }, analogBox, " Analoge Uhr zeigen"));
+    // Nur Darstellung: gleich offen, mit der Uhr als Vorschau.
+    const darstellung = abschnitt("darstellung", ...el.childNodes, h("label", { class: "inline" }, analogBox, " Analoge Uhr zeigen"));
+    darstellung.open = true;
+    el.append(darstellung);
   }
 
   function tick() {

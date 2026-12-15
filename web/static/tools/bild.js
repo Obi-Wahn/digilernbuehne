@@ -6,7 +6,7 @@
 // PDFs wandelt die Lehrkraft-Ansicht mit PDF.js in Seitenbilder um (js/pdf.js).
 // Auf Wunsch wird das Original-PDF zusätzlich verteilt: Die Tafel zeigt dann
 // nur einen Hinweis, die Schülergeräte bekommen es zum Herunterladen.
-import { h, toolFileUrl } from "/js/client.js";
+import { abschnitt, fuss, h, kurz, toolFileUrl } from "/js/client.js";
 import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
 import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
@@ -101,13 +101,17 @@ function teacherView(el, ctx) {
   });
   const fitTile = h("button", { type: "button", onclick: fit }, "Kachel ans Bild anpassen");
   const fitRow = h("div", { class: "bild-darstellung" },
-    h("p", { class: "bild-ueberschrift" }, "Darstellung"),
     ...fitRadios.map((r) => r.label),
     fitTile,
   );
-  const note = h("p", { class: "muted bild-hinweis" },
-    "Die Bilder bleiben nur, bis die Tafel beendet wird. Aufnahmeort, Kameradaten und Kommentare werden beim Hochladen entfernt. PDF-Seiten werden in diesem Browser zu Bildern umgewandelt, ohne die Angaben des PDFs (z. B. Autor).");
-  el.append(drop, pdfBox, status, list, nav, fitRow, downloadBox, note);
+  const bedienen = abschnitt("bedienen", nav);
+  const darstellung = abschnitt("darstellung", fitRow);
+  el.append(
+    abschnitt("inhalt", drop, pdfBox, status, list, downloadBox),
+    bedienen,
+    darstellung,
+    fuss({ datenschutz: "Die Bilder bleiben nur, bis die Tafel beendet wird. Aufnahmeort, Kameradaten und Kommentare werden beim Hochladen entfernt. PDF-Seiten werden in diesem Browser zu Bildern umgewandelt, ohne die Angaben des PDFs (z. B. Autor)." }),
+  );
 
   function closePdf() {
     pdfDoc?.close();
@@ -266,11 +270,12 @@ function teacherView(el, ctx) {
       }),
     );
     list.hidden = imgs.length === 0;
-    nav.hidden = imgs.length === 0;
+    bedienen.hidden = imgs.length === 0;
     prev.disabled = next.disabled = imgs.length < 2;
     hide.disabled = !view.current;
     fitTile.disabled = !view.current || !ctx.fitTile;
     for (const r of fitRadios) r.input.checked = r.key === (view.fit || "ganz");
+    kurz(darstellung, view.fit === "fuellen" ? "Kachel füllen" : "Ganzes Bild");
     pick.disabled = imgs.length >= (view.max || 30) || !!pdfDoc;
     pick.title = pick.disabled ? "Höchstens so viele Bilder; bitte erst eins löschen." : "";
   }

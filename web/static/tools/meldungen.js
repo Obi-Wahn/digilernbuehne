@@ -1,6 +1,6 @@
 // Frontend des Meldungen-Werkzeugs.
 // Tafel: nur Anzahlen. Lehrkraft: Liste mit Namen. Schüler: eigene Meldung.
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h } from "/js/client.js";
 
 const LABELS = { fertig: "Ich bin fertig", hilfe: "Ich brauche Hilfe" };
 
@@ -27,7 +27,13 @@ export function mount(el, role, ctx) {
   if (role === "lehrkraft") {
     const list = h("ul", { class: "entries" });
     const empty = h("p", { class: "muted" }, "Keine Meldungen.");
-    el.append(empty, list, h("div", { class: "row" }, h("button", { onclick: () => ctx.action("clearAll") }, "Alle löschen")));
+    el.append(
+      abschnitt("bedienen", empty, list),
+      fuss({
+        datenschutz: "Meldungen und Namen liegen nur im Arbeitsspeicher. Die Tafel zeigt nur Anzahlen, keine Namen.",
+        rechts: [h("button", { class: "danger", onclick: () => ctx.action("clearAll") }, "Alles löschen")],
+      }),
+    );
     return {
       update(v) {
         const entries = v?.entries ?? [];

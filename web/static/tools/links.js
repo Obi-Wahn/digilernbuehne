@@ -2,7 +2,7 @@
 // als Liste, mit QR-Codes oder einen Link groß, Schüler tippen sie an.
 // Es wird nichts von den verlinkten Seiten geladen (keine Vorschau, keine
 // Favicons). Die QR-Codes kommen als Bild vom eigenen Server.
-import { h } from "/js/client.js";
+import { abschnitt, h, kurz } from "/js/client.js";
 
 const STYLES = [
   ["liste", "Liste"],
@@ -203,15 +203,17 @@ function teacherView(el, ctx) {
       h("p", { class: "small-text muted" }, "Ohne Angabe wird https:// ergänzt. Für Apps im Schulnetz ohne Verschlüsselung http:// davor schreiben."),
       h("div", { class: "row" }, submit, cancel),
     ),
-    h("div", { class: "row" }, h("label", { class: "inline" }, "Tafel zeigt ", style)),
     list,
   );
+  const darstellung = abschnitt("darstellung", h("label", { class: "inline" }, "Auf der Tafel ", style));
+  el.replaceChildren(abschnitt("inhalt", ...el.childNodes), darstellung);
 
   return {
     update(v) {
       if (!v) return;
       view = v;
       style.value = v.style;
+      kurz(darstellung, style.selectedOptions[0]?.textContent || "");
       if (editing && !v.links.some((l) => l.id === editing)) stopEdit();
       render();
     },

@@ -1,7 +1,7 @@
 // Frontend der anonymen Abstimmung. Die Lehrkraft stellt Frage und
 // Antworten, Schüler tippen eine Antwort an, die Tafel zeigt Balken.
 // Wer wie abgestimmt hat, kommt nie beim Browser an (nur die eigene Stimme).
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h } from "/js/client.js";
 
 // Vorlagen für häufige Abstimmungen.
 const VORLAGEN = [
@@ -160,15 +160,23 @@ function teacherView(el, ctx) {
   live.append(
     status, results,
     h("label", { class: "inline" }, reveal, " Ergebnis auf Tafel und Schülergeräten zeigen"),
-    h("div", { class: "row" }, openBtn, resetBtn, clearBtn),
+    h("div", { class: "row" }, openBtn, resetBtn),
   );
+  const bedienen = abschnitt("bedienen", live);
+  const foot = fuss({
+    datenschutz: "Die Abstimmung ist anonym: Niemand sieht, wer was gewählt hat. Die Stimmen liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht.",
+    rechts: [clearBtn],
+  });
 
   el.append(
-    h("form", { class: "abst-form", onsubmit: start },
-      question, answers, templates, problem, confirmRestartRow,
-      h("div", { class: "row" }, startBtn),
+    abschnitt("inhalt",
+      h("form", { class: "abst-form", onsubmit: start },
+        question, answers, templates, problem, confirmRestartRow,
+        h("div", { class: "row" }, startBtn),
+      ),
     ),
-    live,
+    bedienen,
+    foot,
   );
 
   let lastDraft = "";
@@ -178,7 +186,8 @@ function teacherView(el, ctx) {
       const fresh = !view.options?.length && v.options?.length;
       view = v;
       const has = (v.options || []).length > 0;
-      live.hidden = !has;
+      bedienen.hidden = !has;
+      clearBtn.hidden = !has;
       startBtn.textContent = has ? "Neu starten" : "Abstimmung starten";
       // Eingaben nur füllen, wenn sie leer sind (sonst stört es beim Tippen).
       if (has && (fresh || (!answers.value && document.activeElement !== answers))) {

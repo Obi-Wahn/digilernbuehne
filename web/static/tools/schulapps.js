@@ -2,7 +2,7 @@
 // Symbol und Namen. Ein Klick öffnet die App in einem neuen Tab, es wird
 // nichts eingebettet. Die Liste holt der Server von der Zentrale; Symbole
 // und Namen kommen von dort (meist Emojis, als Text dargestellt).
-import { h } from "/js/client.js";
+import { abschnitt, h, kurz } from "/js/client.js";
 
 /** Ersatzsymbol, wenn die Zentrale keins liefert: der Anfangsbuchstabe. */
 function symbolOf(app) {
@@ -104,39 +104,29 @@ function tilesView(el, role) {
 }
 
 function teacherView(el, ctx) {
-  const address = h("input", {
-    placeholder: "z. B. zentrale.local oder 192.168.1.20:8000", maxlength: "300",
-    "aria-label": "Adresse der Zentrale", autocapitalize: "off", spellcheck: "false", inputmode: "url",
-  });
-  const save = h("button", { class: "primary", type: "submit" }, "Verbinden");
+  // Die Adresse der Zentrale gilt für alle Tafeln und steht deshalb in den
+  // Einstellungen der Schule (Menü „Tafel“); hier nur der Stand.
   const status = h("p", { class: "schulapps-status small-text", role: "status" });
   const refresh = h("button", { type: "button", class: "small ghost", onclick: () => ctx.action("refresh") }, "Neu laden");
+  const change = h("button", { type: "button", class: "small", onclick: () => ctx.openSchool?.() }, "Adresse der Zentrale …");
   const compact = h("input", { type: "checkbox", onchange: (e) => ctx.action("compact", { on: e.target.checked }) });
   const list = h("ul", { class: "schulapps-verwaltung" });
-  let typing = false;
-  address.addEventListener("input", () => (typing = true));
+  const darstellung = abschnitt("darstellung", h("label", { class: "inline" }, compact, " Nur Symbole zeigen (ohne Namen)"));
 
   el.append(
-    h("form", { class: "schulapps-form", onsubmit: (e) => {
-      e.preventDefault();
-      typing = false;
-      ctx.action("address", { address: address.value });
-    } },
-    h("label", { class: "small-text" }, "Adresse der Zentrale im Schulnetz"),
-    h("div", { class: "row" }, address, save),
-    h("p", { class: "small-text muted" }, "Ohne Angabe gelten http:// und Port 8000. Die Adresse gilt für alle Tafeln dieses Servers."),
+    abschnitt("inhalt",
+      h("div", { class: "row" }, status, refresh, change),
+      list,
     ),
-    h("div", { class: "row" }, status, refresh),
-    h("label", { class: "inline" }, compact, " Nur Symbole zeigen (ohne Namen)"),
-    list,
+    darstellung,
   );
 
   return {
     update(v) {
       if (!v) return;
       const st = v.status || {};
-      if (!typing && document.activeElement !== address) address.value = st.address || "";
       compact.checked = !!v.compact;
+      kurz(darstellung, v.compact ? "nur Symbole" : "Symbole und Namen");
       refresh.hidden = !st.address;
       status.classList.toggle("fehler", !!st.error);
       if (!st.address) status.textContent = "Noch keine Zentrale eingetragen.";

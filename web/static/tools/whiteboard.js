@@ -577,6 +577,11 @@ const ICONS = {
   zu: ["M6 6l12 12", "M18 6L6 18"],
   speichern: ["M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M4.5 16.5v2.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-2.5"],
   tafel: ["M3 5h18v12H3z", "M7 9l-2 2 2 2", "M17 9l2 2-2 2", "M9 21h6M12 17v4"],
+  // Zahnrad: acht Zacken und ein Loch in der Mitte.
+  einstellungen: [
+    "M10.1 5.1L10.4 2.6L13.6 2.6L13.9 5.1L15.5 5.7L17.5 4.2L19.8 6.5L18.3 8.5L18.9 10.1L21.4 10.4L21.4 13.6L18.9 13.9L18.3 15.5L19.8 17.5L17.5 19.8L15.5 18.3L13.9 18.9L13.6 21.4L10.4 21.4L10.1 18.9L8.5 18.3L6.5 19.8L4.2 17.5L5.7 15.5L5.1 13.9L2.6 13.6L2.6 10.4L5.1 10.1L5.7 8.5L4.2 6.5L6.5 4.2L8.5 5.7z",
+    "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
+  ],
 };
 
 function teacherView(el, ctx) {
@@ -601,38 +606,61 @@ function teacherView(el, ctx) {
   const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => ctx.action("redo") }, icon(ICONS.redo));
   const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Groß zeichnen", "aria-label": "Groß zeichnen", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Groß zeichnen"));
   // Kachel über die ganze Tafel und zurück (wie Doppelklick auf der Bühne).
-  const fillBtn = h("button", { type: "button", class: "wb-knopf wb-fuellen", title: "Auf der Tafel bildfüllend", "aria-label": "Auf der Tafel bildfüllend", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, icon(ICONS.tafel), h("span", { class: "wb-gross-text" }, "Tafel füllen"));
+  const fillBtn = h("button", { type: "button", class: "small wb-fuellen", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, "Tafel füllen");
   fillBtn.hidden = true;
+  const menuBtn = h("button", { type: "button", class: "wb-knopf wb-menue-knopf", title: "Einstellungen", "aria-label": "Einstellungen",
+    "aria-haspopup": "true", "aria-expanded": "false", onclick: (e) => (e.stopPropagation(), setMenu(menu.hidden)) }, icon(ICONS.einstellungen));
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe" }, ...tools),
     colorGroup,
     h("div", { class: "wb-gruppe" }, ...sizeBtns),
     h("div", { class: "wb-gruppe" }, undo, redo),
-    h("div", { class: "wb-gruppe wb-rechts" }, fillBtn, bigBtn),
+    h("div", { class: "wb-gruppe wb-rechts" }, menuBtn, bigBtn),
   );
 
-  // --- Einstellungen unter der Fläche ---
+  // --- Einstellungen im Menü (⚙) ---
+  // Beim Whiteboard liegt die Hand beim Schreiben auf der unteren Hälfte.
+  // Deshalb steht unter der Fläche nichts: Alles Weitere öffnet das
+  // Zahnrad oben in einem Menü über der Fläche, auch beim großen Zeichnen.
   const paper = h("select", { "aria-label": "Papier", onchange: () => ctx.action("paper", { paper: paper.value }) },
     ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
   const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
-  const savePng = h("button", { type: "button", class: "ghost", onclick: download }, "Als Bild speichern");
-  const clear = h("button", { type: "button", class: "ghost danger", onclick: () => ctx.action("clear") }, "Alles löschen");
+  const savePng = h("button", { type: "button", class: "small", onclick: download }, "Als Bild speichern");
+  const clear = h("button", { type: "button", class: "small danger", onclick: () => ctx.action("clear") }, "Alles löschen");
   const hint = h("p", { class: "small-text muted wb-hinweis" });
-
-  const drawing = h("div", { class: "wb-zeichnen" }, bar, box);
-  el.append(
-    drawing,
-    h("div", { class: "row wb-einstellungen" },
-      h("label", { class: "inline" }, "Papier ", paper),
+  const teil = (art, titel, ...kinder) =>
+    h("div", { class: "wb-menue-teil", "data-ab": art }, h("p", { class: "wb-menue-titel" }, titel), h("div", { class: "ab-body" }, ...kinder));
+  const menu = h("div", { class: "wb-menue", role: "dialog", "aria-label": "Einstellungen des Whiteboards", hidden: true },
+    teil("darstellung", "Darstellung",
+      h("div", { class: "row" }, h("label", { class: "inline" }, "Papier ", paper), fillBtn),
+    ),
+    teil("zeichnen", "Zeichnen",
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
+      hint,
+    ),
+    teil("schueler", "Schülergeräte",
       h("label", { class: "inline", title: "Das Whiteboard füllt bei allen Schülern den Bildschirm. Schließen kann jeder selbst, mit „Groß“ geht es wieder auf." }, studentsBig, " Bei allen Schülern groß zeigen"),
       h("label", { class: "inline", title: "Schüler bekommen einen Knopf, mit dem sie das Whiteboard als Bild speichern können." }, studentsSave, " Schüler dürfen als Bild speichern"),
     ),
-    hint,
-    h("div", { class: "row" }, savePng, clear),
+    h("div", { class: "ab-fuss" }, savePng, h("span", { class: "spacer" }), clear),
   );
+  function setMenu(on) {
+    menu.hidden = !on;
+    menuBtn.classList.toggle("aktiv", on);
+    menuBtn.setAttribute("aria-expanded", String(on));
+  }
+  // Ein Tipp neben das Menü schließt es.
+  function outside(e) {
+    if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+  }
+  document.addEventListener("pointerdown", outside, true);
+
+  // Das Menü hängt am Zahnrad und liegt über der Fläche.
+  menuBtn.parentNode.append(menu);
+  const drawing = h("div", { class: "wb-zeichnen" }, bar, box);
+  el.append(drawing);
 
   function setPref(k, v) {
     prefs[k] = v;
@@ -659,8 +687,9 @@ function teacherView(el, ctx) {
     const a = t?.aspect || view?.aspect || 1.6;
     if (t?.scheme) box.dataset.tafel = colorGroup.dataset.tafel = t.scheme;
     fillBtn.hidden = !t?.aspect || !ctx.toggleFull;
-    fillBtn.classList.toggle("aktiv", !!t?.full);
+    fillBtn.classList.toggle("active", !!t?.full);
     fillBtn.setAttribute("aria-pressed", String(!!t?.full));
+    fillBtn.textContent = t?.full ? "Vorherige Größe" : "Tafel füllen";
     fillBtn.title = t?.full ? "Wieder die vorherige Größe auf der Tafel" : "Auf der Tafel bildfüllend";
     if (t) box.dataset.kachel = colorGroup.dataset.kachel = t.kachel || "";
     surface.refreshColors();
@@ -677,14 +706,6 @@ function teacherView(el, ctx) {
   let big = false;
   const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard groß" });
   const doneBtn = h("button", { type: "button", class: "wb-knopf primary", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", {}, "Fertig"));
-  // In der Großansicht liegen Papier und Speichern in der Leiste, weil die
-  // Einstellungen darunter verdeckt sind.
-  const bigPaper = h("select", { class: "wb-papier", title: "Papier", "aria-label": "Papier", onchange: () => {
-    paper.value = bigPaper.value;
-    ctx.action("paper", { paper: bigPaper.value });
-  } }, ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
-  const bigSave = h("button", { type: "button", class: "wb-knopf", title: "Als Bild speichern", "aria-label": "Als Bild speichern", onclick: () => download() }, icon(ICONS.speichern));
-  const bigExtras = h("div", { class: "wb-gruppe" }, bigPaper, bigSave);
   function layoutBig() {
     const barH = bar.getBoundingClientRect().height + 16;
     const aw = window.innerWidth - 16;
@@ -699,8 +720,6 @@ function teacherView(el, ctx) {
       overlay.dataset.tafel = box.dataset.tafel || "dunkel";
       overlay.dataset.kachel = box.dataset.kachel || "";
       overlay.append(drawing);
-      bigPaper.value = paper.value;
-      bar.querySelector(".wb-rechts").before(bigExtras);
       bar.querySelector(".wb-rechts").append(doneBtn);
       bigBtn.hidden = true;
       document.body.append(overlay);
@@ -711,7 +730,6 @@ function teacherView(el, ctx) {
       window.removeEventListener("resize", layoutBig);
       box.style.width = box.style.height = "";
       doneBtn.remove();
-      bigExtras.remove();
       bigBtn.hidden = false;
       el.prepend(drawing);
       overlay.remove();
@@ -721,7 +739,8 @@ function teacherView(el, ctx) {
   function onKey(e) {
     if (!big && !el.contains(document.activeElement)) return;
     const mod = e.ctrlKey || e.metaKey;
-    if (big && e.key === "Escape") setBig(false);
+    if (e.key === "Escape" && !menu.hidden) setMenu(false);
+    else if (big && e.key === "Escape") setBig(false);
     else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) ctx.action("undo");
     else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) ctx.action("redo");
     else return;
@@ -894,7 +913,6 @@ function teacherView(el, ctx) {
       v0.update(v);
       el.style.setProperty("--wb-aspect", String(aspect));
       if (document.activeElement !== paper) paper.value = v.paper || "";
-      if (document.activeElement !== bigPaper) bigPaper.value = v.paper || "";
       studentsBig.checked = !!v.big;
       studentsSave.checked = v.save !== false;
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
@@ -905,6 +923,7 @@ function teacherView(el, ctx) {
       if (big) setBig(false);
       ro.disconnect();
       document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("touchmove", whileWriting);
       v0.destroy();
     },

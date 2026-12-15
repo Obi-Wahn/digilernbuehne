@@ -1,6 +1,6 @@
 // Frontend von „Gruppen bilden“. Jede Gruppe hat eine Nummer und eine
 // Farbe, damit Kinder ihre Gruppe auch auf dem eigenen Gerät schnell finden.
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h } from "/js/client.js";
 
 const COLORS = ["#2563eb", "#dc2626", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#4d7c0f"];
 export const groupColor = (nr) => COLORS[(nr - 1) % COLORS.length];
@@ -42,15 +42,20 @@ export function mount(el, role, ctx) {
     const info = h("p", { class: "muted small-text" });
     const late = h("div", { class: "row late" });
     const list = h("ol", { class: "gruppen-list compact" });
-    const clearBtn = h("button", { class: "small ghost", onclick: () => ctx.action("clear") }, "Gruppen auflösen");
+    const clearBtn = h("button", { class: "danger", onclick: () => ctx.action("clear") }, "Gruppen auflösen");
     el.append(
-      h("form", { class: "row", onsubmit: (e) => (e.preventDefault(), make()) },
-        by, n, h("button", { class: "primary", type: "submit" }, "Gruppen bilden"),
+      abschnitt("bedienen",
+        h("form", { class: "row", onsubmit: (e) => (e.preventDefault(), make()) },
+          by, n, h("button", { class: "primary", type: "submit" }, "Gruppen bilden"),
+        ),
+        info,
+        late,
+        list,
       ),
-      info,
-      late,
-      list,
-      h("div", { class: "row" }, clearBtn),
+      fuss({
+        datenschutz: "Die Gruppen entstehen nur aus den gerade verbundenen Schülern. Es wird keine Namensliste gespeichert; jedes Gerät sieht nur seine eigene Gruppe.",
+        rechts: [clearBtn],
+      }),
     );
     return {
       update(v) {

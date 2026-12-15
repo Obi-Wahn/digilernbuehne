@@ -1,6 +1,6 @@
 // Frontend der Zufallsauswahl. Gezogen wird auf dem Server aus den gerade
 // verbundenen Schülern. Schüler sehen nur, ob sie selbst dran sind.
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h } from "/js/client.js";
 import { ping } from "/js/klang.js";
 
 const SUSPENSE_MS = 1200;
@@ -54,15 +54,20 @@ export function mount(el, role, ctx) {
     const noRepeat = h("input", { type: "checkbox", onchange: (e) => ctx.action("options", { noRepeat: e.target.checked }) });
     const history = h("ol", { class: "zufall-history" });
     el.append(
-      h("div", { class: "row" },
-        h("button", { class: "primary big", onclick: () => ctx.action("pick") }, "Namen ziehen"),
-        h("button", { onclick: () => ctx.action("clear") }, "Ausblenden"),
+      abschnitt("bedienen",
+        h("div", { class: "row" },
+          h("button", { class: "primary big", onclick: () => ctx.action("pick") }, "Namen ziehen"),
+          h("button", { onclick: () => ctx.action("clear") }, "Ausblenden"),
+        ),
+        current,
+        info,
+        h("div", { class: "row" },
+          h("label", { class: "inline" }, noRepeat, " Jeder nur einmal pro Runde"),
+          h("button", { class: "small ghost", onclick: () => ctx.action("reset") }, "Neue Runde"),
+        ),
+        h("details", {}, h("summary", {}, "Zuletzt gezogen"), history),
       ),
-      current,
-      info,
-      h("label", { class: "inline" }, noRepeat, " Jeder nur einmal pro Runde"),
-      h("div", { class: "row" }, h("button", { class: "small ghost", onclick: () => ctx.action("reset") }, "Neue Runde")),
-      h("details", {}, h("summary", {}, "Zuletzt gezogen"), history),
+      fuss({ datenschutz: "Gezogen wird nur aus den gerade verbundenen Schülern. Es wird keine Namensliste gespeichert; die Tafel zeigt nur den gezogenen Namen." }),
     );
     return {
       update(v) {

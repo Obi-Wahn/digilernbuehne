@@ -277,3 +277,53 @@ export function formatDuration(ms) {
   const pad = (n) => String(n).padStart(2, "0");
   return hh > 0 ? `${hh}:${pad(mm)}:${pad(ss)}` : `${mm}:${pad(ss)}`;
 }
+
+// ---- Abschnitte der Werkzeug-Einstellungen (Lehrkraft) ----
+//
+// Jedes Werkzeugfenster ist gleich aufgebaut: Inhalt, Bedienen, Darstellung,
+// Schülergeräte und ein Fuß mit Datenschutz-Hinweis und Löschknöpfen. Fehlt
+// einem Werkzeug ein Teil, entfällt er. Die Lehrkraft-Seite legt die
+// Kachelfarbe ans Ende von „Darstellung“ und merkt sich, welche Abschnitte
+// offen sind.
+
+/** Titel und ob ein Abschnitt anfangs offen ist, je Art. */
+export const ABSCHNITTE = {
+  inhalt: ["Inhalt", true],
+  bedienen: ["Bedienen", true],
+  darstellung: ["Darstellung", false],
+  schueler: ["Schülergeräte", false],
+};
+
+/**
+ * Ein aufklappbarer Abschnitt der Art art (siehe ABSCHNITTE). Kinder, die
+ * null sind, fallen weg. Die Kurzfassung rechts im Kopf setzt kurz().
+ */
+export function abschnitt(art, ...kinder) {
+  const [titel, offen] = ABSCHNITTE[art] || [art, true];
+  return h("details", { class: "ab", "data-ab": art, open: offen },
+    h("summary", {}, h("span", { class: "ab-titel" }, titel), h("span", { class: "ab-kurz" })),
+    h("div", { class: "ab-body" }, ...kinder),
+  );
+}
+
+/** Setzt die Kurzfassung eines Abschnitts (z. B. „Kreis · Gong an“). */
+export function kurz(ab, text) {
+  const el = ab?.querySelector(":scope > summary .ab-kurz");
+  if (el) el.textContent = text || "";
+}
+
+/**
+ * Fuß eines Werkzeugfensters: links ein aufklappbarer Datenschutz-Hinweis
+ * (Text oder null), rechts Knöpfe (meist rote Löschknöpfe), davor weitere
+ * Knöpfe links.
+ */
+export function fuss({ datenschutz = null, links = [], rechts = [] } = {}) {
+  const teile = [];
+  if (datenschutz) {
+    teile.push(h("details", { class: "ab-datenschutz" },
+      h("summary", { class: "small-text" }, "Datenschutz"),
+      h("p", { class: "small-text muted" }, datenschutz)));
+  }
+  teile.push(...links, h("span", { class: "spacer" }), ...rechts);
+  return h("div", { class: "ab-fuss" }, ...teile);
+}

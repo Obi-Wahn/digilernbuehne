@@ -46,10 +46,39 @@
       <span id="boardState" class="pill"></span>
       <span id="status" class="status"></span>
       <span class="spacer"></span>
+      <div class="students-pop">
+        <button id="toggleStudents" class="small students-btn" type="button" aria-expanded="false"
+          aria-controls="studentsPanel" title="Verbundene Schüler anzeigen"><span id="studentsIcon" class="students-icon" aria-hidden="true"></span><span id="studentCount">0</span><span class="visually-hidden"> Schüler verbunden</span></button>
+        <section id="studentsPanel" class="students-panel" aria-labelledby="studentsTitle" hidden>
+          <h2 id="studentsTitle">Verbunden</h2>
+          <ul id="studentList" class="student-list"></ul>
+          <p class="students-note">Für Zufall und Gruppen. Namen sind frei gewählt und werden nicht gespeichert.</p>
+        </section>
+      </div>
+      <div class="help-pop">
+        <button id="toggleStageHelp" class="small help-btn" type="button" aria-expanded="false"
+          aria-controls="stageHelp" title="Bedienung der Bühne">?<span class="visually-hidden"> Bedienung der Bühne</span></button>
+        <section id="stageHelp" class="help-panel" aria-labelledby="stageHelpTitle" hidden>
+          <h2 id="stageHelpTitle">So geht die Bühne</h2>
+          <p>Werkzeuge aus der Leiste auf die Bühne ziehen. Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
+            Doppelklick schaltet auf ganze Bühne, ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
+            Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
+          <p>Im Werkzeugfenster: Inhalt und Bedienen sind offen, Darstellung und Schülergeräte klappst du bei Bedarf auf.
+            Das Fenster merkt sich, was offen war. Seltenes zur ganzen Tafel steht im Menü „Tafel“.</p>
+        </section>
+      </div>
       <span data-farbschema-knopf></span>
-      <button id="switchRoom" class="ghost small" type="button">Raum wechseln</button>
-      <button id="endBoard" class="small danger" type="button">Tafel beenden</button>
-      <button id="logout2" class="ghost small" type="button">Abmelden</button>
+      <div class="menu-pop">
+        <button id="boardMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="boardMenu">Tafel ▾</button>
+        <div id="boardMenu" class="menu-panel" role="menu" hidden>
+          <button id="switchRoom" type="button" role="menuitem">Raum wechseln</button>
+          <button id="schoolBtn" type="button" role="menuitem" aria-controls="schulePanel">Einstellungen der Schule …</button>
+          <hr>
+          <button id="endBoard" class="danger" type="button" role="menuitem">Tafel beenden</button>
+          <hr>
+          <button id="logout2" type="button" role="menuitem">Abmelden</button>
+        </div>
+      </div>
     </header>
     <section id="boardHint" class="board-hint" hidden>
       <strong>Noch keine Tafel verbunden.</strong>
@@ -64,34 +93,24 @@
         <section id="stagePanel" class="card stage-panel" aria-labelledby="stageTitle">
           <header>
             <h2 id="stageTitle">Bühne</h2>
-            <label class="inline"><input id="gridOn" type="checkbox"> Raster</label>
-            <select id="gridSize" aria-label="Rastergröße">
-              <option value="12x6">grob (12 × 6)</option>
-              <option value="24x12">mittel (24 × 12)</option>
-              <option value="48x24">fein (48 × 24)</option>
-            </select>
-            <button id="arrange" class="small" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
-            <button id="bgButton" class="small" type="button" aria-expanded="false" aria-controls="bgPanel">Hintergrund</button>
-            <button id="tplButton" class="small" type="button" aria-expanded="false" aria-controls="tplPanel"
-              title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlagen</button>
-            <div class="students-pop">
-              <button id="toggleStudents" class="small students-btn" type="button" aria-expanded="false"
-                aria-controls="studentsPanel" title="Verbundene Schüler anzeigen"><span id="studentsIcon" class="students-icon" aria-hidden="true"></span><span id="studentCount">0</span><span class="visually-hidden"> Schüler verbunden</span></button>
-              <section id="studentsPanel" class="students-panel" aria-labelledby="studentsTitle" hidden>
-                <h2 id="studentsTitle">Verbunden</h2>
-                <ul id="studentList" class="student-list"></ul>
-                <p class="students-note">Für Zufall und Gruppen. Namen sind frei gewählt und werden nicht gespeichert.</p>
-              </section>
+            <div class="buehne-gruppe" role="group" aria-label="Anordnen">
+              <span class="buehne-gruppe-name" aria-hidden="true">Anordnen</span>
+              <label class="inline"><input id="gridOn" type="checkbox"> Raster</label>
+              <select id="gridSize" aria-label="Rastergröße">
+                <option value="12x6">grob (12 × 6)</option>
+                <option value="24x12">mittel (24 × 12)</option>
+                <option value="48x24">fein (48 × 24)</option>
+              </select>
+              <button id="arrange" class="small" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
             </div>
-            <div class="help-pop">
-              <button id="toggleStageHelp" class="small help-btn" type="button" aria-expanded="false"
-                aria-controls="stageHelp" title="Bedienung der Bühne">?<span class="visually-hidden"> Bedienung der Bühne</span></button>
-              <section id="stageHelp" class="help-panel" aria-labelledby="stageHelpTitle" hidden>
-                <h2 id="stageHelpTitle">So geht die Bühne</h2>
-                <p>Werkzeuge aus der Leiste auf die Bühne ziehen. Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
-            Doppelklick schaltet auf ganze Bühne, ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
-            Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
-              </section>
+            <div class="buehne-gruppe" role="group" aria-label="Aussehen">
+              <span class="buehne-gruppe-name" aria-hidden="true">Aussehen</span>
+              <button id="bgButton" class="small" type="button" aria-expanded="false" aria-controls="bgPanel">Farben &amp; Hintergrund</button>
+            </div>
+            <div class="buehne-gruppe" role="group" aria-label="Speichern">
+              <span class="buehne-gruppe-name" aria-hidden="true">Speichern</span>
+              <button id="tplButton" class="small" type="button" aria-expanded="false" aria-controls="tplPanel"
+                title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlagen</button>
             </div>
           </header>
           <div class="stage-wrap">
@@ -111,46 +130,80 @@
   <section id="toolPanel" class="tool-panel" role="dialog" aria-labelledby="toolPanelTitle" hidden>
     <header>
       <div class="tool-panel-head">
+        <span id="toolPanelIco" class="tool-panel-ico" aria-hidden="true"></span>
         <h2 id="toolPanelTitle"></h2>
-        <p id="toolPanelDesc" class="muted small-text"></p>
       </div>
+      <button id="toolPanelInfo" class="ghost icon-btn" type="button" aria-expanded="false" aria-controls="toolPanelDesc" title="Was macht das Werkzeug?">ⓘ<span class="visually-hidden"> Beschreibung</span></button>
       <button id="toolPanelClose" class="ghost icon-btn" type="button" aria-label="Einstellungen schließen" title="Schließen (Esc)">✕</button>
     </header>
-    <div class="row tool-panel-actions">
-      <button id="toolPanelToggle" class="small" type="button"></button>
-      <label id="toolPanelStudentsRow" class="inline small-text" hidden>
-        <input id="toolPanelStudents" type="checkbox"> Auf Schülergeräten, auch ohne Tafel
-      </label>
-    </div>
-    <div class="kachelfarbe-row">
+    <p id="toolPanelDesc" class="muted small-text tool-panel-desc" hidden></p>
+    <label class="auf-tafel"><input id="toolPanelOn" type="checkbox" role="switch"><span class="schalter" aria-hidden="true"></span> Auf der Tafel</label>
+    <!-- Wandern beim Öffnen in die Abschnitte „Darstellung“ bzw. „Schülergeräte“ des Werkzeugs. -->
+    <div id="toolPanelColorsRow" class="kachelfarbe-row">
       <span class="small-text">Kachelfarbe</span>
       <div id="toolPanelColors" class="swatches" role="group" aria-label="Farbe der Kachel"></div>
     </div>
+    <label id="toolPanelStudentsRow" class="inline" hidden>
+      <input id="toolPanelStudents" type="checkbox"> Auf Schülergeräten, auch ohne Tafel
+    </label>
     <div id="toolPanelBody" class="tool-panel-body"></div>
   </section>
-  <section id="bgPanel" class="bg-panel" role="dialog" aria-label="Hintergrund der Bühne" hidden>
-    <h2>Hintergrund</h2>
-    <p class="bg-label">Farbschema der Kacheln</p>
-    <div id="bgSchemes" class="row segmented bg-schemes" role="group" aria-label="Farbschema der Tafel"></div>
-    <div id="bgThemes" class="swatches bg-themes" role="group" aria-label="Farbige Kacheln"></div>
-    <p class="muted small-text bg-scheme-hint">Gilt für Tafel und Schülergeräte. „Automatisch“: jedes Gerät nach seiner eigenen Einstellung.
-      Einzelne Kacheln färbst du in ihren Einstellungen.</p>
-    <p class="bg-label">Farbe</p>
-    <div id="bgColors" class="swatches"></div>
-    <p class="bg-label">Muster</p>
-    <div id="bgPatterns" class="swatches"></div>
-    <p class="bg-label">Motive</p>
-    <div id="bgMotifs" class="bg-motifs"></div>
-    <p class="bg-label">Eigenes Bild</p>
-    <div class="row bg-image-row">
-      <label class="button small file-button">Bild wählen …
-        <input id="bgFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
-      </label>
-      <button id="bgNoImage" class="small" type="button" hidden>Bild entfernen</button>
+  <section id="bgPanel" class="bg-panel" role="dialog" aria-labelledby="bgTitle" hidden>
+    <h2 id="bgTitle">Farben &amp; Hintergrund</h2>
+    <div class="reiter" role="tablist" aria-label="Farben und Hintergrund">
+      <button type="button" role="tab" id="bgTab-kacheln" aria-controls="bgSeite-kacheln" aria-selected="true">Kacheln</button>
+      <button type="button" role="tab" id="bgTab-hintergrund" aria-controls="bgSeite-hintergrund" aria-selected="false" tabindex="-1">Hintergrund</button>
+      <button type="button" role="tab" id="bgTab-motiv" aria-controls="bgSeite-motiv" aria-selected="false" tabindex="-1">Motiv</button>
+      <button type="button" role="tab" id="bgTab-bild" aria-controls="bgSeite-bild" aria-selected="false" tabindex="-1">Eigenes Bild</button>
     </div>
-    <p class="muted small-text">PNG, JPEG oder WebP bis 3 MB. Bitte keine Fotos von Personen.
-      Das Bild bleibt nur im Arbeitsspeicher des Servers und ist mit „Tafel beenden“ gelöscht.</p>
+    <div id="bgSeite-kacheln" class="reiter-seite" role="tabpanel" aria-labelledby="bgTab-kacheln">
+      <p class="bg-label">Farbschema der Kacheln</p>
+      <div id="bgSchemes" class="row segmented bg-schemes" role="group" aria-label="Farbschema der Tafel"></div>
+      <div id="bgThemes" class="swatches bg-themes" role="group" aria-label="Farbige Kacheln"></div>
+      <p class="muted small-text bg-scheme-hint">Gilt für Tafel und Schülergeräte. „Automatisch“: jedes Gerät nach seiner eigenen Einstellung.
+        Einzelne Kacheln färbst du im Werkzeug unter „Darstellung“.</p>
+    </div>
+    <div id="bgSeite-hintergrund" class="reiter-seite" role="tabpanel" aria-labelledby="bgTab-hintergrund" hidden>
+      <p class="bg-label">Farbe</p>
+      <div id="bgColors" class="swatches"></div>
+      <p class="bg-label">Muster</p>
+      <div id="bgPatterns" class="swatches"></div>
+    </div>
+    <div id="bgSeite-motiv" class="reiter-seite" role="tabpanel" aria-labelledby="bgTab-motiv" hidden>
+      <div id="bgMotifs" class="bg-motifs"></div>
+    </div>
+    <div id="bgSeite-bild" class="reiter-seite" role="tabpanel" aria-labelledby="bgTab-bild" hidden>
+      <div class="row bg-image-row">
+        <label class="button small file-button">Bild wählen …
+          <input id="bgFile" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+        </label>
+        <button id="bgNoImage" class="small" type="button" hidden>Bild entfernen</button>
+      </div>
+      <p class="muted small-text">PNG, JPEG oder WebP bis 3 MB. Bitte keine Fotos von Personen.
+        Das Bild bleibt nur im Arbeitsspeicher des Servers und ist mit „Tafel beenden“ gelöscht.</p>
+    </div>
     <p id="bgError" class="error small-text" role="alert"></p>
+  </section>
+  <section id="schulePanel" class="bg-panel schule-panel" role="dialog" aria-labelledby="schuleTitle" hidden>
+    <div class="panel-head">
+      <h2 id="schuleTitle">Einstellungen der Schule</h2>
+      <button id="schuleClose" class="ghost icon-btn" type="button" aria-label="Schließen" title="Schließen (Esc)">✕</button>
+    </div>
+    <p class="muted small-text">Gelten für alle Tafeln dieses Servers.</p>
+    <h3>Schul-Apps</h3>
+    <form id="schuleForm" class="tpl-save">
+      <label class="bg-label" for="schuleAdresse">Adresse der Zentrale im Schulnetz</label>
+      <div class="row tpl-save-row">
+        <input id="schuleAdresse" maxlength="300" placeholder="z. B. zentrale.local oder 192.168.1.20:8000"
+          autocapitalize="off" spellcheck="false" inputmode="url" autocomplete="off">
+        <button class="primary small" type="submit">Verbinden</button>
+      </div>
+    </form>
+    <p class="muted small-text">Ohne Angabe gelten http:// und Port 8000. Leer lassen und „Verbinden“ trennt die Zentrale.</p>
+    <p id="schuleStatus" class="schule-status small-text" role="status"></p>
+    <h3>Speicher und PIN</h3>
+    <p class="muted small-text">Speichergrenzen für Bilder und Dateien und die PIN der Lehrkraft werden beim Start des Servers festgelegt
+      (siehe Anleitung: <code>-speicher-tafel</code>, <code>-speicher-gesamt</code>, <code>-pin</code>).</p>
   </section>
   <section id="tplPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="tplTitle" hidden>
     <h2 id="tplTitle">Unterrichtsvorlagen</h2>
