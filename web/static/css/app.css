@@ -1284,8 +1284,9 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-halter { position: relative; width: 100%; height: 100%; }
 .whiteboard-schueler .wb-halter { height: auto; }
 .whiteboard-tafel .wb-halter { height: 100%; }
-.wb-gross-schueler {
-  position: absolute; right: .4rem; bottom: .4rem; min-width: 2.25rem; min-height: 2.25rem; padding: .25rem;
+.wb-schueler-knoepfe { position: absolute; right: .4rem; bottom: .4rem; display: flex; gap: .4rem; }
+.wb-schueler-knoepfe .wb-knopf {
+  min-width: 2.25rem; min-height: 2.25rem; padding: .25rem;
   background: var(--card); color: var(--fg); border-color: var(--line); opacity: .9;
 }
 /* Vollbild: die Fläche füllt alles, der Inhalt passt sich an (mittig). */

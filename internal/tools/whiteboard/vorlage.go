@@ -11,13 +11,14 @@ import (
 type vorlage struct {
 	Paper   string    `json:"paper"`
 	Big     bool      `json:"big"`
+	NoSave  bool      `json:"noSave,omitempty"` // Schüler dürfen nicht speichern (fehlt in älteren Vorlagen)
 	Strokes []*Stroke `json:"strokes,omitempty"`
 }
 
 // Template liefert Papier und Striche (nur Zeichnungen der Lehrkraft;
 // Schüler zeichnen hier nicht).
 func (in *instance) Template() any {
-	return vorlage{Paper: in.paper, Big: in.big, Strokes: in.strokes}
+	return vorlage{Paper: in.paper, Big: in.big, NoSave: !in.save, Strokes: in.strokes}
 }
 
 // ApplyTemplate zeichnet die gespeicherten Striche mit denselben Prüfungen
@@ -32,6 +33,7 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 		return err
 	}
 	in.big = v.Big
+	in.save = !v.NoSave
 	for _, s := range v.Strokes {
 		if s == nil {
 			continue

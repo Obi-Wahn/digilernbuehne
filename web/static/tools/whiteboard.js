@@ -416,6 +416,20 @@ function viewer(el, ctx, extraClass = "") {
   };
 }
 
+/** Lädt die Zeichnung mit Papier und Kachelfarbe als PNG herunter. */
+function saveImage(box, surface) {
+  const bg = getComputedStyle(box).getPropertyValue("--b-tile").trim() || "#ffffff";
+  surface.toBlob(bg, (blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = h("a", { href: url, download: "whiteboard.png" });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  });
+}
+
 // ---------- Schüler: Vollbild ----------
 
 /**
@@ -431,12 +445,15 @@ function studentView(el, ctx) {
   box.replaceWith(holder);
   holder.append(box);
   const openBtn = h("button", { type: "button", class: "wb-knopf wb-gross-schueler", title: "Groß zeigen", "aria-label": "Whiteboard groß zeigen", onclick: () => setBig(true, true) }, icon(ICONS.gross));
-  holder.append(openBtn);
+  // „Als Bild speichern“ nur, wenn die Lehrkraft es erlaubt (Schalter bei ihr).
+  const saveBtn = h("button", { type: "button", class: "wb-knopf", title: "Als Bild speichern", "aria-label": "Whiteboard als Bild speichern", onclick: () => saveImage(box, surface) }, icon(ICONS.speichern));
+  const bigSave = h("button", { type: "button", class: "wb-knopf", title: "Als Bild speichern", "aria-label": "Whiteboard als Bild speichern", onclick: () => saveImage(box, surface) }, icon(ICONS.speichern));
+  holder.append(h("div", { class: "wb-schueler-knoepfe" }, saveBtn, openBtn));
   // Schwebende Knöpfe statt einer Leiste, damit die Fläche den ganzen Bildschirm hat.
   const fsBtn = h("button", { type: "button", class: "wb-knopf", title: "Vollbild", "aria-label": "Vollbild", onclick: () => enterFullscreen() }, icon(ICONS.gross));
   const closeBtn = h("button", { type: "button", class: "wb-knopf", title: "Schließen", "aria-label": "Schließen", onclick: () => setBig(false) }, icon(ICONS.zu));
   const overlay = h("div", { class: "wb-vollbild wb-vollbild-schueler", role: "dialog", "aria-label": "Whiteboard groß" },
-    h("div", { class: "wb-schwebend" }, fsBtn, closeBtn));
+    h("div", { class: "wb-schwebend" }, bigSave, fsBtn, closeBtn));
   let big = false;
   let aspect = 1.6;
   let lastTeacherBig = false;
@@ -503,6 +520,7 @@ function studentView(el, ctx) {
       if (!v) return;
       v0.update(v);
       aspect = v.aspect || 1.6;
+      saveBtn.hidden = bigSave.hidden = v.save === false;
       if (big && surface.fixedAspect !== aspect) {
         surface.fixedAspect = aspect;
         surface.updateScale();
@@ -598,6 +616,7 @@ function teacherView(el, ctx) {
     ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
   const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
+  const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
   const savePng = h("button", { type: "button", class: "ghost", onclick: download }, "Als Bild speichern");
   const clear = h("button", { type: "button", class: "ghost danger", onclick: () => ctx.action("clear") }, "Alles löschen");
   const hint = h("p", { class: "small-text muted wb-hinweis" });
@@ -609,6 +628,7 @@ function teacherView(el, ctx) {
       h("label", { class: "inline" }, "Papier ", paper),
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
       h("label", { class: "inline", title: "Das Whiteboard füllt bei allen Schülern den Bildschirm. Schließen kann jeder selbst, mit „Groß“ geht es wieder auf." }, studentsBig, " Bei allen Schülern groß zeigen"),
+      h("label", { class: "inline", title: "Schüler bekommen einen Knopf, mit dem sie das Whiteboard als Bild speichern können." }, studentsSave, " Schüler dürfen als Bild speichern"),
     ),
     hint,
     h("div", { class: "row" }, savePng, clear),
@@ -861,16 +881,7 @@ function teacherView(el, ctx) {
   document.addEventListener("touchmove", whileWriting, { passive: false });
 
   function download() {
-    const bg = getComputedStyle(box).getPropertyValue("--b-tile").trim() || "#ffffff";
-    surface.toBlob(bg, (blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = h("a", { href: url, download: "whiteboard.png" });
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    });
+    saveImage(box, surface);
   }
 
   const ro = new ResizeObserver(() => requestAnimationFrame(fitShape));
@@ -885,6 +896,7 @@ function teacherView(el, ctx) {
       if (document.activeElement !== paper) paper.value = v.paper || "";
       if (document.activeElement !== bigPaper) bigPaper.value = v.paper || "";
       studentsBig.checked = !!v.big;
+      studentsSave.checked = v.save !== false;
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
       requestAnimationFrame(fitShape);
     },
