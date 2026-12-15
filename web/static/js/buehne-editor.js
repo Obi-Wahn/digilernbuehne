@@ -76,6 +76,11 @@ export class StageEditor {
     els.grid.hidden = !layout.grid.on;
     els.grid.style.setProperty("--cols", layout.grid.cols);
     els.grid.style.setProperty("--rows", layout.grid.rows);
+    // Ruhend liegt das Raster unter den Werkzeugen (sonst überlagert es
+    // z. B. die Linien des Whiteboards), beim Ziehen zusätzlich darüber.
+    els.content.classList.toggle("mit-raster", layout.grid.on);
+    els.content.style.setProperty("--cols", layout.grid.cols);
+    els.content.style.setProperty("--rows", layout.grid.rows);
     els.arrange.disabled = this.shown.length === 0;
     applyBackground(els.content, st.room.background);
     els.empty.hidden = this.shown.length > 0;
@@ -126,6 +131,8 @@ export class StageEditor {
     content.style.width = `${screen}px`;
     content.style.height = `${screen / aspect}px`;
     content.style.transform = `scale(${stage.clientWidth / screen})`;
+    // Rasterlinien nach dem Verkleinern 1 Pixel breit.
+    content.style.setProperty("--raster-linie", `${(screen / Math.max(1, stage.clientWidth)).toFixed(2)}px`);
   }
 
   rectOf(id) {

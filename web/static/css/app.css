@@ -352,6 +352,16 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
     linear-gradient(to bottom, rgba(148, 163, 184, .28) 1px, transparent 1px);
   background-size: calc(100% / var(--cols, 24)) calc(100% / var(--rows, 12));
 }
+/* Raster ruhend unter den Werkzeugen (auf dem Hintergrund der Bühne) … */
+.stage-content.mit-raster::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, .28) var(--raster-linie, 1px), transparent var(--raster-linie, 1px)),
+    linear-gradient(to bottom, rgba(148, 163, 184, .28) var(--raster-linie, 1px), transparent var(--raster-linie, 1px));
+  background-size: calc(100% / var(--cols, 24)) calc(100% / var(--rows, 12));
+}
+/* … und nur beim Ziehen oder Größe ändern auch über ihnen. */
+.stage:not(:has(.stage-item.dragging)) > .stage-grid { display: none; }
 .stage-items { position: absolute; inset: 0; }
 .stage-item {
   position: absolute; touch-action: none; cursor: grab;
