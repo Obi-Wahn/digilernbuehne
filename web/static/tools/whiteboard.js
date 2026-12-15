@@ -10,8 +10,14 @@
 // und werden auf ein Canvas gezeichnet. Fertige Striche liegen auf einer
 // zwischengespeicherten Ebene, nur Striche, die gerade entstehen, werden
 // bei jedem Bild neu gezeichnet.
-import { h } from "/js/client.js";
+//
+// Das Whiteboard hat Seiten mit eigenen Strichen. Eine Seite kann ein Bild
+// als Hintergrund haben, z. B. eine PDF-Seite (aus GoodNotes o. ä.
+// exportiert), die die Lehrkraft-Ansicht mit PDF.js in ein Bild umwandelt.
+// Jede Live-Nachricht nennt ihre Seite; Geräte zeigen nur die aktuelle.
+import { h, toolFileUrl } from "/js/client.js";
 import { farbschema } from "/js/farbschema.js";
+import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
 const PREFS_KEY = "dlb-whiteboard";
@@ -24,6 +30,11 @@ export const COLORS = [
 const SIZES = [["fein", 25], ["mittel", 50], ["dick", 100]];
 const MARKER_FACTOR = 3.5;
 const PAPERS = [["", "Leer"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_IMAGE_MB = 10;
+// Schrift auf hellen Seiten (z. B. PDF): „Schwarz oder Weiß“ ist dort immer
+// dunkel, sonst wäre weiße Schrift auf weißem Papier unsichtbar.
+const INK_ON_PAGE = "#1f2328";
 
 /** Breite eines Strichs bei Druck p (0 bis 100). */
 function widthAt(size, p) {
@@ -53,6 +64,8 @@ class Surface {
     this.fixedAspect = 0;
     this.extent = { x: WIDTH, y: 0 };
     this.palette = {};
+    this.page = null; // ID der gezeigten Seite
+    this.bg = null; // Hintergrund: { src, img, ratio }
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(box);
   }
@@ -117,8 +130,52 @@ class Surface {
   }
 
   recomputeExtent() {
-    this.extent = { x: WIDTH, y: 0 };
+    // Ein Hintergrund liegt oben links und ist WIDTH breit.
+    this.extent = { x: WIDTH, y: this.bg?.ratio ? WIDTH / this.bg.ratio : 0 };
     for (const s of this.strokes) this.grow(s);
+  }
+
+  /** Andere Seite zeigen: Striche verwerfen, der Stand kommt per sync. */
+  setPage(id) {
+    if (id === this.page) return false;
+    this.page = id;
+    this.strokes = [];
+    this.byId.clear();
+    this.active.clear();
+    this.recomputeExtent();
+    this.updateScale();
+    this.invalidate();
+    return true;
+  }
+
+  /** Hintergrundbild der Seite setzen (src "" = keins). */
+  setBackground(src) {
+    if ((this.bg?.src || "") === src) return;
+    this.bg = src ? { src, img: null, ratio: 0 } : null;
+    this.readPalette();
+    this.recomputeExtent();
+    this.updateScale();
+    this.invalidate();
+    if (!src) return;
+    const bg = this.bg;
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (this.bg !== bg || !img.naturalWidth) return;
+      bg.img = img;
+      bg.ratio = img.naturalWidth / img.naturalHeight;
+      this.recomputeExtent();
+      this.updateScale();
+      this.invalidate();
+    };
+    img.src = src;
+  }
+
+  /** Zeichnet den Hintergrund (Transformation in Einheiten ist gesetzt). */
+  drawBackground(ctx) {
+    const bg = this.bg;
+    if (!bg?.img) return;
+    ctx.drawImage(bg.img, 0, 0, WIDTH, WIDTH / bg.ratio);
   }
 
   readPalette() {
@@ -130,6 +187,7 @@ class Surface {
       p[name] = cs.getPropertyValue(`--${name}`).trim() || "#888";
       p[`marker-${name}`] = cs.getPropertyValue(`--wb-marker-${name}`).trim() || p[name];
     }
+    if (this.bg) p.fg = INK_ON_PAGE;
     const changed = Object.keys(p).some((n) => p[n] !== this.palette[n]);
     this.palette = p;
     return changed;
@@ -152,6 +210,9 @@ class Surface {
   // Live-Nachrichten anwenden. Alles ist so gebaut, dass doppelte
   // Nachrichten (eigenes Echo vom Server) nichts verdoppeln.
   apply(m) {
+    // Nachrichten für eine andere Seite gehören nicht hierher.
+    if (m?.page && this.page && m.page !== this.page) return;
+    if (m?.op === "all" && m.page && !this.page) this.page = m.page;
     switch (m?.op) {
       case "all":
         this.strokes = (m.strokes || []).map(norm);
@@ -248,6 +309,7 @@ class Surface {
       b.setTransform(1, 0, 0, 1, 0, 0);
       b.clearRect(0, 0, this.base.width, this.base.height);
       const c = this.baseCtx();
+      this.drawBackground(c);
       for (const s of this.strokes) if (!this.active.has(s.id)) this.drawStroke(c, s);
     }
     const ctx = this.ctx;
@@ -359,8 +421,10 @@ class Surface {
       }
     }
     const pageH = WIDTH * ratio;
-    const s = Math.min(W / Math.max(WIDTH, this.extent.x), c.height / Math.max(pageH, this.extent.y));
-    ctx.setTransform(s, 0, 0, s, 0, 0);
+    const ex = Math.max(WIDTH, this.extent.x);
+    const s = Math.min(W / ex, c.height / Math.max(pageH, this.extent.y));
+    ctx.setTransform(s, 0, 0, s, Math.max(0, (W - ex * s) / 2), 0);
+    this.drawBackground(ctx);
     for (const st of this.strokes) this.drawStroke(ctx, st);
     c.toBlob(cb, "image/png");
   }
@@ -406,6 +470,9 @@ function viewer(el, ctx, extraClass = "") {
       if (!v) return;
       box.dataset.papier = v.paper || "";
       el.style.setProperty("--wb-aspect", String(v.aspect || 1.6));
+      surface.setBackground(v.bg ? toolFileUrl("whiteboard", v.bg) : "");
+      // Umgeblättert: Striche der neuen Seite holen.
+      if (v.page && surface.setPage(v.page)) sync();
       surface.refreshColors();
     },
     live: (m) => surface.apply(m),
@@ -578,6 +645,8 @@ const ICONS = {
   speichern: ["M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M4.5 16.5v2.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-2.5"],
   tafel: ["M3 5h18v12H3z", "M7 9l-2 2 2 2", "M17 9l2 2-2 2", "M9 21h6M12 17v4"],
   // Zahnrad: acht Zacken und ein Loch in der Mitte.
+  zurueck: ["M14.5 6l-6 6 6 6"],
+  weiter: ["M9.5 6l6 6-6 6"],
   einstellungen: [
     "M10.1 5.1L10.4 2.6L13.6 2.6L13.9 5.1L15.5 5.7L17.5 4.2L19.8 6.5L18.3 8.5L18.9 10.1L21.4 10.4L21.4 13.6L18.9 13.9L18.3 15.5L19.8 17.5L17.5 19.8L15.5 18.3L13.9 18.9L13.6 21.4L10.4 21.4L10.1 18.9L8.5 18.3L6.5 19.8L4.2 17.5L5.7 15.5L5.1 13.9L2.6 13.6L2.6 10.4L5.1 10.1L5.7 8.5L4.2 6.5L6.5 4.2L8.5 5.7z",
     "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
@@ -591,6 +660,9 @@ function teacherView(el, ctx) {
   const { box, surface } = v0;
   box.setAttribute("aria-label", "Zeichenfläche");
   let view = null;
+  // Aktionen zu Strichen nennen ihre Seite, damit nichts auf eine andere
+  // Seite gerät, wenn gerade umgeblättert wird.
+  const act = (action, data = {}, page = surface.page) => ctx.action(action, page ? { ...data, page } : data);
 
   // --- Werkzeugleiste ---
   const toolBtn = (id, label) =>
@@ -602,19 +674,25 @@ function teacherView(el, ctx) {
     h("button", { type: "button", class: `wb-knopf wb-dicke wb-dicke-${i}`, "data-wb-size": String(i), title: `Strich ${label}`, "aria-label": `Strich ${label}`, onclick: () => setPref("size", i) }, h("span", {})));
   // Farbtupfer in den Farben der Tafel-Kacheln (Weiß statt Schwarz auf dunkler Tafel).
   const colorGroup = h("div", { class: "wb-gruppe wb-farben wb-tafelfarben" }, ...colorBtns);
-  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => ctx.action("undo") }, icon(ICONS.undo));
-  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => ctx.action("redo") }, icon(ICONS.redo));
+  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => act("undo") }, icon(ICONS.undo));
+  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => act("redo") }, icon(ICONS.redo));
   const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Groß zeichnen", "aria-label": "Groß zeichnen", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Groß zeichnen"));
   // Kachel über die ganze Tafel und zurück (wie Doppelklick auf der Bühne).
   const fillBtn = h("button", { type: "button", class: "small wb-fuellen", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, "Tafel füllen");
   fillBtn.hidden = true;
   const menuBtn = h("button", { type: "button", class: "wb-knopf wb-menue-knopf", title: "Einstellungen", "aria-label": "Einstellungen",
     "aria-haspopup": "true", "aria-expanded": "false", onclick: (e) => (e.stopPropagation(), setMenu(menu.hidden)) }, icon(ICONS.einstellungen));
+  // Blättern, nur sichtbar bei mehreren Seiten.
+  const prevBtn = h("button", { type: "button", class: "wb-knopf", title: "Vorige Seite", "aria-label": "Vorige Seite", onclick: () => turn(-1) }, icon(ICONS.zurueck));
+  const nextBtn = h("button", { type: "button", class: "wb-knopf", title: "Nächste Seite", "aria-label": "Nächste Seite", onclick: () => turn(1) }, icon(ICONS.weiter));
+  const pageNr = h("span", { class: "wb-seitenzahl", "aria-live": "polite" });
+  const pageNav = h("div", { class: "wb-gruppe wb-seiten", hidden: true }, prevBtn, pageNr, nextBtn);
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe" }, ...tools),
     colorGroup,
     h("div", { class: "wb-gruppe" }, ...sizeBtns),
     h("div", { class: "wb-gruppe" }, undo, redo),
+    pageNav,
     h("div", { class: "wb-gruppe wb-rechts" }, menuBtn, bigBtn),
   );
 
@@ -628,11 +706,30 @@ function teacherView(el, ctx) {
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
   const savePng = h("button", { type: "button", class: "small", onclick: download }, "Als Bild speichern");
-  const clear = h("button", { type: "button", class: "small danger", onclick: () => ctx.action("clear") }, "Alles löschen");
+  const clear = h("button", { type: "button", class: "small danger", title: "Alle Striche dieser Seite löschen", onclick: () => act("clear") }, "Alles löschen");
   const hint = h("p", { class: "small-text muted wb-hinweis" });
+
+  // Seiten: PDF oder Bilder als Hintergrund einfügen, leere Seite, entfernen.
+  const fileInput = h("input", { type: "file", accept: [...IMAGE_TYPES, "application/pdf", ".pdf"].join(","), multiple: true, hidden: true });
+  const importBtn = h("button", { type: "button", class: "small primary", title: "Seiten eines PDFs (z. B. aus GoodNotes exportiert) oder Bilder als Hintergrund einfügen, auf dem du weiterschreibst", onclick: () => fileInput.click() }, "PDF oder Bild einfügen");
+  const addPageBtn = h("button", { type: "button", class: "small", title: "Leere Seite hinter dieser einfügen", onclick: () => ctx.action("addPage") }, "Leere Seite");
+  const removePageBtn = h("button", { type: "button", class: "small danger", onclick: removePage }, "Seite entfernen");
+  const pdfName = h("p", { class: "small-text wb-pdf-name" });
+  const pdfPages = h("input", { class: "wb-pdf-seiten", placeholder: "alle", "aria-label": "Seiten, z. B. 1-3, 5" });
+  const pdfGo = h("button", { type: "button", class: "small primary" }, "Einfügen");
+  const pdfCancel = h("button", { type: "button", class: "small ghost", onclick: () => (closePdf(), say("")) }, "Abbrechen");
+  const pdfBox = h("div", { class: "wb-pdf", hidden: true },
+    pdfName,
+    h("div", { class: "row" }, h("label", { class: "inline" }, "Seiten ", pdfPages), pdfGo, pdfCancel));
+  const pageStatus = h("p", { class: "small-text muted wb-seiten-status", "aria-live": "polite" });
   const teil = (art, titel, ...kinder) =>
     h("div", { class: "wb-menue-teil", "data-ab": art }, h("p", { class: "wb-menue-titel" }, titel), h("div", { class: "ab-body" }, ...kinder));
   const menu = h("div", { class: "wb-menue", role: "dialog", "aria-label": "Einstellungen des Whiteboards", hidden: true },
+    teil("seiten", "Seiten",
+      h("div", { class: "row" }, importBtn, addPageBtn, removePageBtn, fileInput),
+      pdfBox,
+      pageStatus,
+    ),
     teil("darstellung", "Darstellung",
       h("div", { class: "row" }, h("label", { class: "inline" }, "Papier ", paper), fillBtn),
     ),
@@ -741,8 +838,8 @@ function teacherView(el, ctx) {
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === "Escape" && !menu.hidden) setMenu(false);
     else if (big && e.key === "Escape") setBig(false);
-    else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) ctx.action("undo");
-    else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) ctx.action("redo");
+    else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) act("undo");
+    else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) act("redo");
     else return;
     e.preventDefault();
     e.stopPropagation(); // Escape schließt sonst auch das Einstellungsfenster
@@ -769,7 +866,7 @@ function teacherView(el, ctx) {
     const s = current.stroke;
     const n = s.pts.length / 3;
     if (n > current.sent) {
-      ctx.action("points", { id: s.id, from: current.sent, pts: s.pts.slice(current.sent * 3) });
+      act("points", { id: s.id, from: current.sent, pts: s.pts.slice(current.sent * 3) }, current.page);
       current.sent = n;
     }
   }
@@ -779,7 +876,7 @@ function teacherView(el, ctx) {
     const hit = surface.hits(x, y, 150);
     if (hit.length) {
       surface.apply({ op: "remove", ids: hit });
-      ctx.action("erase", { ids: hit });
+      act("erase", { ids: hit });
     }
   }
 
@@ -810,7 +907,7 @@ function teacherView(el, ctx) {
     // Radiertaste des Stifts (Surface) oder gewählter Radierer.
     const erase = prefs.tool === "radierer" || (e.buttons & 32) !== 0 || e.button === 5;
     if (erase) {
-      current = { pointerId: e.pointerId, type: e.pointerType, erase: true };
+      current = { pointerId: e.pointerId, type: e.pointerType, erase: true, page: surface.page };
       eraseAt(e);
       return;
     }
@@ -824,8 +921,8 @@ function teacherView(el, ctx) {
       pts: point(e),
     };
     surface.apply({ op: "begin", stroke });
-    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0 };
-    ctx.action("begin", stroke);
+    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0, page: surface.page };
+    act("begin", stroke);
   });
 
   box.addEventListener("pointermove", (e) => {
@@ -863,10 +960,10 @@ function teacherView(el, ctx) {
     if (!current.erase) {
       const id = current.stroke.id;
       flush();
-      ctx.action("end", { id });
+      act("end", { id }, current.page);
       surface.apply({ op: "end", id });
       surface.apply({ op: "remove", ids: [id] });
-      ctx.action("erase", { ids: [id] });
+      act("erase", { ids: [id] }, current.page);
     }
     current = null;
   }
@@ -876,7 +973,7 @@ function teacherView(el, ctx) {
     if (current.type === "pen") lastPen = Date.now();
     if (!current.erase) {
       flush();
-      ctx.action("end", { id: current.stroke.id });
+      act("end", { id: current.stroke.id }, current.page);
       surface.apply({ op: "end", id: current.stroke.id });
     }
     current = null;
@@ -903,6 +1000,148 @@ function teacherView(el, ctx) {
     saveImage(box, surface);
   }
 
+  // --- Seiten ---
+  function turn(dir) {
+    const i = (view?.index || 0) + dir;
+    if (i >= 0 && i < (view?.count || 1)) ctx.action("page", { index: i });
+  }
+
+  // Entfernen braucht einen zweiten Tipp (lässt sich nicht rückgängig machen).
+  let removeArmed = 0;
+  function removePage() {
+    if (!removeArmed) {
+      removePageBtn.textContent = "Wirklich entfernen?";
+      removeArmed = setTimeout(disarmRemove, 3000);
+      return;
+    }
+    disarmRemove();
+    ctx.action("removePage", { id: surface.page || "" });
+  }
+  function disarmRemove() {
+    clearTimeout(removeArmed);
+    removeArmed = 0;
+    removePageBtn.textContent = view?.count > 1 || view?.bg ? "Seite entfernen" : "Seite leeren";
+  }
+
+  function say(msg, error = false) {
+    pageStatus.textContent = msg;
+    pageStatus.classList.toggle("wb-fehler", error);
+  }
+
+  // Ist das Whiteboard noch ganz leer, ersetzt die erste neue Seite die leere.
+  function onlyEmpty() {
+    const pages = view?.pages || [];
+    return pages.length === 1 && !pages[0].bg && !pages[0].strokes;
+  }
+  function freePages() {
+    return (view?.maxPages || 30) - (view?.count || 1) + (onlyEmpty() ? 1 : 0);
+  }
+
+  let pdfDoc = null;
+  function closePdf() {
+    pdfDoc?.close();
+    pdfDoc = null;
+    pdfBox.hidden = true;
+    importBtn.disabled = false;
+  }
+
+  async function preparePdf(f) {
+    say("Öffne das PDF …");
+    importBtn.disabled = true;
+    try {
+      pdfDoc = await openPdf(f);
+    } catch (err) {
+      closePdf();
+      return say(err.message, true);
+    }
+    const free = freePages();
+    pdfName.textContent = `${f.name || "PDF"}: ${pdfDoc.pages === 1 ? "1 Seite" : `${pdfDoc.pages} Seiten`}`;
+    pdfPages.value = pdfDoc.pages > free ? `1-${Math.max(1, free)}` : "";
+    pdfBox.hidden = false;
+    pdfBox.scrollIntoView({ block: "nearest" });
+    say(pdfDoc.pages > free ? `Es passen noch ${free} Seiten dazu; wähle die Seiten.` : "Welche Seiten? Leer lassen für alle.");
+    pdfPages.focus();
+  }
+
+  pdfGo.addEventListener("click", async () => {
+    if (!pdfDoc) return;
+    let pages;
+    try {
+      pages = parsePages(pdfPages.value, pdfDoc.pages);
+    } catch (err) {
+      return say(err.message, true);
+    }
+    const free = freePages();
+    if (pages.length > free) return say(`Es passen nur noch ${free} Seiten dazu; bitte weniger wählen.`, true);
+    const doc = pdfDoc;
+    pdfDoc = null; // nicht doppelt starten
+    pdfBox.hidden = true;
+    await insertPages(pages.length, async (i) => {
+      const nr = pages[i];
+      say(`Wandle Seite ${nr} um (${i + 1} von ${pages.length}) …`);
+      const blob = await doc.render(nr);
+      return new File([blob], `seite-${nr}.jpg`, { type: "image/jpeg" });
+    });
+    doc.close();
+    closePdf();
+  });
+
+  /** Lädt n Seitenbilder hoch (get(i) liefert das i-te) und zeigt die erste. */
+  async function insertPages(n, get) {
+    if (!ctx.upload) return say("Hochladen ist hier nicht möglich.", true);
+    const first = onlyEmpty() ? 0 : view?.count || 1;
+    importBtn.disabled = true;
+    let done = 0;
+    try {
+      for (let i = 0; i < n; i++) {
+        const f = await get(i);
+        if (!f) continue;
+        await ctx.upload(f);
+        done++;
+      }
+      say(done === 1 ? "Seite eingefügt. Du kannst darauf schreiben." : `${done} Seiten eingefügt. Mit ‹ › blätterst du.`);
+    } catch (err) {
+      say(err.message, true);
+    } finally {
+      importBtn.disabled = false;
+      // Mit der ersten neuen Seite beginnen, nicht mit der letzten.
+      if (done > 1) ctx.action("page", { index: first });
+    }
+  }
+
+  async function importFiles(list) {
+    const files = Array.from(list || []);
+    if (!files.length) return;
+    const pdf = files.find(isPdf);
+    if (pdf) {
+      if (files.length > 1) return say("Bitte ein PDF einzeln einfügen.", true);
+      return preparePdf(pdf);
+    }
+    for (const f of files) {
+      if (f.type && !IMAGE_TYPES.includes(f.type)) return say(`${f.name || "Datei"}: bitte ein PDF oder ein PNG-, JPEG- oder WebP-Bild wählen.`, true);
+      if (f.size > MAX_IMAGE_MB * 1024 * 1024) return say(`${f.name || "Bild"} ist zu groß (höchstens ${MAX_IMAGE_MB} MB).`, true);
+    }
+    if (files.length > freePages()) return say(`Es passen nur noch ${freePages()} Seiten dazu.`, true);
+    await insertPages(files.length, async (i) => {
+      say(files.length > 1 ? `Lade ${i + 1} von ${files.length} hoch …` : "Lade hoch …");
+      return files[i];
+    });
+  }
+  fileInput.addEventListener("change", () => {
+    importFiles(fileInput.files).finally(() => (fileInput.value = ""));
+  });
+  // Dateien direkt auf die Fläche ziehen geht auch.
+  box.addEventListener("dragover", (e) => {
+    if (!e.dataTransfer?.types.includes("Files")) return;
+    e.preventDefault();
+  });
+  box.addEventListener("drop", (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    setMenu(true);
+    importFiles(e.dataTransfer.files);
+  });
+
   const ro = new ResizeObserver(() => requestAnimationFrame(fitShape));
   ro.observe(el);
 
@@ -915,12 +1154,22 @@ function teacherView(el, ctx) {
       if (document.activeElement !== paper) paper.value = v.paper || "";
       studentsBig.checked = !!v.big;
       studentsSave.checked = v.save !== false;
+      const count = v.count || 1;
+      pageNav.hidden = count < 2;
+      pageNr.textContent = `${(v.index || 0) + 1} / ${count}`;
+      prevBtn.disabled = !v.index;
+      nextBtn.disabled = (v.index || 0) >= count - 1;
+      addPageBtn.disabled = count >= (v.maxPages || 30);
+      colorGroup.classList.toggle("wb-auf-seite", !!v.bg);
+      if (!removeArmed) disarmRemove();
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
       requestAnimationFrame(fitShape);
     },
     live: v0.live,
     destroy() {
       if (big) setBig(false);
+      closePdf();
+      clearTimeout(removeArmed);
       ro.disconnect();
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", outside, true);

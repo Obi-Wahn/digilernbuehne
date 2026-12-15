@@ -1355,6 +1355,19 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-menue .ab-fuss { padding-top: .55rem; }
 .wb-vollbild .wb-menue select { background: transparent; color: var(--fg); border-color: var(--line); }
 .wb-vollbild .wb-menue select option { color: initial; }
+/* Seiten (PDF/Bild als Hintergrund) */
+.wb-seiten { gap: .15rem; }
+.wb-seitenzahl { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.wb-knopf:disabled { opacity: .4; cursor: default; }
+.wb-pdf { display: grid; gap: .35rem; padding: .5rem; border: 1px solid var(--line); border-radius: 8px; }
+.wb-pdf-name { margin: 0; overflow-wrap: anywhere; }
+.wb-pdf .row { flex-wrap: wrap; gap: .4rem; align-items: center; }
+.wb-pdf input.wb-pdf-seiten { width: 6.5rem; flex: none; min-height: 2.25rem; }
+.wb-seiten-status { margin: 0; }
+.wb-seiten-status:empty { display: none; }
+.wb-seiten-status.wb-fehler { color: var(--help); }
+/* Auf hellen Seiten ist „Schwarz oder Weiß“ immer dunkel (wie die Striche). */
+.wb-farben.wb-auf-seite .wb-farbe-fg { background: #1f2328; }
 
 /* Kopfzeile der Lehrkraft: Menü „Tafel“ und Gruppen der Bühnen-Leiste. */
 .menu-pop { position: relative; }

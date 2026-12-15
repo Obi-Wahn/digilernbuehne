@@ -18,7 +18,7 @@ func TestTemplate(t *testing.T) {
 	if err := dst.ApplyTemplate(b); err != nil {
 		t.Fatal(err)
 	}
-	if dst.paper != "karo" || len(dst.strokes) != 1 || dst.points != 2 || len(dst.undo) != 0 || dst.save {
+	if dst.paper != "karo" || len(dst.cur().strokes) != 1 || dst.points != 2 || len(dst.cur().undo) != 0 || dst.save {
 		t.Fatalf("%+v", dst)
 	}
 	// Ältere Vorlagen ohne Angabe: Speichern bleibt erlaubt.

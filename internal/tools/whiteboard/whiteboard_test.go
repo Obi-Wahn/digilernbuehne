@@ -26,7 +26,7 @@ func stream(t *testing.T, in *instance, a tools.Actor, action, data string) tool
 
 func strokeIDs(in *instance) []string {
 	var out []string
-	for _, s := range in.strokes {
+	for _, s := range in.cur().strokes {
 		out = append(out, s.ID)
 	}
 	return out
@@ -41,7 +41,7 @@ func TestDrawAndPoints(t *testing.T) {
 	stream(t, in, teacher, "points", `{"id":"a","from":1,"pts":[30,40,60,50,60,70]}`)
 	// Doppelt geschickte Punkte werden übersprungen.
 	out = stream(t, in, teacher, "points", `{"id":"a","from":2,"pts":[50,60,70,80,90,99]}`)
-	if got := in.strokes[0].Pts; len(got) != 12 || got[9] != 80 {
+	if got := in.cur().strokes[0].Pts; len(got) != 12 || got[9] != 80 {
 		t.Fatalf("Punkte %v", got)
 	}
 	if out.All.(map[string]any)["from"] != 3 {
@@ -49,7 +49,7 @@ func TestDrawAndPoints(t *testing.T) {
 	}
 	// Werte außerhalb werden begrenzt.
 	stream(t, in, teacher, "points", `{"id":"a","from":4,"pts":[-5,999999,300]}`)
-	if p := in.strokes[0].Pts[12:]; p[0] != 0 || p[1] != maxCoord || p[2] != 100 {
+	if p := in.cur().strokes[0].Pts[12:]; p[0] != 0 || p[1] != maxCoord || p[2] != 100 {
 		t.Fatalf("nicht begrenzt: %v", p)
 	}
 	if in.points != 5 {
@@ -74,7 +74,7 @@ func TestInvalidStrokes(t *testing.T) {
 			t.Errorf("angenommen: %s", d)
 		}
 	}
-	if len(in.strokes) != 0 {
+	if len(in.cur().strokes) != 0 {
 		t.Fatal("ungültige Striche gespeichert")
 	}
 }
@@ -122,7 +122,7 @@ func TestEraseUndoRedoClear(t *testing.T) {
 		t.Fatalf("nach Wiederholen %v", got)
 	}
 	stream(t, in, teacher, "clear", ``)
-	if len(in.strokes) != 0 || in.points != 0 {
+	if len(in.cur().strokes) != 0 || in.points != 0 {
 		t.Fatal("nicht gelöscht")
 	}
 	stream(t, in, teacher, "undo", ``)
