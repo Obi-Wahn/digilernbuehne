@@ -173,8 +173,17 @@ func TestHandleSettings(t *testing.T) {
 	if err := in.Handle(student, "big", json.RawMessage(`{"on":false}`)); err != tools.ErrForbidden {
 		t.Fatalf("Schüler schaltet groß: %v", err)
 	}
+	if v := in.View(student).(map[string]any); v["save"] != true {
+		t.Fatalf("Speichern sollte anfangs erlaubt sein: %v", v)
+	}
+	if err := in.Handle(student, "save", json.RawMessage(`{"on":true}`)); err != tools.ErrForbidden {
+		t.Fatalf("Schüler schaltet Speichern: %v", err)
+	}
+	if err := in.Handle(teacher, "save", json.RawMessage(`{"on":false}`)); err != nil {
+		t.Fatal(err)
+	}
 	v := in.View(student).(map[string]any)
-	if v["paper"] != "karo" || v["aspect"] != 1.78 || v["big"] != true {
+	if v["paper"] != "karo" || v["aspect"] != 1.78 || v["big"] != true || v["save"] != false {
 		t.Fatalf("View %v", v)
 	}
 }
