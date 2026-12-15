@@ -138,7 +138,7 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 
 Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; ein Tipp öffnet die App in einem neuen Tab, eingebettet wird nichts. Der Server der DigiLernbühne holt die Liste selbst von der öffentlichen Schnittstelle der Zentrale (`GET <Zentrale>/api/startseite`, dieselbe wie ihre Startseite für die Klasse). So braucht die Zentrale keine Änderung und der Browser keine Ausnahme in der CSP. Es kommen nur Apps an, die die Zentrale für Schüler freigegeben hat und die laufen.
 
-- Die Adresse der Zentrale trägt die Lehrkraft im Werkzeug ein; sie liegt als Einstellung `zentrale_adresse` in SQLite und gilt für alle Räume. Ohne Protokoll gilt `http://`, ohne Port 8000. Leer schaltet den Abruf ab.
+- Die Adresse der Zentrale trägt die Lehrkraft unter „Tafel ▾ → Einstellungen der Schule“ ein (die Seite schickt sie über die laufende Tafel an das Werkzeug, Aktion `address`); sie liegt als Einstellung `zentrale_adresse` in SQLite und gilt für alle Räume. Ohne Protokoll gilt `http://`, ohne Port 8000. Leer schaltet den Abruf ab.
 - Eine gemeinsame `schulapps.Quelle` fragt alle 20 Sekunden nach, aber nur, solange ein Raum mit verbundenen Geräten das Werkzeug benutzt, und sofort beim Öffnen oder nach „Neu laden“. Ändert sich die Liste, schickt `Hub.RefreshTool` allen betroffenen Räumen ihren Zustand neu.
 - An die Zentrale geht nur die Anfrage selbst, keine Raum- oder Schülerdaten. Antworten sind auf 1 MB und 60 Apps begrenzt, Adressen nur `http`/`https`.
 - Ist die Zentrale als `localhost` eingetragen, gelten für die Apps die Schulnetz-Adresse, die die Zentrale meldet, ersatzweise im Browser der Rechnername, unter dem die DigiLernbühne geöffnet wurde.
@@ -178,11 +178,21 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
      // ctx.action(name, data) schickt eine Aktion an das eigene Werkzeug
      // nur Lehrkraft: ctx.upload(datei, {art, name}) lädt hoch (tools.Uploader),
      // ctx.fitTile(breite / höhe) passt die Kachel an ein Seitenverhältnis an,
-     // ctx.tile() liefert Form (aspect), Farbschema (scheme: "dunkel"/"hell") und farbiges Thema (kachel) der Kachel auf der Tafel
+     // ctx.tile() liefert Form (aspect), Farbschema (scheme: "dunkel"/"hell") und farbiges Thema (kachel) der Kachel auf der Tafel,
+     // ctx.openSchool() öffnet die Einstellungen der Schule
      return { update(view) { … }, live(data) { … }, destroy() { … } };
    }
    ```
    `mount` wird einmal aufgerufen und `update` bei jeder Änderung. Eingabefelder bleiben also erhalten.
+
+   **Aufbau des Lehrkraft-Teils:** Alle Werkzeugfenster sind gleich geordnet. Der Lehrkraft-Teil legt seine Bedienelemente mit `abschnitt(art, …)` aus `/js/client.js` in diese Abschnitte, in dieser Reihenfolge, und lässt weg, was er nicht braucht:
+   - `inhalt`: was gezeigt wird (Text, Frage, Bilder, Links, Dateien); ein „Übernehmen“ gibt es nur hier.
+   - `bedienen`: was im Unterricht live passiert (Start, Würfeln, Namen ziehen); der blaue Hauptknopf steht hier.
+   - `darstellung`: wie es auf der Tafel aussieht. Die Lehrkraft-Seite hängt die Kachelfarbe als letzte Zeile an (und legt den Abschnitt an, wenn er fehlt).
+   - `schueler`: was Schülergeräte sehen oder dürfen, auch „Auf Schülergeräten, auch ohne Tafel“.
+   - Danach `fuss({ datenschutz, links, rechts })`: links ein aufklappbarer Datenschutz-Hinweis, rechts rote Löschknöpfe mit „Alles löschen“.
+
+   Inhalt und Bedienen sind anfangs offen, Darstellung und Schülergeräte zu; `kurz(abschnitt, text)` zeigt im Kopf eines geschlossenen Abschnitts eine Kurzfassung (z. B. „Kreis · Gong an“). Welche Abschnitte offen sind, merkt sich jedes Gerät je Werkzeug (`localStorage` `dlb-abschnitte`). Ausnahme Whiteboard: Unter der Zeichenfläche steht nichts, weil dort beim Schreiben die Hand liegt; die gleichen Teile öffnet das Zahnrad in der Leiste über der Fläche.
 4. **Styles** in `web/static/css/app.css` unter einem eigenen Abschnitt ablegen. Auf der Tafel ist jede Werkzeug-Kachel ein CSS-Container (`container-type: size`), Größen dort also in `cqw`, `cqh` oder `cqmin` angeben, dann passt das Werkzeug in jede Kachelgröße. Wegen der Content-Security-Policy keine `style`-Attribute setzen, sondern `el.style.setProperty(…)`.
 5. **Symbole und Töne** selbst erstellen: Symbole als SVG im Code zeichnen (siehe `arbeitsform.js`, `wuerfel.js`), Töne mit Web Audio erzeugen (`web/static/js/klang.js`). Keine fremden Icon-, Schrift- oder Tondateien.
 6. **Tests** neben dem Server-Teil schreiben (siehe `timer_test.go`).

@@ -1,7 +1,7 @@
 // Frontend der Aufgabe: Überschrift und entweder freier Text oder Schritte
 // mit bis zu drei Ebenen. Beim Durchgehen wird der aktuelle Schritt
 // hervorgehoben, erledigte Schritte bekommen einen Haken.
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h, kurz } from "/js/client.js";
 import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -223,31 +223,37 @@ export function mount(el, role, ctx) {
   style.addEventListener("change", () => { showStyle(); send(); });
   for (const input of [size, students, walk]) input.addEventListener("change", () => send());
 
+  const darstellung = abschnitt("darstellung",
+    h("div", { class: "row" },
+      h("label", { class: "inline" }, "Nummerierung ", style),
+      h("label", { class: "inline" }, "Schrift ", size),
+    ),
+  );
+  const schueler = abschnitt("schueler",
+    h("label", { class: "inline" }, students, " Aufgabe auch auf den Schülergeräten zeigen"),
+    h("p", { class: "muted small-text" }, "Dateien zur Aufgabe bekommen die Schülergeräte immer, auch wenn der Text nur auf der Tafel steht."),
+  );
   el.append(
-    h("form", { class: "aufgabe-form", onsubmit: (e) => (e.preventDefault(), send()) },
-      titleIn,
-      textIn,
-      hint,
-      h("div", { class: "row" },
-        h("label", { class: "inline" }, "Darstellung ", style),
-        h("label", { class: "inline" }, "Schrift ", size),
+    abschnitt("inhalt",
+      h("form", { class: "aufgabe-form", onsubmit: (e) => (e.preventDefault(), send()) },
+        titleIn,
+        textIn,
+        hint,
+        h("div", { class: "row" },
+          h("button", { class: "primary", type: "submit" }, "Übernehmen"),
+          state,
+        ),
       ),
-      h("div", { class: "row" },
-        walkLabel,
-        h("label", { class: "inline" }, students, " auch auf Schülergeräten"),
-      ),
-      h("div", { class: "row" },
-        h("button", { class: "primary", type: "submit" }, "Übernehmen"),
-        h("button", { type: "button", class: "ghost", onclick: () => { titleIn.value = ""; textIn.value = ""; send(); } }, "Leeren"),
-        state,
+      h("details", { class: "aufgabe-dateien" },
+        h("summary", {}, "Dateien zur Aufgabe"),
+        h("p", { class: "muted small-text" }, "Die Schülergeräte bekommen die Dateien zum Herunterladen, auch wenn der Text nur auf der Tafel steht. Die Tafel zeigt nur einen Hinweis."),
+        files.el,
       ),
     ),
-    walkPanel,
-    h("details", { class: "aufgabe-dateien" },
-      h("summary", {}, "Dateien zur Aufgabe"),
-      h("p", { class: "muted small-text" }, "Die Schülergeräte bekommen die Dateien zum Herunterladen, auch wenn der Text nur auf der Tafel steht. Die Tafel zeigt nur einen Hinweis."),
-      files.el,
-    ),
+    abschnitt("bedienen", walkLabel, walkPanel),
+    darstellung,
+    schueler,
+    fuss({ rechts: [h("button", { type: "button", class: "danger", onclick: () => { titleIn.value = ""; textIn.value = ""; send(); } }, "Alles löschen")] }),
   );
   showStyle();
 
@@ -263,6 +269,8 @@ export function mount(el, role, ctx) {
       students.checked = v.students;
       walk.checked = v.walk;
       showStyle();
+      kurz(darstellung, `${style.selectedOptions[0]?.textContent || ""} · Schrift ${size.selectedOptions[0]?.textContent || ""}`);
+      kurz(schueler, v.students ? "Aufgabe auch dort" : "nur Dateien");
       if (!dirty) {
         titleIn.value = v.title;
         textIn.value = v.text || "";

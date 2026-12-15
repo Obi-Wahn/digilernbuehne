@@ -3,7 +3,7 @@
 // größer. Die Anordnung ist selbst geschrieben (Spirale um die Mitte,
 // Rechtecke dürfen sich nicht überlappen) und wird als SVG gezeichnet, das
 // mit der Kachel mitwächst.
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h, kurz } from "/js/client.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const MAX_WORDS = 80; // mehr passen lesbar nicht auf eine Tafel
@@ -247,7 +247,7 @@ function teacherView(el, ctx) {
   const rejectedHead = h("summary", {});
   const rejected = h("ul", { class: "wolke-lk-liste" });
   rejectedBox.append(rejectedHead, rejected);
-  const clear = h("button", { type: "button", class: "ghost danger", onclick: () => ctx.action("clear") }, "Alle Wörter löschen");
+  const clear = h("button", { type: "button", class: "danger", onclick: () => ctx.action("clear") }, "Alles löschen");
 
   const item = (w, buttons) =>
     h("li", { class: "wolke-lk-wort" },
@@ -258,21 +258,23 @@ function teacherView(el, ctx) {
   const btn = (label, cls, title, action, key) =>
     h("button", { type: "button", class: `small ${cls}`, title, "aria-label": title, onclick: () => ctx.action(action, { key }) }, label);
 
+  const schueler = abschnitt("schueler", h("label", { class: "inline" }, "Wörter pro Gerät ", limit));
   el.append(
-    h("div", { class: "wolke-lk-einstellungen" },
-      prompt,
-      h("div", { class: "row" },
-        h("label", { class: "inline" }, open, " Schüler können Wörter schicken"),
-        h("label", { class: "inline" }, "Wörter pro Gerät ", limit),
-      ),
+    abschnitt("inhalt", prompt),
+    abschnitt("bedienen",
+      h("label", { class: "inline" }, open, " Schüler können Wörter schicken"),
+      h("div", { class: "row wolke-lk-kopf" }, pendingHead, approveAll),
+      pending,
+      approvedHead,
+      approved,
+      rejectedBox,
+      h("p", { class: "small-text muted" }, "✓ gibt frei, ✕ lehnt ab. Gleiche Wörter werden zusammengezählt; ein Wort, das schon an der Tafel steht, zählt sofort mit."),
     ),
-    h("div", { class: "row wolke-lk-kopf" }, pendingHead, approveAll),
-    pending,
-    approvedHead,
-    approved,
-    rejectedBox,
-    h("p", { class: "small-text muted" }, "✓ gibt frei, ✕ lehnt ab. Niemand sieht, wer welches Wort geschickt hat. Gleiche Wörter werden zusammengezählt; ein Wort, das schon an der Tafel steht, zählt sofort mit."),
-    h("div", { class: "row" }, clear),
+    schueler,
+    fuss({
+      datenschutz: "Niemand sieht, wer welches Wort geschickt hat. Die Wörter liegen nur im Arbeitsspeicher und sind mit „Tafel beenden“ gelöscht.",
+      rechts: [clear],
+    }),
   );
 
   return {
@@ -280,6 +282,7 @@ function teacherView(el, ctx) {
       if (!v) return;
       if (document.activeElement !== prompt) prompt.value = v.prompt || "";
       limit.value = String(v.limit);
+      kurz(schueler, `${v.limit ? v.limit : "beliebig viele"} ${v.limit === 1 ? "Wort" : "Wörter"} pro Gerät`);
       open.checked = v.open;
       const p = v.pending || [];
       const a = v.approved || [];

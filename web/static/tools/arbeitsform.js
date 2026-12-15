@@ -1,6 +1,6 @@
 // Frontend von „Arbeitsform und Ampel“. Alle Symbole sind hier selbst als
 // SVG gezeichnet (Kreise und Bögen), es werden keine fremden Icons genutzt.
-import { h } from "/js/client.js";
+import { abschnitt, h } from "/js/client.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -94,12 +94,12 @@ export function mount(el, role, ctx) {
     );
     // Die Lehrkraft braucht keine große Vorschau, die Knöpfe zeigen den Zustand.
     display.hidden = true;
-    el.append(
+    el.append(abschnitt("bedienen",
       h("p", { class: "small-text muted" }, "Arbeitsform (nochmal klicken blendet aus)"),
       h("div", { class: "af-buttons" }, formBtns),
       h("p", { class: "small-text muted" }, "Ampel"),
       h("div", { class: "af-buttons" }, lightBtns),
-    );
+    ));
   }
 
   let current = { form: "", light: "" };

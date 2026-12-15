@@ -1,5 +1,5 @@
 // Lehrkraft-Ansicht: Anmeldung, Raumwahl und Steuerung der Werkzeuge.
-import { connect, formatCode, h, normalizeCode, ToolHost } from "/js/client.js";
+import { abschnitt, connect, formatCode, h, normalizeCode, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { symbol } from "/js/symbole.js";
@@ -170,6 +170,8 @@ $("codeForm").addEventListener("submit", (e) => {
   if (code) openRoom(code);
 });
 $("switchRoom").addEventListener("click", () => {
+  setBoardMenu(false);
+  closeSchulePanel();
   conn?.close();
   conn = null;
   sessionStorage.removeItem(ROOM_KEY);
@@ -262,6 +264,7 @@ function toolExtras(id) {
     fitTile: (ratio) => fitTileTo(id, ratio),
     tile: () => tileShape(id),
     toggleFull: () => stage.toggleFull(id),
+    openSchool: () => openSchulePanel(),
   };
 }
 
@@ -326,6 +329,49 @@ function panelItem(id, body) {
   return h("div", { class: "tool-panel-item", "data-tool": id, hidden: true }, body);
 }
 
+// ---- Abschnitte der Werkzeugfenster: offen oder zu, je Werkzeug gemerkt ----
+const AB_KEY = "dlb-abschnitte";
+function abState() {
+  try {
+    return JSON.parse(localStorage.getItem(AB_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+// Stellt den gemerkten Zustand der Abschnitte eines Werkzeugs her und merkt
+// sich jede Änderung (nur auf diesem Gerät).
+function restoreSections(item) {
+  const id = item.dataset.tool;
+  const saved = abState()[id] || {};
+  for (const ab of item.querySelectorAll("details.ab[data-ab]")) {
+    if (ab.dataset.gemerkt) continue;
+    ab.dataset.gemerkt = "1";
+    if (ab.dataset.ab in saved) ab.open = saved[ab.dataset.ab];
+    ab.addEventListener("toggle", () => {
+      const all = abState();
+      all[id] = { ...(all[id] || {}), [ab.dataset.ab]: ab.open };
+      localStorage.setItem(AB_KEY, JSON.stringify(all));
+    });
+  }
+}
+
+// Holt den Abschnitt art eines Werkzeugs; fehlt er, wird er an der richtigen
+// Stelle (Reihenfolge Inhalt, Bedienen, Darstellung, Schülergeräte, Fuß)
+// angelegt. Das Whiteboard hat seine Teile im Menü über der Fläche.
+const AB_ORDER = ["inhalt", "bedienen", "darstellung", "schueler"];
+function sectionBody(item, art) {
+  const found = item.querySelector(`[data-ab="${art}"] > .ab-body`);
+  if (found) return found;
+  const body = item.querySelector(".tool-body") || item;
+  const ab = abschnitt(art);
+  ab.dataset.angelegt = "1";
+  const later = AB_ORDER.slice(AB_ORDER.indexOf(art) + 1);
+  const before = Array.from(body.children).find((el) => later.includes(el.dataset.ab) || el.classList.contains("ab-fuss"));
+  body.insertBefore(ab, before || null);
+  restoreSections(item);
+  return ab.lastElementChild;
+}
+
 function render(st) {
   lastState = st;
   $("roomCode").textContent = formatCode(st.room.code);
@@ -343,6 +389,7 @@ function render(st) {
   renderToolbar(st);
   stage.update(st);
   if (!$("bgPanel").hidden) renderBgPanel();
+  renderSchulePanel();
 
   const infos = Object.fromEntries((st.available ?? []).map((i) => [i.id, i]));
   const ids = (st.available ?? []).map((i) => i.id);
@@ -529,7 +576,22 @@ function closePanel({ focus = false } = {}) {
 }
 
 function showPanelItem(id) {
-  for (const el of $("toolPanelBody").children) el.hidden = el.dataset.tool !== id;
+  let item = null;
+  for (const el of $("toolPanelBody").children) {
+    el.hidden = el.dataset.tool !== id;
+    if (!el.hidden) item = el;
+  }
+  if (!item) return;
+  restoreSections(item);
+  // Kachelfarbe: immer die letzte Zeile von „Darstellung“.
+  const colors = sectionBody(item, "darstellung");
+  if ($("toolPanelColorsRow").parentNode !== colors || colors.lastElementChild !== $("toolPanelColorsRow")) colors.append($("toolPanelColorsRow"));
+  // „Auf Schülergeräten, auch ohne Tafel“ gehört zu „Schülergeräte“.
+  const info = (lastState?.available ?? []).find((i) => i.id === id);
+  if (SETTINGS_ONLY.has(id) && info?.studentView) {
+    const stud = sectionBody(item, "schueler");
+    if ($("toolPanelStudentsRow").parentNode !== stud) stud.prepend($("toolPanelStudentsRow"));
+  }
 }
 
 function updatePanelHead() {
@@ -538,11 +600,24 @@ function updatePanelHead() {
   const info = (lastState?.available ?? []).find((i) => i.id === id);
   $("toolPanelTitle").textContent = info?.name ?? id;
   $("toolPanelDesc").textContent = info?.description ?? "";
-  $("toolPanelToggle").textContent = isShown(id) ? "Von der Tafel nehmen" : "Auf die Tafel legen";
-  $("toolPanelToggle").classList.toggle("primary", !isShown(id));
+  if ($("toolPanelIco").dataset.tool !== id) {
+    $("toolPanelIco").dataset.tool = id;
+    $("toolPanelIco").replaceChildren(symbol(id));
+  }
+  $("toolPanelOn").checked = isShown(id);
   $("toolPanelStudentsRow").hidden = !(SETTINGS_ONLY.has(id) && info?.studentView);
   $("toolPanelStudents").checked = isForStudents(id);
+  const stud = $("toolPanelStudentsRow").closest("details.ab");
+  if (stud?.dataset.angelegt && !$("toolPanelStudentsRow").hidden) {
+    stud.querySelector(".ab-kurz").textContent = isForStudents(id) ? "auch ohne Tafel" : "nur mit Tafel";
+  }
   const color = lastState?.room.layout?.colors?.[id] ?? "";
+  // Hat das Werkzeug sonst nichts zur Darstellung, steht die Kachelfarbe im Kopf.
+  const dar = $("toolPanelColorsRow").closest("details.ab");
+  if (dar?.dataset.angelegt) {
+    const name = TILE_COLORS.find(([k]) => k === color)?.[1] || "";
+    dar.querySelector(".ab-kurz").textContent = color ? `Kachel ${name}` : "Kachelfarbe";
+  }
   for (const b of $("toolPanelColors").children) {
     const on = b.dataset.farbe === color;
     b.classList.toggle("chosen", on);
@@ -554,15 +629,21 @@ $("toolPanelStudents").addEventListener("change", (e) => {
   if (panel.id) conn.action("", "students", { tool: panel.id, on: e.target.checked });
 });
 
-$("toolPanelToggle").addEventListener("click", () => {
+$("toolPanelOn").addEventListener("change", (e) => {
   const id = panel.id;
   if (!id) return;
-  if (isShown(id)) {
+  if (!e.target.checked) {
     conn.action("", "hide", { tool: id });
   } else {
     pendingOpen = id;
     conn.action("", "show", { tool: id });
   }
+});
+$("toolPanelInfo").addEventListener("click", () => {
+  const desc = $("toolPanelDesc");
+  desc.hidden = !desc.hidden;
+  $("toolPanelInfo").setAttribute("aria-expanded", String(!desc.hidden));
+  placePanel();
 });
 $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }));
 
@@ -576,9 +657,18 @@ document.addEventListener("pointerdown", (e) => {
 }, true);
 document.addEventListener("pointerdown", (e) => {
   if (!$("bgPanel").hidden && !e.target.closest("#bgPanel, #bgButton")) closeBgPanel();
+  if (!$("boardMenu").hidden && !e.target.closest(".menu-pop")) setBoardMenu(false);
+  if (!$("schulePanel").hidden && !e.target.closest("#schulePanel, #schoolBtn, #toolPanel")) closeSchulePanel();
 }, true);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("bgPanel").hidden) {
+  if (e.key === "Escape" && !$("boardMenu").hidden) {
+    e.preventDefault();
+    setBoardMenu(false);
+    $("boardMenuBtn").focus();
+  } else if (e.key === "Escape" && !$("schulePanel").hidden) {
+    e.preventDefault();
+    closeSchulePanel();
+  } else if (e.key === "Escape" && !$("bgPanel").hidden) {
     e.preventDefault();
     closeBgPanel();
     $("bgButton").focus();
@@ -718,11 +808,13 @@ function renderBgPanel() {
 function openBgPanel() {
   closePanel();
   closeTplPanel();
+  closeSchulePanel();
   const el = $("bgPanel");
   el.hidden = false;
   $("bgButton").setAttribute("aria-expanded", "true");
   $("bgError").textContent = "";
   renderBgPanel();
+  showBgTab(bgTabFor(currentBackground()));
   const a = $("bgButton").getBoundingClientRect();
   const vw = document.documentElement.clientWidth;
   if (window.matchMedia("(max-width: 700px)").matches) {
@@ -763,6 +855,94 @@ $("bgFile").addEventListener("change", async (e) => {
   } catch (err) {
     $("bgError").textContent = err.message;
   }
+});
+
+// ---- Reiter im Fenster „Farben & Hintergrund“ ----
+const BG_TABS = ["kacheln", "hintergrund", "motiv", "bild"];
+function showBgTab(name, focus = false) {
+  for (const t of BG_TABS) {
+    const on = t === name;
+    const tab = $(`bgTab-${t}`);
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $(`bgSeite-${t}`).hidden = !on;
+    if (on && focus) tab.focus();
+  }
+  // Gleiche Lage behalten, aber nicht aus dem Bildschirm ragen.
+  const el = $("bgPanel");
+  const top = parseFloat(el.style.top) || 0;
+  if (el.style.top) el.style.top = `${Math.round(Math.max(8, Math.min(top, window.innerHeight - el.offsetHeight - 8)))}px`;
+}
+// Zeigt den Reiter, zu dem die aktuelle Wahl gehört.
+function bgTabFor(bg) {
+  if (bg.image) return "bild";
+  if (bg.motif) return "motiv";
+  return "kacheln";
+}
+for (const t of BG_TABS) {
+  $(`bgTab-${t}`).addEventListener("click", () => showBgTab(t));
+  $(`bgTab-${t}`).addEventListener("keydown", (e) => {
+    const i = BG_TABS.indexOf(t);
+    const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? BG_TABS.length - 1 : null;
+    if (next === null) return;
+    e.preventDefault();
+    showBgTab(BG_TABS[(next + BG_TABS.length) % BG_TABS.length], true);
+  });
+}
+
+// ---- Menü „Tafel“: Raum wechseln, Schul-Einstellungen, beenden, abmelden ----
+function setBoardMenu(on) {
+  $("boardMenu").hidden = !on;
+  $("boardMenuBtn").setAttribute("aria-expanded", String(on));
+  if (!on) disarmEnd();
+}
+$("boardMenuBtn").addEventListener("click", () => setBoardMenu($("boardMenu").hidden));
+$("schoolBtn").addEventListener("click", () => {
+  setBoardMenu(false);
+  openSchulePanel();
+});
+
+// ---- Einstellungen der Schule: gelten für alle Tafeln des Servers ----
+// Die Adresse der Zentrale verwaltet das Werkzeug Schul-Apps auf dem Server;
+// die Lehrkraft-Seite schickt sie ihm über die laufende Tafel.
+function openSchulePanel() {
+  closePanel();
+  closeBgPanel();
+  closeTplPanel();
+  const el = $("schulePanel");
+  el.hidden = false;
+  $("schuleAdresse").value = lastState?.tools?.schulapps?.status?.address || "";
+  renderSchulePanel();
+  if (window.matchMedia("(max-width: 700px)").matches) {
+    el.style.left = "";
+    el.style.top = "";
+  } else {
+    const a = $("boardMenuBtn").getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    el.style.left = `${Math.round(Math.min(Math.max(8, a.right - el.offsetWidth), vw - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.round(Math.min(a.bottom + 8, window.innerHeight - el.offsetHeight - 8))}px`;
+  }
+  $("schuleAdresse").focus();
+}
+function closeSchulePanel() {
+  $("schulePanel").hidden = true;
+}
+function renderSchulePanel() {
+  if ($("schulePanel").hidden) return;
+  const v = lastState?.tools?.schulapps;
+  const st = v?.status || {};
+  const el = $("schuleStatus");
+  el.classList.toggle("fehler", !!st.error);
+  if (!v) el.textContent = "";
+  else if (!st.address) el.textContent = "Noch keine Zentrale eingetragen.";
+  else if (st.loading) el.textContent = "Verbinde …";
+  else if (st.error) el.textContent = st.error;
+  else el.textContent = `Verbunden${st.name ? ` mit „${st.name}“` : ""}: ${v.apps.length} ${v.apps.length === 1 ? "App" : "Apps"} freigegeben.`;
+}
+$("schuleClose").addEventListener("click", closeSchulePanel);
+$("schuleForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  conn?.action("schulapps", "address", { address: $("schuleAdresse").value });
 });
 
 // ---- Unterrichtsvorlagen ----
@@ -956,6 +1136,7 @@ $("tplFile").addEventListener("change", async (e) => {
 function openTplPanel() {
   closePanel();
   closeBgPanel();
+  closeSchulePanel();
   const el = $("tplPanel");
   el.hidden = false;
   $("tplButton").setAttribute("aria-expanded", "true");

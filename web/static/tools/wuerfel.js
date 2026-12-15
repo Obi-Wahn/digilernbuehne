@@ -1,7 +1,7 @@
 // Frontend des Würfels. Die Augenzahlen bestimmt der Server; die Geräte
 // zeigen beim neuen Wurf kurz eine Animation. Die Würfel sind selbst als
 // SVG gezeichnet.
-import { h } from "/js/client.js";
+import { abschnitt, h } from "/js/client.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const ROLL_MS = 800;
@@ -45,10 +45,11 @@ export function mount(el, role, ctx) {
   let countBtns = [];
   if (role === "lehrkraft") {
     countBtns = [1, 2, 3, 4, 5, 6].map((n) => h("button", { class: "small seg", "data-n": n, onclick: () => ctx.action("count", { n }) }, String(n)));
-    el.append(
+    el.append(abschnitt("bedienen",
+      ...el.childNodes,
       h("div", { class: "row" }, h("button", { class: "primary big", onclick: () => ctx.action("roll") }, "Würfeln")),
       h("div", { class: "row segmented" }, h("span", { class: "muted small-text" }, "Anzahl Würfel"), countBtns),
-    );
+    ));
   }
 
   let lastSeq = null;

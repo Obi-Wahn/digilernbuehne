@@ -1,7 +1,7 @@
 // Frontend von „Dateien“: Die Lehrkraft verteilt Dateien, die Tafel zeigt nur
 // einen Hinweis mit den Namen, die Schülergeräte bekommen Knöpfe zum
 // Herunterladen.
-import { h } from "/js/client.js";
+import { abschnitt, fuss, h } from "/js/client.js";
 import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
 
 function boardView(el) {
@@ -50,14 +50,17 @@ function teacherView(el, ctx) {
   noteIn.addEventListener("input", () => (dirty = true));
   noteIn.addEventListener("change", send);
   noteIn.addEventListener("keydown", (e) => e.key === "Enter" && (e.preventDefault(), send()));
-  const clear = h("button", { type: "button", class: "ghost", onclick: () => ctx.action("dateien-leeren") }, "Alle entfernen");
+  const clear = h("button", { type: "button", class: "danger", onclick: () => ctx.action("dateien-leeren") }, "Alles löschen");
   el.append(
-    files.el,
-    h("label", { class: "dateien-hinweis-feld" }, "Hinweis auf Tafel und Schülergeräten", noteIn),
-    h("div", { class: "row" }, clear),
-    h("p", { class: "muted small-text" },
-      "Die Tafel zeigt nur, dass Dateien bereitstehen. Herunterladen können sie alle, die mit der Tafel verbunden sind. " +
-      "Die Dateien bleiben nur, bis die Tafel beendet wird. Autor, Firma und ähnliche Angaben werden beim Hochladen entfernt, soweit das Format es zulässt."),
+    abschnitt("inhalt",
+      files.el,
+      h("label", { class: "dateien-hinweis-feld" }, "Hinweis auf Tafel und Schülergeräten", noteIn),
+      h("p", { class: "muted small-text" }, "Die Tafel zeigt nur, dass Dateien bereitstehen. Herunterladen können sie alle, die mit der Tafel verbunden sind."),
+    ),
+    fuss({
+      datenschutz: "Die Dateien bleiben nur, bis die Tafel beendet wird. Autor, Firma und ähnliche Angaben werden beim Hochladen entfernt, soweit das Format es zulässt.",
+      rechts: [clear],
+    }),
   );
   return {
     update(v) {

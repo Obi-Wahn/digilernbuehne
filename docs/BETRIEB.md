@@ -7,7 +7,7 @@ Die DigiLernbühne ist eine einzige Programmdatei. Sie braucht keine Installatio
 - Der Server lauscht standardmäßig auf Port **8080** an allen Netzwerkschnittstellen. Tafelrechner, Lehrkraft- und Schülergeräte müssen diesen Port erreichen.
 - Unter Windows fragt die Firewall beim ersten Start nach. Den Zugriff für private Netzwerke erlauben.
 - Unter Linux mit aktiver Firewall den Port freigeben, z. B. `sudo ufw allow 8080/tcp`.
-- Die Seiten laden nichts aus dem Internet. Der Server baut von sich aus nur dann eine Verbindung auf, wenn im Werkzeug „Schul-Apps“ eine Adresse der Zentrale eingetragen ist.
+- Die Seiten laden nichts aus dem Internet. Der Server baut von sich aus nur dann eine Verbindung auf, wenn unter „Einstellungen der Schule“ (Menü „Tafel“ der Lehrkraft) eine Adresse der Zentrale eingetragen ist.
 
 ## Feste Adresse für den QR-Code
 

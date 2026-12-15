@@ -303,7 +303,7 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
 .card.link.primary-card strong { color: var(--accent-text); }
 .teacher-layout { padding: .5rem; }
 /* Schülerliste: nur ein kleiner Knopf mit Anzahl rechts über der Bühne, die Liste schwebt bei Bedarf darüber. */
-.students-pop { position: relative; margin-left: auto; }
+.students-pop { position: relative; }
 .students-btn { display: inline-flex; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums; font-weight: 700; }
 .students-icon svg { width: 1.15rem; height: 1.15rem; display: block; }
 .students-panel {
@@ -325,6 +325,7 @@ a.button.small { padding: .2rem .6rem; font-size: .9rem; }
 .help-panel[hidden] { display: none; }
 .help-panel h2 { margin: 0 0 .3rem; font-size: .95rem; }
 .help-panel p { margin: 0; }
+.help-panel p + p { margin-top: .4rem; }
 .students-panel h2 { margin: 0 0 .3rem; font-size: .95rem; }
 .students-panel .student-list { display: block; overflow-y: auto; min-height: 0; font-size: .9rem; line-height: 1.4; }
 .students-panel .student-list li { padding: .1rem .3rem; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1301,3 +1302,88 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-schwebend .wb-knopf { background: var(--card); color: var(--fg); border-color: var(--line); opacity: .85; }
 .wb-vollbild .wb-papier { min-height: 2.5rem; background: transparent; color: var(--fg); border-color: var(--line); }
 .wb-vollbild .wb-papier option { color: initial; }
+
+/* ---- Einheitlicher Aufbau der Werkzeugfenster ----
+   Kopf · Schalter „Auf der Tafel“ · Inhalt · Bedienen · Darstellung ·
+   Schülergeräte · Fuß (Datenschutz, Löschknöpfe). */
+.tool-panel-ico { width: 2rem; height: 2rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-fg);
+  display: grid; place-items: center; flex: none; margin-top: .15rem; }
+.tool-panel-ico svg { width: 1.3rem; height: 1.3rem; }
+.tool-panel-head { display: flex; align-items: center; gap: .6rem; }
+.tool-panel-desc { margin: .35rem 0 0; }
+.auf-tafel { display: flex; align-items: center; gap: .6rem; margin: .6rem 0 .25rem; padding: .45rem .65rem;
+  background: var(--bg); border-radius: 8px; cursor: pointer; font-weight: 600; }
+.auf-tafel input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.schalter { position: relative; width: 2.4rem; height: 1.35rem; border-radius: 99px; background: var(--line); flex: none; transition: background .15s; }
+.schalter::after { content: ""; position: absolute; left: .15rem; top: .15rem; width: 1.05rem; height: 1.05rem; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); transition: transform .15s; }
+.auf-tafel input:checked + .schalter { background: var(--accent); }
+.auf-tafel input:checked + .schalter::after { transform: translateX(1.05rem); }
+.auf-tafel input:focus-visible + .schalter { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .schalter, .schalter::after { transition: none; } }
+.ab { border-top: 1px solid var(--line); padding: .45rem 0; }
+.ab > summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 600; list-style: none; padding: .15rem 0; }
+.ab > summary::-webkit-details-marker { display: none; }
+.ab > summary::before { content: "▸"; color: var(--muted); width: .8rem; flex: none; }
+.ab[open] > summary::before { content: "▾"; }
+.ab-kurz { margin-left: auto; font-weight: normal; font-size: .82rem; color: var(--muted); text-align: right;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ab[open] > summary .ab-kurz { display: none; }
+.ab-body { display: grid; gap: .55rem; padding: .45rem 0 .2rem; min-width: 0; }
+.ab-body > * { margin-top: 0; margin-bottom: 0; }
+.ab-body .kachelfarbe-row { margin: 0; }
+.ab-fuss { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; border-top: 1px solid var(--line); padding-top: .6rem; }
+.ab-datenschutz { flex: 1 1 12rem; min-width: 0; }
+.ab-datenschutz > summary { cursor: pointer; color: var(--muted); }
+.ab-datenschutz > summary::before { content: "ⓘ "; }
+.ab-datenschutz p { margin: .35rem 0 0; }
+.ab-datenschutz[open] + .spacer { display: none; }
+.ab-fuss:has(.ab-datenschutz[open]) { flex-direction: column; align-items: stretch; }
+.ab-fuss:has(.ab-datenschutz[open]) > button { align-self: flex-end; }
+
+/* Whiteboard: Einstellungen im Menü über der Fläche (Hand liegt unten). */
+.wb-rechts { position: relative; }
+.wb-menue {
+  position: absolute; z-index: 5; top: calc(100% + .4rem); right: 0; width: min(20rem, calc(100vw - 2rem));
+  display: grid; gap: .55rem; padding: .7rem .85rem .8rem; text-align: left;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 28px var(--shadow, rgba(0, 0, 0, .35));
+}
+.wb-menue[hidden] { display: none; }
+.wb-menue-titel { margin: 0 0 .25rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.wb-menue .ab-body { padding: 0; gap: .4rem; }
+.wb-menue .ab-fuss { padding-top: .55rem; }
+.wb-vollbild .wb-menue select { background: transparent; color: var(--fg); border-color: var(--line); }
+.wb-vollbild .wb-menue select option { color: initial; }
+
+/* Kopfzeile der Lehrkraft: Menü „Tafel“ und Gruppen der Bühnen-Leiste. */
+.menu-pop { position: relative; }
+.menu-panel {
+  position: absolute; z-index: 60; right: 0; top: calc(100% + .35rem); min-width: 15rem; padding: .35rem;
+  display: grid; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 28px var(--shadow);
+}
+.menu-panel[hidden] { display: none; }
+.menu-panel button { border: 0; background: transparent; text-align: left; padding: .5rem .65rem; border-radius: 6px; width: 100%; }
+.menu-panel button:hover, .menu-panel button:focus-visible { background: var(--bg); }
+.menu-panel button.danger { color: var(--help); }
+.menu-panel button.danger.armed { background: var(--help); color: #fff; }
+.menu-panel hr { border: 0; border-top: 1px solid var(--line); margin: .25rem 0; }
+.buehne-gruppe { display: flex; align-items: center; gap: .4rem; padding-left: .9rem; border-left: 1px solid var(--line); }
+.buehne-gruppe-name { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+@media (max-width: 900px) { .buehne-gruppe-name { display: none; } .buehne-gruppe { padding-left: .5rem; } }
+
+/* Farben & Hintergrund: Reiter. */
+@media (min-width: 701px) { #bgPanel { width: min(24rem, calc(100vw - 16px)); } }
+.reiter { display: flex; gap: .15rem; border-bottom: 1px solid var(--line); margin: .35rem 0 .5rem; overflow-x: auto; }
+.reiter button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
+  padding: .4rem .5rem; white-space: nowrap; font-size: .88rem; }
+.reiter button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.reiter-seite[hidden] { display: none; }
+
+/* Einstellungen der Schule */
+.schule-panel { width: min(28rem, calc(100vw - 16px)); }
+.schule-panel h3 { margin: 1rem 0 .35rem; font-size: 1rem; }
+.schule-status { margin: .35rem 0 0; }
+.schule-status.fehler { color: var(--help); }
+.timer-lehrkraft .ab[data-ab="darstellung"] .ab-body { justify-items: start; text-align: left; }

@@ -1,7 +1,7 @@
 // Frontend des Timers: Countdown, Stoppuhr und „bis Uhrzeit“.
 // Der Server schickt nur Zeitpunkte bzw. Restzeiten; die Anzeige wird hier
 // lokal hochgezählt. Der Gong wird im Browser erzeugt (siehe /js/klang.js).
-import { h, serverNow, formatDuration } from "/js/client.js";
+import { abschnitt, h, kurz, serverNow, formatDuration } from "/js/client.js";
 import { gong } from "/js/klang.js";
 
 const PRESETS = [1, 3, 5, 10, 15, 20];
@@ -48,7 +48,7 @@ export function mount(el, role, ctx) {
   el.append(face, barWrap, status);
 
   // ---- Bedienung für die Lehrkraft ----
-  let startBtn, resetBtn, modeBtns, countdownBox, untilBox, styleSel, soundBox;
+  let startBtn, resetBtn, modeBtns, countdownBox, untilBox, styleSel, soundBox, darstellung;
   if (role === "lehrkraft") {
     modeBtns = MODES.map(([id, label]) =>
       h("button", { class: "small seg", "data-mode": id, onclick: () => ctx.action("mode", { mode: id }) }, label),
@@ -93,16 +93,23 @@ export function mount(el, role, ctx) {
     );
     soundBox = h("input", { type: "checkbox", onchange: (e) => ctx.action("options", { sound: e.target.checked }) });
 
-    el.append(
-      h("div", { class: "row segmented" }, modeBtns),
-      h("div", { class: "row" }, startBtn, resetBtn),
-      countdownBox,
-      untilBox,
-      h("div", { class: "row options" },
-        h("label", { class: "inline" }, "Darstellung ", styleSel),
+    darstellung = abschnitt("darstellung",
+      h("label", { class: "inline" }, "Form ", styleSel),
+      h("div", { class: "row" },
         h("label", { class: "inline" }, soundBox, " Gong am Ende (auf der Tafel)"),
         h("button", { class: "small ghost", type: "button", onclick: () => gong() }, "Gong anhören"),
       ),
+    );
+    // Die Anzeige steht oben im Abschnitt „Bedienen“.
+    el.append(
+      abschnitt("bedienen",
+        ...el.childNodes,
+        h("div", { class: "row segmented" }, modeBtns),
+        h("div", { class: "row" }, startBtn, resetBtn),
+        countdownBox,
+        untilBox,
+      ),
+      darstellung,
     );
   }
 
@@ -178,6 +185,7 @@ export function mount(el, role, ctx) {
       untilBox.hidden = mode !== "bis";
       if (document.activeElement !== styleSel) styleSel.value = view.style || "kreis";
       soundBox.checked = !!view.sound;
+      kurz(darstellung, `${view.style === "balken" ? "Balken" : "Kreis"} · Gong ${view.sound ? "an" : "aus"}`);
     }
 
     // Gong nur auf der Tafel, einmal pro Ablauf.
