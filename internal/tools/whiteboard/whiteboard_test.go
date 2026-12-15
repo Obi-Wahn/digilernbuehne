@@ -187,3 +187,48 @@ func TestHandleSettings(t *testing.T) {
 		t.Fatalf("View %v", v)
 	}
 }
+
+func TestShape(t *testing.T) {
+	in := Tool{}.New().(*instance)
+	stream(t, in, teacher, "begin", `{"id":"a","kind":"stift","color":"rot","size":40,"pts":[10,20,50,30,40,50,50,60,50,70,80,50]}`)
+	out := stream(t, in, teacher, "shape", `{"id":"a","pts":[10,20,50,70,80,50]}`)
+	m := out.All.(map[string]any)
+	if m["op"] != "shape" || m["id"] != "a" {
+		t.Fatalf("Nachricht %v", m)
+	}
+	s := in.cur().strokes[0]
+	if !s.Straight || len(s.Pts) != 6 || in.points != 2 {
+		t.Fatalf("Form nicht übernommen: %+v, points %d", s, in.points)
+	}
+	// Rückgängig nimmt die Form weg, Wiederholen bringt sie zurück.
+	stream(t, in, teacher, "undo", `{}`)
+	if len(in.cur().strokes) != 0 || in.points != 0 {
+		t.Fatal("Rückgängig")
+	}
+	stream(t, in, teacher, "redo", `{}`)
+	if len(in.cur().strokes) != 1 || !in.cur().strokes[0].Straight || in.points != 2 {
+		t.Fatal("Wiederholen")
+	}
+	// Unbekannter Strich: nichts passiert; zu wenige Punkte: Fehler.
+	if out := stream(t, in, teacher, "shape", `{"id":"x","pts":[1,1,1,2,2,2]}`); out.All != nil {
+		t.Fatal("Form für unbekannten Strich")
+	}
+	if _, _, err := in.Stream(teacher, "shape", json.RawMessage(`{"id":"a","pts":[1,1,1]}`)); err == nil {
+		t.Fatal("ein Punkt ist keine Form")
+	}
+	if _, _, err := in.Stream(student, "shape", json.RawMessage(`{"id":"a","pts":[1,1,1,2,2,2]}`)); err == nil {
+		t.Fatal("Schüler darf keine Form setzen")
+	}
+	// Vorlagen behalten die Form.
+	tpl, err := json.Marshal(in.Template())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in2 := Tool{}.New().(*instance)
+	if err := in2.ApplyTemplate(tpl); err != nil {
+		t.Fatal(err)
+	}
+	if !in2.cur().strokes[0].Straight {
+		t.Fatal("Vorlage verliert die Form")
+	}
+}

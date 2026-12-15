@@ -15,8 +15,13 @@
 // als Hintergrund haben, z. B. eine PDF-Seite (aus GoodNotes o. ä.
 // exportiert), die die Lehrkraft-Ansicht mit PDF.js in ein Bild umwandelt.
 // Jede Live-Nachricht nennt ihre Seite; Geräte zeigen nur die aktuelle.
+//
+// Hält die Lehrkraft den Stift am Ende eines Strichs kurz still, wird aus
+// dem Strich eine gerade Linie oder Form (js/formen.js). Der Strich bekommt
+// dann mit „shape“ neue Punkte und wird mit geraden Stücken gezeichnet.
 import { h, toolFileUrl } from "/js/client.js";
 import { farbschema } from "/js/farbschema.js";
+import { recognize, straightLine } from "/js/formen.js";
 import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
@@ -29,6 +34,10 @@ export const COLORS = [
 ];
 const SIZES = [["fein", 25], ["mittel", 50], ["dick", 100]];
 const MARKER_FACTOR = 3.5;
+// Form erkennen: so lange (ms) muss der Stift am Ende stillstehen und darf
+// sich dabei höchstens so weit (Bildschirmpunkte) bewegen.
+const HOLD_MS = 500;
+const HOLD_MOVE = 6;
 const PAPERS = [["", "Leer"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MAX_IMAGE_MB = 10;
@@ -53,6 +62,7 @@ class Surface {
     this.strokes = [];
     this.byId = new Map();
     this.active = new Set(); // Striche, die gerade entstehen
+    this.mine = new Set(); // Formen, die dieses Gerät selbst setzt (Echo vom Server überspringen)
     this.drawn = 0; // so viele Striche liegen schon auf der Ebene base
     this.baseDirty = true;
     this.frame = 0;
@@ -231,12 +241,22 @@ class Surface {
       }
       case "points": {
         const s = this.byId.get(m.id);
-        if (!s || !Array.isArray(m.pts)) return;
+        // Schon zur Form geworden: späte Punkte des Freihand-Strichs gehören nicht mehr dazu.
+        if (!s || !Array.isArray(m.pts) || s.straight) return;
         const have = s.pts.length / 3;
         const skip = have - m.from;
         if (skip < 0 || skip * 3 >= m.pts.length) return;
         s.pts.push(...m.pts.slice(skip * 3));
         this.grow(s, have);
+        if (!this.active.has(s.id)) this.baseDirty = true;
+        break;
+      }
+      case "shape": {
+        const s = this.byId.get(m.id);
+        if (!s || !Array.isArray(m.pts) || (this.mine.has(m.id) && !m.local)) return;
+        s.pts = m.pts.slice();
+        s.straight = true;
+        this.recomputeExtent();
         if (!this.active.has(s.id)) this.baseDirty = true;
         break;
       }
@@ -332,7 +352,17 @@ class Surface {
     ctx.lineJoin = "round";
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    if (s.kind === "marker") {
+    if (s.straight && n > 1) {
+      // Linie oder Form: gerade Stücke, gleich breit, Ecken spitz genug.
+      ctx.globalAlpha = s.kind === "marker" ? 0.42 : 1;
+      ctx.lineWidth = s.kind === "marker" ? s.size : widthAt(s.size, pts[2]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0], pts[1]);
+      const closed = n > 2 && pts[0] === pts[(n - 1) * 3] && pts[1] === pts[(n - 1) * 3 + 1];
+      for (let i = 1; i < (closed ? n - 1 : n); i++) ctx.lineTo(pts[i * 3], pts[i * 3 + 1]);
+      if (closed) ctx.closePath();
+      ctx.stroke();
+    } else if (s.kind === "marker") {
       // Textmarker: gleich breit, durchscheinend, ein einziger Pfad, damit
       // sich der Strich nicht selbst abdunkelt.
       ctx.globalAlpha = 0.42;
@@ -431,7 +461,7 @@ class Surface {
 }
 
 function norm(s) {
-  return { id: s.id, kind: s.kind, color: s.color, size: s.size, pts: Array.isArray(s.pts) ? s.pts.slice() : [] };
+  return { id: s.id, kind: s.kind, color: s.color, size: s.size, straight: !!s.straight, pts: Array.isArray(s.pts) ? s.pts.slice() : [] };
 }
 
 /** Glatte Linie durch die Mittelpunkte zwischen den Punkten. */
@@ -613,9 +643,9 @@ function studentView(el, ctx) {
 
 function loadPrefs() {
   try {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
   } catch {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false };
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true };
   }
 }
 
@@ -703,6 +733,7 @@ function teacherView(el, ctx) {
   const paper = h("select", { "aria-label": "Papier", onchange: () => ctx.action("paper", { paper: paper.value }) },
     ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
   const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
+  const shapes = h("input", { type: "checkbox", onchange: () => setPref("shapes", shapes.checked) });
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
   const savePng = h("button", { type: "button", class: "small", onclick: download }, "Als Bild speichern");
@@ -735,6 +766,7 @@ function teacherView(el, ctx) {
     ),
     teil("zeichnen", "Zeichnen",
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
+      h("label", { class: "inline", title: "Am Ende eines Strichs den Stift kurz stillhalten: Aus dem Strich wird eine gerade Linie, ein Dreieck, Rechteck, Kreis oder eine Ellipse. Linien rasten in 15°-Schritten ein und lassen sich weiterziehen, solange der Stift aufliegt." }, shapes, " Gerade Linien und Formen (am Ende kurz stillhalten)"),
       hint,
     ),
     teil("schueler", "Schülergeräte",
@@ -770,6 +802,7 @@ function teacherView(el, ctx) {
     for (const b of sizeBtns) b.classList.toggle("aktiv", Number(b.dataset.wbSize) === prefs.size);
     for (const b of [...tools, ...colorBtns, ...sizeBtns]) b.setAttribute("aria-pressed", String(b.classList.contains("aktiv")));
     penOnly.checked = prefs.penOnly;
+    shapes.checked = prefs.shapes !== false;
     box.dataset.werkzeug = prefs.tool;
     hint.textContent = prefs.penSeen
       ? "Stift erkannt. Mit „Nur der Stift zeichnet“ kann die Hand auf dem Bildschirm liegen. Die Radiertaste des Stifts radiert."
@@ -847,7 +880,7 @@ function teacherView(el, ctx) {
   document.addEventListener("keydown", onKey, true);
 
   // --- Zeichnen ---
-  let current = null; // {pointerId, type, stroke, sent, timer, erase}
+  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts}
   let lastPen = 0; // Ende des letzten Stiftstrichs (Handballen kurz danach ignorieren)
   const rand = () => Math.random().toString(36).slice(2, 8);
   let counter = 0;
@@ -861,6 +894,7 @@ function teacherView(el, ctx) {
 
   function flush() {
     if (!current || current.erase) return;
+    if (current.shape) return sendShape(current);
     clearTimeout(current.timer);
     current.timer = 0;
     const s = current.stroke;
@@ -869,6 +903,38 @@ function teacherView(el, ctx) {
       act("points", { id: s.id, from: current.sent, pts: s.pts.slice(current.sent * 3) }, current.page);
       current.sent = n;
     }
+  }
+
+  // --- Gerade Linien und Formen: Stift am Ende kurz stillhalten ---
+  function armHold() {
+    clearTimeout(current.hold);
+    if (prefs.shapes === false) return;
+    const c = current;
+    c.hold = setTimeout(() => snapShape(c), HOLD_MS);
+  }
+  function snapShape(c) {
+    if (current !== c || c.shape) return;
+    const r = recognize(c.stroke.pts);
+    if (!r) return;
+    clearTimeout(c.timer);
+    c.timer = 0;
+    // Eine Linie folgt danach weiter dem Stift (Ende verschieben, Winkel rastet ein).
+    c.shape = { form: r.form, line: r.form === "linie" ? r.pts.slice(0, 3) : null };
+    setShape(c, r.pts, true);
+  }
+  function setShape(c, pts, now) {
+    surface.mine.add(c.stroke.id);
+    surface.apply({ op: "shape", id: c.stroke.id, pts, local: true });
+    c.shapePts = pts;
+    if (now) sendShape(c);
+    else if (!c.timer) c.timer = setTimeout(() => sendShape(c), 40);
+  }
+  function sendShape(c) {
+    clearTimeout(c.timer);
+    c.timer = 0;
+    if (!c.shapePts) return;
+    act("shape", { id: c.stroke.id, pts: c.shapePts }, c.page);
+    c.shapePts = null;
   }
 
   function eraseAt(e) {
@@ -921,8 +987,9 @@ function teacherView(el, ctx) {
       pts: point(e),
     };
     surface.apply({ op: "begin", stroke });
-    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0, page: surface.page };
+    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0, page: surface.page, anchor: [e.clientX, e.clientY] };
     act("begin", stroke);
+    armHold();
   });
 
   box.addEventListener("pointermove", (e) => {
@@ -932,6 +999,19 @@ function teacherView(el, ctx) {
     if (current.erase) {
       for (const ev of events.length ? events : [e]) eraseAt(ev);
       return;
+    }
+    if (current.shape) {
+      if (current.shape.line) {
+        const [x0, y0, p] = current.shape.line;
+        const [x, y] = point(e);
+        setShape(current, straightLine(x0, y0, x, y, p), false);
+      }
+      return; // andere Formen bleiben, wie sie erkannt wurden
+    }
+    // Bewegt sich der Stift, beginnt das Stillhalten von vorn.
+    if (Math.hypot(e.clientX - current.anchor[0], e.clientY - current.anchor[1]) > HOLD_MOVE) {
+      current.anchor = [e.clientX, e.clientY];
+      armHold();
     }
     const s = current.stroke;
     const from = s.pts.length / 3;
@@ -956,6 +1036,7 @@ function teacherView(el, ctx) {
   // Strich eines Fingers abbrechen, weil der Stift kommt (Handballen).
   function abort() {
     if (!current) return;
+    clearTimeout(current.hold);
     clearTimeout(current.timer);
     if (!current.erase) {
       const id = current.stroke.id;
@@ -971,6 +1052,7 @@ function teacherView(el, ctx) {
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
     if (current.type === "pen") lastPen = Date.now();
+    clearTimeout(current.hold);
     if (!current.erase) {
       flush();
       act("end", { id: current.stroke.id }, current.page);
