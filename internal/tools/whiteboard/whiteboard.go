@@ -116,6 +116,10 @@ type Stroke struct {
 	Size int `json:"size"`
 	// Pts sind die Punkte als x, y, Druck, x, y, Druck, …
 	Pts []int `json:"pts"`
+	// Straight: gerade Linie oder Form (Dreieck, Rechteck, Kreis …). Die
+	// Punkte werden mit geraden Stücken verbunden statt geglättet, und die
+	// Breite bleibt gleich.
+	Straight bool `json:"straight,omitempty"`
 }
 
 func (s *Stroke) count() int { return len(s.Pts) / 3 }
@@ -173,18 +177,19 @@ type instance struct {
 }
 
 type payload struct {
-	Page  string   `json:"page"` // Seite, auf die sich die Aktion bezieht ("" = gezeigte)
-	Index *int     `json:"index"`
-	ID    string   `json:"id"`
-	IDs   []string `json:"ids"`
-	Kind  string   `json:"kind"`
-	Color string   `json:"color"`
-	Size  int      `json:"size"`
-	From  int      `json:"from"`
-	Pts   []int    `json:"pts"`
-	Paper string   `json:"paper"`
-	Value float64  `json:"value"`
-	On    bool     `json:"on"`
+	Page     string   `json:"page"` // Seite, auf die sich die Aktion bezieht ("" = gezeigte)
+	Index    *int     `json:"index"`
+	ID       string   `json:"id"`
+	IDs      []string `json:"ids"`
+	Kind     string   `json:"kind"`
+	Color    string   `json:"color"`
+	Size     int      `json:"size"`
+	From     int      `json:"from"`
+	Pts      []int    `json:"pts"`
+	Straight bool     `json:"straight"`
+	Paper    string   `json:"paper"`
+	Value    float64  `json:"value"`
+	On       bool     `json:"on"`
 }
 
 func parse(data json.RawMessage) (payload, error) {
@@ -203,7 +208,7 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 	case "sync":
 		// Alle dürfen den aktuellen Stand holen, die das Werkzeug sehen.
 		return tools.Live{Sender: in.all()}, true, nil
-	case "begin", "points", "end", "erase", "undo", "redo", "clear":
+	case "begin", "points", "shape", "end", "erase", "undo", "redo", "clear":
 	default:
 		return tools.Live{}, false, nil
 	}
@@ -224,6 +229,8 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 		out, err = in.begin(pg, p)
 	case "points":
 		out, err = in.addPoints(pg, p)
+	case "shape":
+		out, err = in.shape(pg, p)
 	case "end":
 		if idPattern.MatchString(p.ID) {
 			out = map[string]any{"op": "end", "id": p.ID}
@@ -291,7 +298,7 @@ func (in *instance) begin(pg *page, p payload) (map[string]any, error) {
 	if len(pg.strokes) >= maxStrokes || in.points+len(p.Pts)/3 > maxPoints || len(p.Pts)/3 > maxStrokePoints {
 		return nil, errFull
 	}
-	s := &Stroke{ID: p.ID, Kind: p.Kind, Color: p.Color, Size: p.Size, Pts: p.Pts}
+	s := &Stroke{ID: p.ID, Kind: p.Kind, Color: p.Color, Size: p.Size, Pts: p.Pts, Straight: p.Straight}
 	if s.Pts == nil {
 		s.Pts = []int{}
 	}
@@ -327,6 +334,30 @@ func (in *instance) addPoints(pg *page, p payload) (map[string]any, error) {
 	s.Pts = append(s.Pts, pts...)
 	in.points += len(pts) / 3
 	return map[string]any{"op": "points", "id": s.ID, "from": have, "pts": pts}, nil
+}
+
+// shape ersetzt die Punkte eines Strichs durch eine gerade Linie oder Form,
+// die der Browser erkannt hat (Stift am Ende kurz stillgehalten). Der
+// Strich behält seine Stelle im Verlauf: Rückgängig nimmt die Form weg.
+func (in *instance) shape(pg *page, p payload) (map[string]any, error) {
+	i := pg.find(p.ID)
+	if i < 0 {
+		return nil, nil // inzwischen wegradiert oder gelöscht
+	}
+	if len(p.Pts) < 6 {
+		return nil, errors.New("ungültige Form")
+	}
+	if err := checkPoints(p.Pts); err != nil {
+		return nil, err
+	}
+	s := pg.strokes[i]
+	if len(p.Pts)/3 > maxStrokePoints || in.points-s.count()+len(p.Pts)/3 > maxPoints {
+		return nil, errFull
+	}
+	in.points += len(p.Pts)/3 - s.count()
+	s.Pts = p.Pts
+	s.Straight = true
+	return map[string]any{"op": "shape", "id": s.ID, "pts": s.Pts}, nil
 }
 
 // remove nimmt Striche heraus und liefert sie mit ihrer bisherigen Stelle.

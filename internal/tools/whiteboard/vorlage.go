@@ -44,7 +44,7 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 		if s == nil {
 			continue
 		}
-		if _, err := in.begin(in.cur(), payload{ID: s.ID, Kind: s.Kind, Color: s.Color, Size: s.Size, Pts: s.Pts}); err != nil {
+		if _, err := in.begin(in.cur(), payload{ID: s.ID, Kind: s.Kind, Color: s.Color, Size: s.Size, Pts: s.Pts, Straight: s.Straight}); err != nil {
 			return err
 		}
 	}
