@@ -15,10 +15,16 @@ type vorlage struct {
 	Strokes []*Stroke `json:"strokes,omitempty"`
 }
 
-// Template liefert Papier und Striche (nur Zeichnungen der Lehrkraft;
-// Schüler zeichnen hier nicht).
+// Template liefert Papier und Striche der gezeigten Seite (nur Zeichnungen
+// der Lehrkraft; Schüler zeichnen hier nicht). Seiten mit Hintergrund (z. B.
+// aus einem PDF) kommen nicht in die Vorlage, weil Vorlagen keine Bilder
+// speichern; Striche ohne ihre Seite ergäben keinen Sinn.
 func (in *instance) Template() any {
-	return vorlage{Paper: in.paper, Big: in.big, NoSave: !in.save, Strokes: in.strokes}
+	v := vorlage{Paper: in.paper, Big: in.big, NoSave: !in.save}
+	if pg := in.cur(); pg.bg == nil {
+		v.Strokes = pg.strokes
+	}
+	return v
 }
 
 // ApplyTemplate zeichnet die gespeicherten Striche mit denselben Prüfungen
@@ -38,10 +44,10 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 		if s == nil {
 			continue
 		}
-		if _, err := in.begin(payload{ID: s.ID, Kind: s.Kind, Color: s.Color, Size: s.Size, Pts: s.Pts}); err != nil {
+		if _, err := in.begin(in.cur(), payload{ID: s.ID, Kind: s.Kind, Color: s.Color, Size: s.Size, Pts: s.Pts}); err != nil {
 			return err
 		}
 	}
-	in.undo, in.redo = nil, nil
+	in.cur().undo, in.cur().redo = nil, nil
 	return nil
 }
