@@ -39,6 +39,8 @@ const MARKER_FACTOR = 3.5;
 const HOLD_MS = 500;
 const HOLD_MOVE = 6;
 const PAPERS = [["", "Leer"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
+// Grundfarbe der Fläche: wie die Kachel (folgt dem Farbschema) oder immer weiß.
+const SURFACES = [["", "Wie die Kachel"], ["weiss", "Weiß"]];
 const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const MAX_IMAGE_MB = 10;
 // Schrift auf hellen Seiten (z. B. PDF): „Schwarz oder Weiß“ ist dort immer
@@ -499,6 +501,8 @@ function viewer(el, ctx, extraClass = "") {
     update(v) {
       if (!v) return;
       box.dataset.papier = v.paper || "";
+      // Weiße Fläche: eigene helle Farben (CSS), auch für die Stiftfarben.
+      box.dataset.flaeche = v.surface || "";
       el.style.setProperty("--wb-aspect", String(v.aspect || 1.6));
       surface.setBackground(v.bg ? toolFileUrl("whiteboard", v.bg) : "");
       // Umgeblättert: Striche der neuen Seite holen.
@@ -732,6 +736,8 @@ function teacherView(el, ctx) {
   // Zahnrad oben in einem Menü über der Fläche, auch beim großen Zeichnen.
   const paper = h("select", { "aria-label": "Papier", onchange: () => ctx.action("paper", { paper: paper.value }) },
     ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
+  const surfaceSel = h("select", { "aria-label": "Grundfarbe", class: "wb-grundfarbe", onchange: () => ctx.action("surface", { surface: surfaceSel.value }) },
+    ...SURFACES.map(([v, label]) => h("option", { value: v }, label)));
   const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
   const shapes = h("input", { type: "checkbox", onchange: () => setPref("shapes", shapes.checked) });
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
@@ -762,7 +768,9 @@ function teacherView(el, ctx) {
       pageStatus,
     ),
     teil("darstellung", "Darstellung",
-      h("div", { class: "row" }, h("label", { class: "inline" }, "Papier ", paper), fillBtn),
+      h("div", { class: "row" },
+        h("label", { class: "inline", title: "„Weiß“ zeigt die Fläche immer weiß wie ein echtes Whiteboard, auch auf einer dunklen Tafel. Die Stiftfarben passen sich an." }, "Grundfarbe ", surfaceSel),
+        h("label", { class: "inline" }, "Papier ", paper), fillBtn),
     ),
     teil("zeichnen", "Zeichnen",
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
@@ -1234,6 +1242,9 @@ function teacherView(el, ctx) {
       v0.update(v);
       el.style.setProperty("--wb-aspect", String(aspect));
       if (document.activeElement !== paper) paper.value = v.paper || "";
+      if (document.activeElement !== surfaceSel) surfaceSel.value = v.surface || "";
+      // Farbtupfer der Leiste wie auf der Fläche.
+      colorGroup.dataset.flaeche = v.surface || "";
       studentsBig.checked = !!v.big;
       studentsSave.checked = v.save !== false;
       const count = v.count || 1;

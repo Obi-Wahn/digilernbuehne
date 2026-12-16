@@ -72,6 +72,10 @@ var kinds = map[string]bool{"stift": true, "marker": true}
 // Papier: Muster der Fläche.
 var papers = map[string]bool{"": true, "karo": true, "linien": true, "punkte": true}
 
+// Grundfarbe der Fläche: "" = Farbe der Kachel (folgt dem Farbschema der
+// Tafel), "weiss" = immer weiß wie ein echtes Whiteboard.
+var surfaces = map[string]bool{"": true, "weiss": true}
+
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 
 // Tool ist das Werkzeug „Whiteboard“.
@@ -171,6 +175,7 @@ type instance struct {
 	current int // Stelle der gezeigten Seite
 	points  int // Punkte aller Striche auf allen Seiten
 	paper   string
+	surface string  // Grundfarbe der Fläche (siehe surfaces)
 	aspect  float64 // Breite/Höhe der Kachel, damit schmale Schülergeräte die Form kennen
 	big     bool    // auf Schülergeräten bildschirmfüllend zeigen
 	save    bool    // Schüler dürfen das Whiteboard als Bild speichern
@@ -188,6 +193,7 @@ type payload struct {
 	Pts      []int    `json:"pts"`
 	Straight bool     `json:"straight"`
 	Paper    string   `json:"paper"`
+	Surface  string   `json:"surface"`
 	Value    float64  `json:"value"`
 	On       bool     `json:"on"`
 }
@@ -577,6 +583,11 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 			return errors.New("unbekanntes Papier")
 		}
 		in.paper = p.Paper
+	case "surface":
+		if !surfaces[p.Surface] {
+			return errors.New("unbekannte Grundfarbe")
+		}
+		in.surface = p.Surface
 	case "aspect":
 		if math.IsNaN(p.Value) || p.Value < 0.2 || p.Value > 5 {
 			return errors.New("ungültiges Seitenverhältnis")
@@ -628,7 +639,7 @@ func (in *instance) View(a tools.Actor) any {
 		bg = pg.bg.id
 	}
 	v := map[string]any{
-		"paper": in.paper, "aspect": in.aspect, "width": Width, "big": in.big, "save": in.save,
+		"paper": in.paper, "surface": in.surface, "aspect": in.aspect, "width": Width, "big": in.big, "save": in.save,
 		"page": pg.id, "bg": bg, "index": in.current, "count": len(in.pages),
 	}
 	if a.Role == tools.RoleTeacher {
