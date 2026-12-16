@@ -142,11 +142,27 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		if d := at.Sub(in.now()); d <= 0 || d > MaxDuration {
 			return errors.New("die Uhrzeit muss in den nächsten 24 Stunden liegen")
 		}
-		label := strings.TrimSpace(p.Label)
-		if utf8.RuneCountInString(label) > MaxLabel {
-			return errors.New("die Beschriftung ist zu lang")
+		label, err := cleanLabel(p.Label)
+		if err != nil {
+			return err
 		}
 		in.mode, in.target, in.label, in.running = ModeUntil, at, label, true
+	case "label":
+		// Nur die Beschriftung von „Bis Uhrzeit“ ändern, die Uhrzeit bleibt.
+		var p struct {
+			Label string `json:"label"`
+		}
+		if err := json.Unmarshal(data, &p); err != nil {
+			return errors.New("ungültige Beschriftung")
+		}
+		if in.mode != ModeUntil || in.target.IsZero() {
+			return errors.New("erst eine Uhrzeit setzen")
+		}
+		label, err := cleanLabel(p.Label)
+		if err != nil {
+			return err
+		}
+		in.label = label
 	case "options":
 		var p struct {
 			Style *string `json:"style"`
@@ -174,6 +190,14 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		return tools.ErrUnknownAction(action)
 	}
 	return nil
+}
+
+func cleanLabel(s string) (string, error) {
+	label := strings.TrimSpace(s)
+	if utf8.RuneCountInString(label) > MaxLabel {
+		return "", errors.New("die Beschriftung ist zu lang")
+	}
+	return label, nil
 }
 
 func (in *instance) start() {

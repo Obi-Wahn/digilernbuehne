@@ -2,6 +2,7 @@ package timer
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -107,6 +108,36 @@ func TestUntil(t *testing.T) {
 	past, _ := json.Marshal(map[string]any{"at": now.Add(-time.Minute).UnixMilli()})
 	if err := in.Handle(teacher, "until", past); err == nil {
 		t.Fatal("Zeitpunkt in der Vergangenheit sollte abgelehnt werden")
+	}
+}
+
+func TestUntilLabelAendern(t *testing.T) {
+	now := time.Unix(1000, 0)
+	in := Tool{Now: func() time.Time { return now }}.New()
+	if err := in.Handle(teacher, "label", json.RawMessage(`{"label":"Pause"}`)); err == nil {
+		t.Fatal("ohne Uhrzeit sollte die Beschriftung abgelehnt werden")
+	}
+	at := now.Add(10 * time.Minute).UnixMilli()
+	data, _ := json.Marshal(map[string]any{"at": at, "label": "Pause"})
+	if err := in.Handle(teacher, "until", data); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.Handle(teacher, "label", json.RawMessage(`{"label":"  Abgabe der Aufgabe  "}`)); err != nil {
+		t.Fatal(err)
+	}
+	v := in.View(teacher).(view)
+	if v.Label != "Abgabe der Aufgabe" || v.TargetAt != at || !v.Running {
+		t.Fatalf("nach Beschriftung ändern: %+v", v)
+	}
+	if err := in.Handle(teacher, "label", json.RawMessage(`{"label":""}`)); err != nil {
+		t.Fatal(err)
+	}
+	if v := in.View(teacher).(view); v.Label != "" || v.TargetAt != at {
+		t.Fatalf("Beschriftung leeren: %+v", v)
+	}
+	long, _ := json.Marshal(map[string]any{"label": strings.Repeat("x", MaxLabel+1)})
+	if err := in.Handle(teacher, "label", long); err == nil {
+		t.Fatal("zu lange Beschriftung sollte abgelehnt werden")
 	}
 }
 

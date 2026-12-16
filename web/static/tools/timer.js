@@ -20,6 +20,12 @@ function svg(tag, attrs = {}) {
 }
 
 /** Stoppuhr: m:ss,z (mit Zehnteln) bzw. ab einer Stunde h:mm:ss. */
+// Uhrzeit als „HH:MM“ für ein <input type="time">.
+function hhmm(ms) {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
 function stopwatchText(ms) {
   if (ms >= 3600000) return formatDuration(Math.floor(ms / 1000) * 1000);
   const tenths = Math.floor(ms / 100);
@@ -49,6 +55,7 @@ export function mount(el, role, ctx) {
 
   // ---- Bedienung für die Lehrkraft ----
   let startBtn, resetBtn, modeBtns, countdownBox, untilBox, styleSel, soundBox, darstellung;
+  let syncUntil = () => {};
   if (role === "lehrkraft") {
     modeBtns = MODES.map(([id, label]) =>
       h("button", { class: "small seg", "data-mode": id, onclick: () => ctx.action("mode", { mode: id }) }, label),
@@ -72,11 +79,17 @@ export function mount(el, role, ctx) {
     );
 
     const timeInput = h("input", { type: "time", required: true, "aria-label": "Uhrzeit" });
+    const untilBtn = h("button", { type: "submit" }, "Setzen");
     const labelInput = h("input", { placeholder: "z. B. Pause", maxlength: "60", "aria-label": "Beschriftung", class: "grow" });
     untilBox = h("form", {
       class: "row",
       onsubmit: (e) => {
         e.preventDefault();
+        // Uhrzeit unverändert: nur die Beschriftung ändern, der Lauf bleibt.
+        if (view?.targetAt && timeInput.value === hhmm(view.targetAt)) {
+          ctx.action("label", { label: labelInput.value });
+          return;
+        }
         const [hh, mm] = timeInput.value.split(":").map(Number);
         if (Number.isNaN(hh) || Number.isNaN(mm)) return;
         // Uhrzeit des Lehrkraft-Geräts; liegt sie schon hinter uns, ist morgen gemeint.
@@ -85,7 +98,20 @@ export function mount(el, role, ctx) {
         if (at.getTime() <= serverNow()) at.setDate(at.getDate() + 1);
         ctx.action("until", { at: at.getTime(), label: labelInput.value });
       },
-    }, h("span", {}, "Bis"), timeInput, labelInput, h("button", { type: "submit" }, "Setzen"));
+    }, h("span", {}, "Bis"), timeInput, labelInput, untilBtn);
+
+    // Läuft schon ein „Bis Uhrzeit“, stehen Uhrzeit und Beschriftung in den
+    // Feldern und lassen sich nachträglich ändern. Was gerade getippt wird,
+    // bleibt stehen.
+    let shownKey = null;
+    syncUntil = () => {
+      const key = view?.targetAt ? `${view.targetAt}|${view.label || ""}` : "";
+      untilBtn.textContent = view?.targetAt ? "Ändern" : "Setzen";
+      if (key === shownKey || untilBox.contains(document.activeElement)) return;
+      shownKey = key;
+      timeInput.value = view?.targetAt ? hhmm(view.targetAt) : "";
+      labelInput.value = view?.targetAt ? view.label || "" : "";
+    };
 
     styleSel = h("select", { "aria-label": "Darstellung", onchange: (e) => ctx.action("options", { style: e.target.value }) },
       h("option", { value: "kreis" }, "Kreis"),
@@ -183,6 +209,7 @@ export function mount(el, role, ctx) {
       resetBtn.textContent = mode === "bis" ? "Beenden" : "Zurücksetzen";
       countdownBox.hidden = mode !== "countdown";
       untilBox.hidden = mode !== "bis";
+      syncUntil();
       if (document.activeElement !== styleSel) styleSel.value = view.style || "kreis";
       soundBox.checked = !!view.sound;
       kurz(darstellung, `${view.style === "balken" ? "Balken" : "Kreis"} · Gong ${view.sound ? "an" : "aus"}`);
