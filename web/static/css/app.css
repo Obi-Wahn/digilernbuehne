@@ -1218,6 +1218,20 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   background-size: var(--wb-raster, 24px) var(--wb-raster, 24px);
 }
 
+/* Grundfarbe „Weiß“: Fläche immer weiß wie ein echtes Whiteboard, egal ob
+   die Tafel dunkel, hell oder farbig ist. Schrift und Stiftfarben wie auf
+   der hellen Tafel, damit alles gut lesbar bleibt. Gilt auch für die
+   Farbtupfer der Leiste. */
+[data-flaeche="weiss"]:is(.wb-flaeche, .wb-farben) {
+  --b-tile: #ffffff; --card: #ffffff;
+  --fg: #1d2733; --muted: #5f6b78; --line: rgba(15, 23, 32, .2);
+  --gruen: #15803d; --rot: #dc2626; --gelb: #b45309; --blau: #1d4ed8; --orange: #c2410c; --pink: #be185d; --lila: #6d28d9;
+  --wb-linie: rgba(15, 23, 32, .16);
+  color-scheme: light;
+}
+/* Auf dunkler Tafel einen feinen Rand, damit die weiße Fläche nicht klebt. */
+.whiteboard-tafel .wb-flaeche[data-flaeche="weiss"] { box-shadow: 0 0 0 1px rgba(15, 23, 32, .12); }
+
 /* Tafel und Schülerbühne: Fläche füllt die Kachel. */
 .board-tool.tool-whiteboard { padding: clamp(.25rem, 1.2%, .6rem); }
 .board-tool .tool-body.whiteboard-tafel { width: 100%; height: 100%; }

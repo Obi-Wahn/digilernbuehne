@@ -7,9 +7,10 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
-// vorlage ist ein vorbereitetes Tafelbild: Papier und Striche der Lehrkraft.
+// vorlage ist ein vorbereitetes Tafelbild: Papier, Grundfarbe und Striche der Lehrkraft.
 type vorlage struct {
 	Paper   string    `json:"paper"`
+	Surface string    `json:"surface,omitempty"` // "weiss" = weiße Fläche
 	Big     bool      `json:"big"`
 	NoSave  bool      `json:"noSave,omitempty"` // Schüler dürfen nicht speichern (fehlt in älteren Vorlagen)
 	Strokes []*Stroke `json:"strokes,omitempty"`
@@ -20,7 +21,7 @@ type vorlage struct {
 // aus einem PDF) kommen nicht in die Vorlage, weil Vorlagen keine Bilder
 // speichern; Striche ohne ihre Seite ergäben keinen Sinn.
 func (in *instance) Template() any {
-	v := vorlage{Paper: in.paper, Big: in.big, NoSave: !in.save}
+	v := vorlage{Paper: in.paper, Surface: in.surface, Big: in.big, NoSave: !in.save}
 	if pg := in.cur(); pg.bg == nil {
 		v.Strokes = pg.strokes
 	}
@@ -38,6 +39,10 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 	if err := in.Handle(tools.Teacher, "paper", b); err != nil {
 		return err
 	}
+	if !surfaces[v.Surface] {
+		return errors.New("unbekannte Grundfarbe")
+	}
+	in.surface = v.Surface
 	in.big = v.Big
 	in.save = !v.NoSave
 	for _, s := range v.Strokes {
