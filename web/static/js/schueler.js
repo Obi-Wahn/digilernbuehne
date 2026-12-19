@@ -92,7 +92,10 @@ function arrange(st) {
   const extra = shown.filter((id) => !rects[id]);
   const isWide = wide.matches && onBoard.length > 0;
   $("waiting").hidden = true;
-  showWelcome(shown.length === 0, st.room.background);
+  // Liegt nichts auf der Tafel, zeigt das Gerät die leere Tafel mit
+  // Hintergrund, auch wenn es Werkzeuge nur für Schülergeräte gibt (z. B.
+  // Nachricht). Die stehen dann darunter.
+  showWelcome(onBoard.length === 0, st.room.background, extra.length > 0);
 
   const tools = $("tools");
   staged = new Set(isWide ? onBoard : []);
@@ -156,10 +159,11 @@ const timeFmt = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-d
 const dateFmt = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** Zeigt die leere Tafel mit Hintergrund und Farbschema der Tafel. */
-function showWelcome(on, bg) {
+function showWelcome(on, bg, withTools = false) {
   const el = $("welcome");
   el.hidden = !on;
-  $("room").classList.toggle("is-empty", on);
+  $("room").classList.toggle("is-empty", on && !withTools);
+  $("room").classList.toggle("is-empty-tools", on && withTools);
   if (on) {
     applyBackground(el, bg);
     tick();
