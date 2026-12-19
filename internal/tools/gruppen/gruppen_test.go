@@ -100,3 +100,19 @@ func TestErrors(t *testing.T) {
 		t.Fatal("Schüler dürfen keine Gruppen bilden")
 	}
 }
+
+func TestGroupOfForTeacher(t *testing.T) {
+	in := Tool{Shuffle: noShuffle}.New()
+	in.(tools.StudentAware).SetStudents(roster(4))
+	if err := in.Handle(teacher, "make", json.RawMessage(`{"by":"anzahl","n":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	of := in.View(teacher).(map[string]any)["groupOf"].(map[string]int)
+	if len(of) != 4 || of["id0"] == 0 || of["id0"] == of["id1"] && of["id0"] == of["id2"] && of["id0"] == of["id3"] {
+		t.Fatalf("groupOf %v", of)
+	}
+	// Die Tafel bekommt keine Zuordnung von Geräten.
+	if _, ok := in.View(tools.Actor{Role: tools.RoleBoard}).(map[string]any)["groupOf"]; ok {
+		t.Fatal("Tafel sieht groupOf")
+	}
+}

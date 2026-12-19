@@ -134,8 +134,12 @@ func (in *instance) View(a tools.Actor) any {
 		for _, s := range in.history {
 			hist = append(hist, s.Name)
 		}
+		currentID := ""
+		if in.current != nil {
+			currentID = in.current.ClientID
+		}
 		return map[string]any{
-			"name": name, "seq": in.seq, "noRepeat": in.noRepeat,
+			"name": name, "currentId": currentID, "seq": in.seq, "noRepeat": in.noRepeat,
 			"total": len(in.students), "open": len(in.open()),
 			"history": hist, "newRound": in.newRound,
 		}

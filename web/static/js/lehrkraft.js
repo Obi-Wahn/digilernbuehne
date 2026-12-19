@@ -2,6 +2,7 @@
 import { abschnitt, connect, formatCode, h, normalizeCode, ToolHost } from "/js/client.js";
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
+import { klasse } from "/js/klasse.js";
 import { symbol } from "/js/symbole.js";
 import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
 import "/js/farbschema.js";
@@ -386,10 +387,11 @@ function render(st) {
   $("boardHint").hidden = st.room.boardOnline;
   if (hintWasHidden && !st.room.boardOnline) loadDisplays().catch(() => {});
   $("studentCount").textContent = st.room.studentCount;
-  const students = st.room.students ?? [];
-  $("studentList").replaceChildren(
-    ...(students.length ? students.map((s) => h("li", {}, s.name)) : [h("li", { class: "muted" }, "Noch niemand beigetreten.")]),
-  );
+  // Hilfe-Meldungen auch am Knopf zeigen, wenn die Liste zu ist.
+  const hilfe = (st.tools?.meldungen?.entries ?? []).filter((e) => e.status === "hilfe").length;
+  $("studentsHelp").textContent = hilfe ? `✋ ${hilfe}` : "";
+  $("studentsHelp").hidden = !hilfe;
+  klassenBereich.update(st);
 
   renderToolbar(st);
   stage.update(st);
@@ -1177,12 +1179,24 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// ---- Schülerliste: nur auf Klick, schwebt über der Bühne ----
+// ---- Bereich „Klasse“ (Schülerliste): nur auf Klick, schwebt über der Bühne ----
 $("studentsIcon").append(symbol("gruppen"));
+const klassenBereich = klasse($("studentsPanel"), {
+  action: (tool, action, data) => conn.action(tool, action, data),
+  released: (id) => isShown(id) || isForStudents(id),
+  release: (id) => {
+    if (!isShown(id) && !isForStudents(id)) conn.action("", "students", { tool: id, on: true });
+  },
+  openTool: (id) => {
+    setStudentsOpen(false);
+    if (isShown(id)) openPanel(id);
+    else openPanel(id, "button");
+  },
+});
 function setStudentsOpen(on) {
   $("studentsPanel").hidden = !on;
   $("toggleStudents").setAttribute("aria-expanded", String(on));
-  $("toggleStudents").title = on ? "Schülerliste schließen" : "Verbundene Schüler anzeigen";
+  $("toggleStudents").title = on ? "Klasse schließen" : "Klasse: Schüler, Meldungen, Mitteilungen";
 }
 $("toggleStudents").addEventListener("click", () => setStudentsOpen($("studentsPanel").hidden));
 document.addEventListener("pointerdown", (e) => {

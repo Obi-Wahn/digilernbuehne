@@ -26,7 +26,11 @@ func TestPickWithoutRepeat(t *testing.T) {
 		if err := in.Handle(teacher, "pick", nil); err != nil {
 			t.Fatal(err)
 		}
-		name := in.View(teacher).(map[string]any)["name"].(string)
+		v := in.View(teacher).(map[string]any)
+		name := v["name"].(string)
+		if v["currentId"] == "" {
+			t.Fatalf("currentId fehlt: %v", v)
+		}
 		if seen[name] {
 			t.Fatalf("%s doppelt gezogen", name)
 		}
