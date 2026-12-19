@@ -9,6 +9,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/abstimmung"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/aufgabe"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/nachricht"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/wortwolke"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/zufall"
@@ -156,5 +157,36 @@ func TestApplyTemplateSkipsInvalid(t *testing.T) {
 	}
 	if _, err := r.ApplyTemplate(Template{Version: 99}); err == nil {
 		t.Fatal("neuere Version sollte abgelehnt werden")
+	}
+}
+
+// Ältere Vorlagen mit dem Werkzeug „Dateien“ zeigen stattdessen die
+// Mitteilung, in der es aufgegangen ist.
+func TestApplyTemplateRenamedTool(t *testing.T) {
+	hub := NewHub(tools.NewRegistry(timer.Tool{}, nachricht.Tool{}))
+	r := hub.Create()
+	teacher := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "lk"}}
+	r.Join(teacher)
+	hints, err := r.ApplyTemplate(Template{
+		Version: 1,
+		Shown:   []string{"timer", "dateien"},
+		Rects:   map[string]Rect{"dateien": {X: 0.5, Y: 0, W: 0.5, H: 0.5}},
+		Colors:  map[string]string{"dateien": "gelb"},
+		Grid:    Grid{On: true, Cols: 24, Rows: 12},
+		Background: TemplateBackground{
+			Color: "tafelgruen", Scheme: "dunkel",
+		},
+	})
+	if err != nil || len(hints) != 0 {
+		t.Fatalf("hints %v, err %v", hints, err)
+	}
+	room := teacher.last(t)["room"].(map[string]any)
+	shown := room["shown"].([]any)
+	if len(shown) != 2 || shown[1] != "nachricht" {
+		t.Fatalf("shown %v", shown)
+	}
+	rc := room["layout"].(map[string]any)["rects"].(map[string]any)["nachricht"].(map[string]any)
+	if rc["x"].(float64) != 0.5 {
+		t.Fatalf("Rechteck %v", rc)
 	}
 }

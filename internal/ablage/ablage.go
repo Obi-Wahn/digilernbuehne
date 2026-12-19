@@ -1,6 +1,6 @@
 // Package ablage hält Dateien, die die Lehrkraft an die Schülergeräte
-// verteilt (zum Herunterladen). Mehrere Werkzeuge nutzen sie: „Dateien“,
-// die Anhänge der Aufgabe und das Original-PDF im Werkzeug „Bild“.
+// verteilt (zum Herunterladen). Mehrere Werkzeuge nutzen sie: die Anhänge
+// der Mitteilung und der Aufgabe und das Original-PDF im Werkzeug „Bild“.
 //
 // Die Dateien liegen nur im Arbeitsspeicher des Raums. Beim Hochladen wird
 // der Dateityp am Inhalt erkannt (nicht am Namen), nur bekannte Typen werden

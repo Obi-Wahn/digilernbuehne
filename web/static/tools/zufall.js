@@ -1,6 +1,8 @@
 // Frontend der Zufallsauswahl. Gezogen wird auf dem Server aus den gerade
-// verbundenen Schülern. Schüler sehen nur, ob sie selbst dran sind.
+// verbundenen Schülern. Schüler sehen nur, ob sie selbst dran sind; wer
+// gezogen wird, bekommt zusätzlich einen Hinweis über allem (js/hinweis.js).
 import { abschnitt, fuss, h } from "/js/client.js";
+import { entferneHinweis, zeigeHinweis } from "/js/hinweis.js";
 import { ping } from "/js/klang.js";
 
 const SUSPENSE_MS = 1200;
@@ -93,7 +95,17 @@ export function mount(el, role, ctx) {
       lastSeq = v.seq;
       box.classList.toggle("active", v.you);
       box.textContent = v.you ? "Du bist dran!" : "Zufallsauswahl läuft";
-      if (v.you && changed) navigator.vibrate?.(200);
+      // Hinweis über allem, auch wenn die Kachel gerade nicht zu sehen ist.
+      if (v.you && changed) {
+        navigator.vibrate?.(200);
+        ping(660);
+        zeigeHinweis("zufall", { title: "Zufallsauswahl", text: "Du bist dran!" });
+      } else if (!v.you) {
+        entferneHinweis("zufall");
+      }
+    },
+    destroy() {
+      entferneHinweis("zufall");
     },
   };
 }

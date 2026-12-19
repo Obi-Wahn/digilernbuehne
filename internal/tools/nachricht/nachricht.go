@@ -1,23 +1,31 @@
-// Package nachricht lässt die Lehrkraft kurze Nachrichten an die Schüler
-// schicken, an alle oder an einzelne. Es ist die Gegenrichtung zu den
-// Meldungen (Schüler an Lehrkraft):
+// Package nachricht ist das Werkzeug „Mitteilung“: Die Lehrkraft schickt
+// kurze Mitteilungen an die Schüler, an alle oder an einzelne, auf Wunsch mit
+// Dateien zum Herunterladen. Es ist die Gegenrichtung zu den Meldungen
+// (Schüler an Lehrkraft):
 //
-//   - Lehrkraft: schreibt, wählt Empfänger, sieht, wer gelesen hat;
-//   - Tafel: nur Nachrichten an alle, nie Nachrichten an einzelne;
-//   - Schüler: Nachrichten an alle und an sich selbst.
+//   - Lehrkraft: schreibt, hängt Dateien an, wählt Empfänger, sieht, wer
+//     gelesen hat;
+//   - Tafel: nur Mitteilungen an alle, nie Mitteilungen an einzelne; bei
+//     Dateien nur einen Hinweis;
+//   - Schüler: Mitteilungen an alle und an sich selbst, mit Dateien.
 //
-// Nachrichten liegen nur im Arbeitsspeicher. Verlässt ein Schüler den Raum,
-// werden Nachrichten nur an ihn und seine Lesebestätigungen gelöscht.
+// Dateien werden erst als Entwurf hochgeladen (nur die Lehrkraft sieht sie)
+// und gehören nach dem Senden zur Mitteilung. Alles liegt nur im
+// Arbeitsspeicher (internal/ablage). Verlässt ein Schüler den Raum, werden
+// Mitteilungen nur an ihn (samt Dateien) und seine Lesebestätigungen
+// gelöscht. Das frühere Werkzeug „Dateien“ ist hierin aufgegangen.
 package nachricht
 
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/obi-wahn/digilernbuehne/internal/ablage"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
@@ -25,8 +33,10 @@ const (
 	// MaxText ist die größte Länge einer Nachricht in Zeichen.
 	MaxText = 300
 	// MaxMessages ist die Zahl der Nachrichten, die behalten werden. Ältere
-	// fallen weg.
+	// fallen samt Dateien weg.
 	MaxMessages = 20
+	// MaxFiles ist die Zahl der Dateien an einer Mitteilung.
+	MaxFiles = 5
 )
 
 // Tool ist das Nachrichten-Werkzeug.
@@ -37,8 +47,8 @@ type Tool struct {
 func (Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          "nachricht",
-		Name:        "Nachricht",
-		Description: "Kurze Nachrichten an alle Schüler oder an einzelne. Die Tafel zeigt nur Nachrichten an alle.",
+		Name:        "Mitteilung",
+		Description: "Kurze Mitteilungen an alle Schüler oder an einzelne, auf Wunsch mit Dateien zum Herunterladen. Die Tafel zeigt nur Mitteilungen an alle.",
 		StudentView: true,
 		Size:        [2]float64{10.0 / 24, 4.0 / 12},
 	}
@@ -59,6 +69,7 @@ type message struct {
 	ToName string
 	At     time.Time
 	Read   map[string]string // ClientID -> Name
+	Files  ablage.List
 }
 
 type instance struct {
@@ -66,6 +77,39 @@ type instance struct {
 	seq      int
 	messages []*message // älteste zuerst
 	students []tools.Student
+	draft    ablage.List // Dateien für die nächste Mitteilung, nur für die Lehrkraft
+}
+
+// Upload hängt eine Datei an die nächste Mitteilung.
+func (in *instance) Upload(u tools.Upload) error {
+	if in.draft.Len() >= MaxFiles {
+		return fmt.Errorf("An eine Mitteilung passen höchstens %d Dateien.", MaxFiles)
+	}
+	_, err := in.draft.Add(u.Name, u.Data)
+	return err
+}
+
+// File liefert eine Datei aus dem Entwurf oder einer Mitteilung. Die IDs
+// sind zufällig; die Ansichten verraten sie nur den Empfängern.
+func (in *instance) File(id string) (tools.File, bool) {
+	if f, ok := in.draft.File(id); ok {
+		return f, true
+	}
+	for _, m := range in.messages {
+		if f, ok := m.Files.File(id); ok {
+			return f, true
+		}
+	}
+	return tools.File{}, false
+}
+
+// Size liefert den Speicher aller Dateien.
+func (in *instance) Size() int {
+	n := in.draft.Size()
+	for _, m := range in.messages {
+		n += m.Files.Size()
+	}
+	return n
 }
 
 func (in *instance) SetStudents(list []tools.Student) { in.students = list }
@@ -95,6 +139,10 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 }
 
 func (in *instance) handleTeacher(action string, data json.RawMessage) error {
+	// Umbenennen, Entfernen, Leeren betreffen die Dateien des Entwurfs.
+	if ok, err := in.draft.Handle(action, data); ok {
+		return err
+	}
 	switch action {
 	case "send":
 		var p struct {
@@ -105,11 +153,11 @@ func (in *instance) handleTeacher(action string, data json.RawMessage) error {
 			return errors.New("ungültige Nachricht")
 		}
 		text := strings.TrimSpace(strings.ReplaceAll(p.Text, "\r\n", "\n"))
-		if text == "" {
-			return errors.New("Die Nachricht ist leer.")
+		if text == "" && in.draft.Len() == 0 {
+			return errors.New("Die Mitteilung ist leer.")
 		}
 		if utf8.RuneCountInString(text) > MaxText {
-			return errors.New("Die Nachricht ist zu lang (höchstens 300 Zeichen).")
+			return errors.New("Die Mitteilung ist zu lang (höchstens 300 Zeichen).")
 		}
 		m := &message{Text: text, At: in.now(), Read: map[string]string{}}
 		if p.To != "" {
@@ -121,6 +169,7 @@ func (in *instance) handleTeacher(action string, data json.RawMessage) error {
 		}
 		in.seq++
 		m.ID = in.seq
+		m.Files, in.draft = in.draft, ablage.List{}
 		in.messages = append(in.messages, m)
 		if n := len(in.messages) - MaxMessages; n > 0 {
 			in.messages = in.messages[n:]
@@ -135,6 +184,7 @@ func (in *instance) handleTeacher(action string, data json.RawMessage) error {
 		in.messages = deleteWhere(in.messages, func(m *message) bool { return m.ID == p.ID })
 	case "clearAll":
 		in.messages = nil
+		in.draft.Clear()
 	default:
 		return tools.ErrUnknownAction(action)
 	}
@@ -174,12 +224,13 @@ func deleteWhere(list []*message, del func(*message) bool) []*message {
 }
 
 type teacherMessage struct {
-	ID     int      `json:"id"`
-	Text   string   `json:"text"`
-	To     string   `json:"to,omitempty"`
-	ToName string   `json:"toName,omitempty"`
-	At     int64    `json:"at"`
-	ReadBy []string `json:"readBy"`
+	ID     int           `json:"id"`
+	Text   string        `json:"text"`
+	To     string        `json:"to,omitempty"`
+	ToName string        `json:"toName,omitempty"`
+	At     int64         `json:"at"`
+	ReadBy []string      `json:"readBy"`
+	Files  []ablage.Item `json:"files"`
 }
 
 type student struct {
@@ -188,17 +239,19 @@ type student struct {
 }
 
 type boardMessage struct {
-	ID   int    `json:"id"`
-	Text string `json:"text"`
-	At   int64  `json:"at"`
+	ID    int           `json:"id"`
+	Text  string        `json:"text"`
+	At    int64         `json:"at"`
+	Files []ablage.Item `json:"files"`
 }
 
 type studentMessage struct {
-	ID      int    `json:"id"`
-	Text    string `json:"text"`
-	At      int64  `json:"at"`
-	Private bool   `json:"private,omitempty"`
-	Read    bool   `json:"read,omitempty"`
+	ID      int           `json:"id"`
+	Text    string        `json:"text"`
+	At      int64         `json:"at"`
+	Private bool          `json:"private,omitempty"`
+	Read    bool          `json:"read,omitempty"`
+	Files   []ablage.Item `json:"files"`
 }
 
 // View liefert die Nachrichten, neueste zuerst.
@@ -213,18 +266,18 @@ func (in *instance) View(a tools.Actor) any {
 				names = append(names, n)
 			}
 			sort.Strings(names)
-			list = append(list, teacherMessage{m.ID, m.Text, m.To, m.ToName, m.At.UnixMilli(), names})
+			list = append(list, teacherMessage{m.ID, m.Text, m.To, m.ToName, m.At.UnixMilli(), names, m.Files.View(a.Role)})
 		}
 		students := make([]student, 0, len(in.students))
 		for _, s := range in.students {
 			students = append(students, student{s.ClientID, s.Name})
 		}
-		return map[string]any{"messages": list, "students": students}
+		return map[string]any{"messages": list, "students": students, "draft": in.draft.View(a.Role), "maxFiles": MaxFiles}
 	case tools.RoleBoard:
 		list := []boardMessage{}
 		for i := len(in.messages) - 1; i >= 0; i-- {
 			if m := in.messages[i]; m.To == "" {
-				list = append(list, boardMessage{m.ID, m.Text, m.At.UnixMilli()})
+				list = append(list, boardMessage{m.ID, m.Text, m.At.UnixMilli(), m.Files.View(a.Role)})
 			}
 		}
 		return map[string]any{"messages": list}
@@ -236,7 +289,7 @@ func (in *instance) View(a tools.Actor) any {
 				continue
 			}
 			_, read := m.Read[a.ClientID]
-			list = append(list, studentMessage{m.ID, m.Text, m.At.UnixMilli(), m.To != "", read})
+			list = append(list, studentMessage{m.ID, m.Text, m.At.UnixMilli(), m.To != "", read, m.Files.View(a.Role)})
 		}
 		return map[string]any{"messages": list}
 	}

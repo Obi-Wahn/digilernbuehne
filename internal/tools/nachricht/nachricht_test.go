@@ -2,9 +2,11 @@ package nachricht
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/obi-wahn/digilernbuehne/internal/ablage"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
@@ -129,5 +131,76 @@ func TestGrenzeUndLoeschen(t *testing.T) {
 	}
 	if n := len(studentMessages(in, fuchs)); n != 0 {
 		t.Fatalf("nach clearAll: %d", n)
+	}
+}
+
+func upload(t *testing.T, in tools.Instance, name, data string) {
+	t.Helper()
+	if err := in.(tools.Uploader).Upload(tools.Upload{Name: name, Data: []byte(data)}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDateienAnMitteilung(t *testing.T) {
+	in := setup(t)
+	up := in.(tools.Uploader)
+	upload(t, in, "Blatt.txt", "Aufgabe 1")
+
+	// Der Entwurf ist nur für die Lehrkraft sichtbar.
+	draft := in.View(teacher).(map[string]any)["draft"].([]ablage.Item)
+	if len(draft) != 1 || len(studentMessages(in, fuchs)) != 0 {
+		t.Fatalf("Entwurf: %+v", draft)
+	}
+	// Eine Mitteilung nur mit Datei ist erlaubt; die Datei wandert mit.
+	send(t, in, `{"text":""}`)
+	if d := in.View(teacher).(map[string]any)["draft"].([]ablage.Item); len(d) != 0 {
+		t.Fatalf("Entwurf nach dem Senden: %+v", d)
+	}
+	m := studentMessages(in, eule)
+	if len(m) != 1 || len(m[0].Files) != 1 || m[0].Files[0].Name != "Blatt.txt" {
+		t.Fatalf("Eule: %+v", m)
+	}
+	if f, ok := up.File(m[0].Files[0].ID); !ok || string(f.Data) != "Aufgabe 1" {
+		t.Fatalf("Datei: %+v", f)
+	}
+	b, _ := json.Marshal(in.View(board))
+	if !strings.Contains(string(b), "Blatt.txt") {
+		t.Fatalf("Tafel ohne Hinweis: %s", b)
+	}
+
+	// Datei nur an Fuchs: Eule und die Tafel erfahren nichts davon.
+	upload(t, in, "Mappe.txt", "nur Fuchs")
+	send(t, in, `{"text":"Für dich","to":"f"}`)
+	b, _ = json.Marshal(in.View(board))
+	e, _ := json.Marshal(in.View(eule))
+	if strings.Contains(string(b), "Mappe") || strings.Contains(string(e), "Mappe") {
+		t.Fatalf("Datei an Fuchs sichtbar: %s %s", b, e)
+	}
+	privat := studentMessages(in, fuchs)[0].Files[0].ID
+	if in.(tools.Uploader).Size() == 0 {
+		t.Fatal("Size")
+	}
+	// Verlässt Fuchs den Raum, ist auch seine Datei weg.
+	in.Leave("f")
+	if _, ok := up.File(privat); ok {
+		t.Fatal("Datei an Fuchs nach dem Verlassen noch da")
+	}
+
+	// Höchstens MaxFiles Dateien je Mitteilung.
+	for i := range MaxFiles {
+		upload(t, in, fmt.Sprintf("d%d.txt", i), "x")
+	}
+	if err := up.Upload(tools.Upload{Name: "zuviel.txt", Data: []byte("x")}); err == nil {
+		t.Fatal("zu viele Dateien angenommen")
+	}
+	if err := in.Handle(teacher, "dateien-leeren", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.Handle(teacher, "send", json.RawMessage(`{"text":" "}`)); err == nil {
+		t.Fatal("leere Mitteilung ohne Dateien angenommen")
+	}
+	in.Handle(teacher, "clearAll", nil)
+	if up.Size() != 0 {
+		t.Fatalf("Size nach clearAll = %d", up.Size())
 	}
 }

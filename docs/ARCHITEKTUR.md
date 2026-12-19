@@ -115,12 +115,12 @@ Bilder prüft `internal/bilddatei` am Inhalt (PNG, JPEG, WebP) und schneidet Met
 
 ### Dateien verteilen (`internal/ablage`)
 
-Dateien zum Herunterladen hält `ablage.List`. Sie wird vom Werkzeug „Dateien“, von der Aufgabe (Anhänge) und vom Bild (Original-PDF) genutzt. `List.Add` erkennt den Typ am Inhalt und nimmt nur PDF, PNG/JPEG/WebP, Word/Excel/PowerPoint (OOXML), LibreOffice (ODF) und UTF-8-Text an. Metadaten werden entfernt: Bilder über `internal/bilddatei`, PDFs durch Neuschreiben mit pdfcpu ohne Dokumentinfo und XMP (geschützte oder unlesbare PDFs bleiben unverändert, `Cleaned` ist dann false und die Lehrkraft sieht einen Hinweis), Office-Dateien durch Ersetzen von `docProps/core.xml`, `app.xml`, `custom.xml` bzw. `meta.xml` und Entfernen der Druckerangaben aus `settings.xml`; alle anderen Teile werden roh kopiert. Dateinamen werden bereinigt (`ablage.SafeName`), die Endung passt immer zum erkannten Typ. Tafel und Schüler sehen nur ID, Name, Größe und Art. Im Browser bauen `js/dateien.js` den Tafel-Hinweis, die Knöpfe für Schüler und die Verwaltung für die Lehrkraft.
+Dateien zum Herunterladen hält `ablage.List`. Sie wird von der Mitteilung (Werkzeug `nachricht`, Anhänge), von der Aufgabe (Anhänge) und vom Bild (Original-PDF) genutzt. Die Mitteilung hält einen Entwurf, in den hochgeladen wird; beim Senden wandern dessen Dateien an die Mitteilung. Das frühere Werkzeug „Dateien“ ist darin aufgegangen; ältere Vorlagen mit `dateien` zeigen stattdessen die Mitteilung. `List.Add` erkennt den Typ am Inhalt und nimmt nur PDF, PNG/JPEG/WebP, Word/Excel/PowerPoint (OOXML), LibreOffice (ODF) und UTF-8-Text an. Metadaten werden entfernt: Bilder über `internal/bilddatei`, PDFs durch Neuschreiben mit pdfcpu ohne Dokumentinfo und XMP (geschützte oder unlesbare PDFs bleiben unverändert, `Cleaned` ist dann false und die Lehrkraft sieht einen Hinweis), Office-Dateien durch Ersetzen von `docProps/core.xml`, `app.xml`, `custom.xml` bzw. `meta.xml` und Entfernen der Druckerangaben aus `settings.xml`; alle anderen Teile werden roh kopiert. Dateinamen werden bereinigt (`ablage.SafeName`), die Endung passt immer zum erkannten Typ. Tafel und Schüler sehen nur ID, Name, Größe und Art. Im Browser bauen `js/dateien.js` den Tafel-Hinweis, die Knöpfe für Schüler und die Verwaltung für die Lehrkraft.
 
 ```json
-{"type":"action","tool":"dateien","action":"datei-umbenennen","data":{"id":"…","name":"Blatt 2"}} // Lehrkraft (auch bei aufgabe und bild)
-{"type":"action","tool":"dateien","action":"datei-entfernen","data":{"id":"…"}}
-{"type":"action","tool":"dateien","action":"note","data":{"note":"Bis Freitag"}}
+{"type":"action","tool":"nachricht","action":"datei-umbenennen","data":{"id":"…","name":"Blatt 2"}} // Lehrkraft (auch bei aufgabe und bild)
+{"type":"action","tool":"nachricht","action":"datei-entfernen","data":{"id":"…"}}
+{"type":"action","tool":"nachricht","action":"send","data":{"text":"Bis Freitag","to":""}} // Dateien des Entwurfs gehen mit
 ```
 
 ### PDFs zeigen

@@ -62,7 +62,7 @@ const SYMBOLE = {
     ["path", { d: "M12 7.5v4.5" }],
     ["circle", { cx: 12, cy: 14.3, r: 1, fill: true }],
   ],
-  // Nachricht: Papierflieger
+  // Mitteilung (Werkzeug „nachricht“): Papierflieger
   nachricht: [
     ["path", { d: "M21.5 2.5L2.5 10l7 3 3 7.5z" }],
     ["path", { d: "M21.5 2.5L9.5 13" }],
@@ -103,12 +103,6 @@ const SYMBOLE = {
     ["rect", { x: 2.5, y: 4, width: 19, height: 16, rx: 2 }],
     ["circle", { cx: 8, cy: 9, r: 1.8 }],
     ["path", { d: "M2.5 17.5l5.5-5 4 3.5 3.5-3 6 5" }],
-  ],
-  // Dateien: Pfeil nach unten in eine Schale (Herunterladen)
-  dateien: [
-    ["path", { d: "M12 3v11.5" }],
-    ["path", { d: "M7 10l5 5 5-5" }],
-    ["path", { d: "M3.5 16v3a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-3" }],
   ],
   // Whiteboard: Tafel auf Ständer mit einer geschwungenen Linie und Stift
   whiteboard: [
