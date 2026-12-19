@@ -596,8 +596,10 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .student-tools { display: grid; gap: 1rem; padding: 1rem; max-width: 36rem; margin: 0 auto; }
 .student-tools.as-stage {
   max-width: none; margin: 0 auto;
-  /* So groß, dass die ganze Bühne ohne Scrollen sichtbar ist. */
-  width: min(100%, (100dvh - 3.5rem) * var(--aspect, 1.7778) + 2rem);
+  /* So groß, dass die ganze Bühne ohne Scrollen sichtbar ist, auch mit den
+     Kacheln darüber (#oben, Höhe in --oben-h aus /js/schueler.js). Höchstens
+     halb so schmal, damit die Bühne lesbar bleibt. */
+  width: min(100%, max(50%, (100dvh - 5.5rem - var(--oben-h, 0px)) * var(--aspect, 1.7778) + 2rem));
 }
 /* Mitteilung, Zufall und eigene Gruppe über allem (#oben): gleiche Breite wie
    darunter, leer unsichtbar. Breit nebeneinander und kompakt, damit die Bühne
@@ -631,6 +633,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .student-stage:not([data-bg]) { background-color: var(--b-bg); }
 .student-stage > .student-slot { position: absolute; padding: .4rem; }
 .student-stage .board-tool { width: 100%; height: 100%; padding: .75rem; border-radius: 14px; overflow: auto; }
+/* Passt der Inhalt nicht in die Kachel, nicht oben abschneiden, sondern scrollen. */
+.student-stage .board-tool { align-items: safe center; justify-content: safe center; }
 
 /* ---------- Werkzeug: Timer ---------- */
 .timer { text-align: center; }
@@ -689,6 +693,13 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .meldungen button.big { font-size: 1.25rem; padding: 1rem; }
 .meldungen button.big.active.fertig { background: var(--ok); color: #fff; border-color: var(--ok); }
 .meldungen button.big.active.hilfe { background: var(--help); color: #fff; border-color: var(--help); }
+/* Auf der Bühne der Schüler wachsen Knöpfe und Hinweis mit der Kachel mit. */
+.meldungen-tafel .row.stack { gap: min(4cqh, .75rem); }
+.meldungen-tafel button.big { font-size: clamp(.75rem, min(11cqh, 8cqw), 2.5rem); padding: .45em .8em; }
+.meldungen-tafel > p { font-size: clamp(.7rem, min(6.5cqh, 5cqw), 1.4rem); margin: min(3cqh, .6rem) 0 0; text-align: center; }
+.meldungen-tafel > p:empty { display: none; }
+/* Sehr flache Kachel (z. B. iPad hoch): nur die Knöpfe, der Hinweis fällt weg. */
+@container (max-height: 8rem) { .meldungen-tafel > p { display: none; } }
 
 /* ---------- Werkzeug: Mitteilung (nachricht) ---------- */
 .nachricht-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }

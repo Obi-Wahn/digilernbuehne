@@ -46,6 +46,17 @@ $("leave").addEventListener("click", () => {
 // Bühne, bleibt es dort.
 const OBEN = new Set(["nachricht", "zufall", "gruppen"]);
 
+// Höhe der Kacheln oben an die Bühne weitergeben, damit sie samt Bühne ohne
+// Scrollen auf den Bildschirm passt (--oben-h im CSS). Kleine Schwankungen
+// ignorieren, damit Breite und Höhe sich nicht gegenseitig hochschaukeln.
+let obenHoehe = -1;
+new ResizeObserver(() => {
+  const hoehe = $("oben").offsetHeight;
+  if (Math.abs(hoehe - obenHoehe) < 8) return;
+  obenHoehe = hoehe;
+  $("room").style.setProperty("--oben-h", `${hoehe}px`);
+}).observe($("oben"));
+
 function enter(join) {
   $("joinError").textContent = "";
   $("waiting").hidden = false;
