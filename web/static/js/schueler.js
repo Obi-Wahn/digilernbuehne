@@ -40,9 +40,11 @@ $("leave").addEventListener("click", () => {
   show("join");
 });
 
-// Werkzeuge nur für Schülergeräte, die über allem stehen (nicht unter der
-// Tafel, wo man sie auf breiten Geräten erst nach dem Scrollen sieht).
-const OBEN = new Set(["nachricht"]);
+// Werkzeuge, die die Schüler direkt ansprechen (Mitteilung, „Du bist dran“,
+// eigene Gruppe). Sie stehen über allem, nicht unter der Tafel, wo man sie
+// auf breiten Geräten erst nach dem Scrollen sieht. Liegt eins davon auf der
+// Bühne, bleibt es dort.
+const OBEN = new Set(["nachricht", "zufall", "gruppen"]);
 
 function enter(join) {
   $("joinError").textContent = "";
