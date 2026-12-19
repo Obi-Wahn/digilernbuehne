@@ -63,6 +63,7 @@ Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück, und alle
 |---|---|---|---|
 | Timer | Countdown, Stoppuhr oder „bis Uhrzeit“ als Kreis oder Balken, Gong am Ende | Art wählen, einstellen, starten, pausieren, Gong an/aus | dieselbe Anzeige |
 | Meldungen | nur Anzahlen „fertig“ und „Hilfe“ | Liste mit Namen, abhaken | „Ich bin fertig“ oder „Ich brauche Hilfe“ |
+| Nachricht | nur Nachrichten an alle, die neueste groß; Nachrichten an einzelne nie | kurze Nachricht (bis 300 Zeichen) an alle oder an einen Schüler schicken (Strg+Enter), sehen, wer gelesen hat, zurücknehmen; beim Senden automatisch für Schülergeräte freigegeben | neue Nachricht erscheint groß über allem mit leisem Ton und „OK, gelesen“; Nachrichten an alle und an sich selbst in der Kachel |
 | Zufallsauswahl | gezogener Name, kurz spannend aufgedeckt | ziehen, „jeder nur einmal pro Runde“, Verlauf | nur „Du bist dran!“ |
 | Gruppen bilden | alle Gruppen mit Farbe und Nummer | nach Anzahl oder Größe bilden, neu mischen, Nachzügler verteilen | nur die eigene Gruppe |
 | Arbeitsform und Ampel | Symbol für Still-, Partner-, Gruppenarbeit oder Gespräch und eine Ampel (Ruhe, Flüstern, Sprechen) | umschalten | dieselbe Anzeige |

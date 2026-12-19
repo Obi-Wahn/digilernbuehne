@@ -62,6 +62,11 @@ const SYMBOLE = {
     ["path", { d: "M12 7.5v4.5" }],
     ["circle", { cx: 12, cy: 14.3, r: 1, fill: true }],
   ],
+  // Nachricht: Papierflieger
+  nachricht: [
+    ["path", { d: "M21.5 2.5L2.5 10l7 3 3 7.5z" }],
+    ["path", { d: "M21.5 2.5L9.5 13" }],
+  ],
   // Beitreten: angedeuteter QR-Code mit drei Ecken und ein paar Punkten
   beitreten: [
     ["rect", { x: 3, y: 3, width: 7, height: 7, rx: 1 }],
