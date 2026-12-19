@@ -26,7 +26,6 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/aufgabe"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/beitreten"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/bild"
-	"github.com/obi-wahn/digilernbuehne/internal/tools/dateien"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/gruppen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/links"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
@@ -62,7 +61,6 @@ func registry(apps *schulapps.Quelle) *tools.Registry {
 		abstimmung.Tool{},
 		wortwolke.Tool{},
 		bild.Tool{},
-		dateien.Tool{},
 		schulapps.Tool{Quelle: apps},
 		whiteboard.Tool{},
 	)

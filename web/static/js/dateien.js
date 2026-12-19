@@ -1,4 +1,4 @@
-// Gemeinsame Bausteine für verteilte Dateien (Werkzeug „Dateien“, Anhänge der
+// Gemeinsame Bausteine für verteilte Dateien (Anhänge an Mitteilung und
 // Aufgabe, Original-PDF bei „Bild“). Die Dateien liegen im Werkzeug auf dem
 // Server; die Adressen baut toolFileUrl aus Raumcode und zufälliger ID.
 //

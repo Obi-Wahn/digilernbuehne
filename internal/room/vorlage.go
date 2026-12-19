@@ -88,7 +88,7 @@ func (r *Room) Template() (Template, error) {
 //
 // Alle Werkzeuge, die Vorlagen kennen, beginnen danach frisch mit den
 // Einstellungen aus t (oder ihrem Standard). Werkzeuge ohne Vorlage (z. B.
-// Bilder, Dateien, Meldungen, Gruppen) behalten ihren Stand, damit nichts
+// Bilder, Mitteilungen, Meldungen, Gruppen) behalten ihren Stand, damit nichts
 // verloren geht, was die Lehrkraft gerade erst hochgeladen hat. Die
 // verbundenen Geräte bleiben verbunden.
 //
@@ -104,6 +104,7 @@ func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
 		return nil, errors.New("diese Tafel ist beendet")
 	}
 	r.lastActive = time.Now()
+	t = renameTools(t)
 
 	// Werkzeuge
 	for _, info := range r.reg.Infos() {
@@ -179,6 +180,50 @@ func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
 
 	r.broadcastLocked()
 	return hints, nil
+}
+
+// renamedTools führt alte Werkzeug-IDs auf ihre Nachfolger, damit ältere
+// Vorlagen weiter passen. „Dateien“ ist in der Mitteilung aufgegangen.
+var renamedTools = map[string]string{"dateien": "nachricht"}
+
+// renameTools ersetzt alte Werkzeug-IDs in t. Gibt es den Nachfolger schon,
+// gewinnt er.
+func renameTools(t Template) Template {
+	ids := func(list []string) []string {
+		out := make([]string, 0, len(list))
+		for _, id := range list {
+			if n, ok := renamedTools[id]; ok {
+				id = n
+			}
+			if !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	t.Shown, t.ForStudents = ids(t.Shown), ids(t.ForStudents)
+	rects := make(map[string]Rect, len(t.Rects))
+	colors := make(map[string]string, len(t.Colors))
+	for old, n := range renamedTools {
+		if rc, ok := t.Rects[old]; ok {
+			rects[n] = rc
+		}
+		if c, ok := t.Colors[old]; ok {
+			colors[n] = c
+		}
+	}
+	for id, rc := range t.Rects {
+		if _, old := renamedTools[id]; !old {
+			rects[id] = rc
+		}
+	}
+	for id, c := range t.Colors {
+		if _, old := renamedTools[id]; !old {
+			colors[id] = c
+		}
+	}
+	t.Rects, t.Colors = rects, colors
+	return t
 }
 
 // ToolNames liefert die Namen der Werkzeuge zu den IDs ids (unbekannte

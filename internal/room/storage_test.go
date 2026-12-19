@@ -6,28 +6,28 @@ import (
 	"testing"
 
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
-	"github.com/obi-wahn/digilernbuehne/internal/tools/dateien"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/nachricht"
 )
 
 func TestStorageLimits(t *testing.T) {
-	h := NewHub(tools.NewRegistry(dateien.Tool{}))
+	h := NewHub(tools.NewRegistry(nachricht.Tool{}))
 	h.SetStorageLimits(100, 150)
 	a, b := h.Create(), h.Create()
 	file := func(n int) tools.Upload {
 		return tools.Upload{Name: "Liste.txt", Data: []byte(strings.Repeat("x", n))}
 	}
 
-	if err := h.Upload(a, "dateien", file(60)); err != nil {
+	if err := h.Upload(a, "nachricht", file(60)); err != nil {
 		t.Fatal(err)
 	}
-	err := h.Upload(a, "dateien", file(60))
+	err := h.Upload(a, "nachricht", file(60))
 	if !errors.Is(err, ErrStorageFull) || !strings.Contains(err.Error(), "diese Tafel") {
 		t.Fatalf("Grenze pro Tafel greift nicht: %v", err)
 	}
-	if err := h.Upload(b, "dateien", file(60)); err != nil {
+	if err := h.Upload(b, "nachricht", file(60)); err != nil {
 		t.Fatal(err)
 	}
-	err = h.Upload(b, "dateien", file(40))
+	err = h.Upload(b, "nachricht", file(40))
 	if !errors.Is(err, ErrStorageFull) || !strings.Contains(err.Error(), "Servers") {
 		t.Fatalf("Grenze für den Server greift nicht: %v", err)
 	}
@@ -36,7 +36,7 @@ func TestStorageLimits(t *testing.T) {
 	}
 	// Eine beendete Tafel gibt ihren Speicher frei.
 	h.End(a.Code)
-	if err := h.Upload(b, "dateien", file(30)); err != nil {
+	if err := h.Upload(b, "nachricht", file(30)); err != nil {
 		t.Fatalf("nach Beenden kein Platz: %v", err)
 	}
 }
