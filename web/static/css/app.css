@@ -571,6 +571,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
    Füllt den Platz unter der Kopfzeile auf jedem Gerät. */
 #room.is-empty { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 #room.is-empty > .student-tools { display: none; }
+/* Leere Tafel plus Werkzeuge nur für Schülergeräte: Tafel oben, Werkzeuge darunter. */
+#room.is-empty-tools > .student-welcome { flex: none; height: min(60vh, 60dvh, 56.25vw); min-height: 16rem; }
 .student-welcome {
   position: relative; flex: 1; min-height: 0; height: auto; margin: 0 .5rem .5rem;
   border-radius: 10px; overflow: hidden;
