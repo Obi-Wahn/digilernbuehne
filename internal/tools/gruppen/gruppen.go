@@ -164,6 +164,14 @@ func (in *instance) View(a tools.Actor) any {
 		v := map[string]any{"groups": groups, "seq": in.seq, "total": len(in.students)}
 		if a.Role == tools.RoleTeacher {
 			v["unassigned"] = names(in.unassigned())
+			// Für die Klassenliste der Lehrkraft: Gerät -> Gruppennummer.
+			groupOf := map[string]int{}
+			for i, g := range in.groups {
+				for _, s := range g {
+					groupOf[s.ClientID] = i + 1
+				}
+			}
+			v["groupOf"] = groupOf
 		}
 		return v
 	case tools.RoleStudent:
