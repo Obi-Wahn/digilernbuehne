@@ -599,6 +599,11 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   /* So groß, dass die ganze Bühne ohne Scrollen sichtbar ist. */
   width: min(100%, (100dvh - 3.5rem) * var(--aspect, 1.7778) + 2rem);
 }
+/* Mitteilungen über allem (#oben): gleiche Breite wie darunter, leer unsichtbar. */
+.student-oben { padding-bottom: 0; }
+.student-oben:empty { display: none; }
+#room.is-empty-tools > .student-oben { flex: none; max-width: none; width: auto; margin: 0; padding: .5rem .5rem .5rem; }
+.student-oben .tool-nachricht .nachricht-liste { max-height: 30vh; overflow-y: auto; }
 /* Leere Tafel auf Schülergeräten: wie die große Tafel (Uhr, Datum,
    Hintergrund, Farbschema), aber ohne QR-Code, weil man schon verbunden ist.
    Füllt den Platz unter der Kopfzeile auf jedem Gerät. */
