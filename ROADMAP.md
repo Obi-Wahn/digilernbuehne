@@ -6,7 +6,7 @@ Für alle Ideen gilt weiter: offline im Schulnetz, keine Schülerkonten, Schüle
 
 ## Schon da
 
-Timer, Meldungen, Zufallsauswahl, Gruppen bilden, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Dateien, Wortwolke, Whiteboard (mit Apple Pencil und Surface-Stift) und Schul-Apps. Dazu eine frei anordenbare Bühne mit Hintergründen und Motiven, ein dunkler und ein heller Modus für alle Ansichten sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
+Timer, Meldungen, Nachrichten an Schüler, Zufallsauswahl, Gruppen bilden, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Dateien, Wortwolke, Whiteboard (mit Apple Pencil und Surface-Stift) und Schul-Apps. Dazu eine frei anordenbare Bühne mit Hintergründen und Motiven, ein dunkler und ein heller Modus für alle Ansichten sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
 
 ## Ideen
 

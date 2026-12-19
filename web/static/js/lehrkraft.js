@@ -33,10 +33,10 @@ const stage = new StageEditor(
 );
 
 // Werkzeuge, die auch ohne Tafel etwas tun (Gruppen bilden, Meldungen lesen,
-// einen Namen nur für sich ziehen): Ein Klick in der Werkzeugleiste öffnet nur
+// einen Namen nur für sich ziehen, Nachrichten schicken): Ein Klick in der Werkzeugleiste öffnet nur
 // die Einstellungen. Im Fenster lassen sie sich auch ohne Tafel für die
 // Schülergeräte freigeben.
-const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "zufall"]);
+const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "zufall"]);
 
 function show(section) {
   for (const id of ["login", "rooms", "control"]) $(id).hidden = id !== section;
@@ -265,6 +265,11 @@ function toolExtras(id) {
     tile: () => tileShape(id),
     toggleFull: () => stage.toggleFull(id),
     openSchool: () => openSchulePanel(),
+    // Für Schülergeräte freigeben, falls es weder auf der Tafel liegt noch
+    // freigegeben ist (z. B. nach dem Senden einer Nachricht).
+    releaseForStudents: () => {
+      if (!isShown(id) && !isForStudents(id)) conn.action("", "students", { tool: id, on: true });
+    },
   };
 }
 

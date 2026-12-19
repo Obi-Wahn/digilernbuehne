@@ -30,6 +30,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/gruppen"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/links"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/nachricht"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/schulapps"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/uhr"
@@ -49,6 +50,7 @@ func registry(apps *schulapps.Quelle) *tools.Registry {
 	return tools.NewRegistry(
 		timer.Tool{},
 		meldungen.Tool{},
+		nachricht.Tool{},
 		zufall.Tool{},
 		gruppen.Tool{},
 		arbeitsform.Tool{},

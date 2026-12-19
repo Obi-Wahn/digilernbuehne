@@ -643,6 +643,39 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .meldungen button.big.active.fertig { background: var(--ok); color: #fff; border-color: var(--ok); }
 .meldungen button.big.active.hilfe { background: var(--help); color: #fff; border-color: var(--help); }
 
+/* ---------- Werkzeug: Nachricht ---------- */
+.nachricht-liste { list-style: none; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.nachricht-liste li { border-left: 4px solid var(--accent); background: var(--soft-2); border-radius: 8px; padding: .4rem .6rem; }
+.nachricht-liste li.einzeln { border-left-color: #8250df; }
+.nachricht-kopf { display: flex; align-items: center; gap: .5rem; }
+.nachricht .badge { font-size: .75rem; padding: .05rem .5rem; border-radius: 99px; color: #fff; background: var(--accent); }
+.nachricht li.einzeln .badge { background: #8250df; }
+.nachricht-text { margin: .25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nachricht-liste li > p.muted { margin: 0; }
+.nachricht:not(.nachricht-lehrkraft) .nachricht-liste .nachricht-text { font-size: 1.15rem; }
+.nachricht-liste li.ungelesen { box-shadow: 0 0 0 2px var(--accent); }
+.nachricht-liste li > button { margin-top: .25rem; }
+/* Tafel: neueste Nachricht an alle füllt die Kachel. */
+.board-tool .tool-body.nachricht-tafel { height: 100%; }
+.nachricht-tafel.nachricht-tafel { display: flex; flex-direction: column; }
+.nachricht-tafel .nachricht-meta { flex: none; font-size: clamp(.8rem, min(4cqw, 9cqh), 2rem); opacity: .7; }
+.nachricht-tafel .nachricht-gross {
+  flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  text-align: center; font-weight: 700; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nachricht-tafel.leer .nachricht-gross { opacity: .35; font-weight: 400; }
+.nachricht-gross.neu { animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+/* Schülergerät mit Bühne: Liste in der Kachel scrollbar. */
+.student-stage .tool-body.nachricht-tafel { display: block; overflow: auto; }
+/* Hinweis auf Schülergeräten bei neuer Nachricht */
+.nachricht-pop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 1rem; background: rgba(0, 0, 0, .35); }
+.nachricht-pop[hidden] { display: none; }
+.nachricht-pop-karte { max-width: 34rem; width: 100%; margin-top: 8vh; border-top: 6px solid var(--accent); animation: pop .35s ease-out; }
+.nachricht-pop-karte strong { display: block; font-size: 1rem; color: var(--accent-text); }
+.nachricht-pop-karte .nachricht-text { font-size: clamp(1.2rem, 4.5vw, 1.8rem); font-weight: 600; margin: .5rem 0 0; }
+.nachricht-pop-karte .row { justify-content: flex-end; }
+@media (prefers-reduced-motion: reduce) { .nachricht-gross.neu, .nachricht-pop-karte { animation: none; } }
+
 /* ---------- Werkzeug: Zufallsauswahl ---------- */
 .zufall { text-align: center; }
 .zufall-name { font-size: min(62cqh, calc(165cqw / var(--len, 6))); font-weight: 800; line-height: 1.1; min-height: 1.1em; overflow-wrap: anywhere; }
