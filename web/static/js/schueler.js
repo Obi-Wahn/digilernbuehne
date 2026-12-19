@@ -40,12 +40,19 @@ $("leave").addEventListener("click", () => {
   show("join");
 });
 
+// Werkzeuge, die die Schüler direkt ansprechen (Mitteilung, „Du bist dran“,
+// eigene Gruppe). Sie stehen über allem, nicht unter der Tafel, wo man sie
+// auf breiten Geräten erst nach dem Scrollen sieht. Liegt eins davon auf der
+// Bühne, bleibt es dort.
+const OBEN = new Set(["nachricht", "zufall", "gruppen"]);
+
 function enter(join) {
   $("joinError").textContent = "";
   $("waiting").hidden = false;
   showWelcome(false);
   stage.replaceChildren();
   $("tools").replaceChildren(stage);
+  $("oben").replaceChildren();
   show("room");
   $("you").textContent = join.name;
   $("roomCode").textContent = formatCode(join.room);
@@ -76,7 +83,7 @@ function enter(join) {
   );
   host = new ToolHost($("tools"), "schueler", conn, {
     wrap: (id, body) => h("div", { class: "student-slot", "data-tool": id }, h("section", { class: `card student-tool tool-${id}` }, body)),
-    target: (id) => (staged.has(id) ? stage : $("tools")),
+    target: (id) => (staged.has(id) ? stage : OBEN.has(id) ? $("oben") : $("tools")),
   });
 }
 
@@ -103,6 +110,10 @@ function arrange(st) {
   stage.hidden = !isWide;
   stage.style.setProperty("--aspect", String(st.room.layout?.aspect || 16 / 9));
   tools.style.setProperty("--aspect", String(st.room.layout?.aspect || 16 / 9));
+  const oben = $("oben");
+  oben.classList.toggle("as-stage", isWide);
+  oben.style.setProperty("--aspect", String(st.room.layout?.aspect || 16 / 9));
+  applyTileScheme(oben, st.room.background);
   applyBackground(stage, isWide ? st.room.background : null);
   // Auch die Liste auf schmalen Geräten zeigt die Kacheln in den Farben der Tafel.
   applyTileScheme(tools, st.room.background);
