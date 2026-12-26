@@ -24,10 +24,14 @@
 // Fertige Formen (Koordinatensystem, Tabelle …) kommen aus dem Formen-Menü
 // (js/formen-vorlagen.js): auf die Fläche ziehen, oder antippen und auf der
 // Fläche aufziehen. Bis zum Loslassen sieht sie nur dieses Gerät.
+//
+// Kritzelt die Lehrkraft mit dem Stift schnell über Geschriebenes, werden die
+// überkritzelten Striche und die Kritzelei gelöscht (js/kritzeln.js).
 import { h, toolFileUrl } from "/js/client.js";
 import { farbschema } from "/js/farbschema.js";
 import { joined, lineEnds, recognize, straightLine } from "/js/formen.js";
 import { cells, MAX_CELLS, vorlage, VORLAGEN } from "/js/formen-vorlagen.js";
+import { kritzelei, ueberkritzelt } from "/js/kritzeln.js";
 import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
@@ -669,9 +673,9 @@ function studentView(el, ctx) {
 
 function loadPrefs() {
   try {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, rows: 4, cols: 3, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, scribble: true, rows: 4, cols: 3, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
   } catch {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, rows: 4, cols: 3 };
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, scribble: true, rows: 4, cols: 3 };
   }
 }
 
@@ -787,6 +791,7 @@ function teacherView(el, ctx) {
     ...SURFACES.map(([v, label]) => h("option", { value: v }, label)));
   const penOnly = h("input", { type: "checkbox", onchange: () => setPref("penOnly", penOnly.checked) });
   const shapes = h("input", { type: "checkbox", onchange: () => setPref("shapes", shapes.checked) });
+  const scribble = h("input", { type: "checkbox", onchange: () => setPref("scribble", scribble.checked) });
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
   const savePng = h("button", { type: "button", class: "small", onclick: download }, "Als Bild speichern");
@@ -822,6 +827,7 @@ function teacherView(el, ctx) {
     teil("zeichnen", "Zeichnen",
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
       h("label", { class: "inline", title: "Am Ende eines Strichs den Stift kurz stillhalten: Aus dem Strich wird eine gerade Linie, ein Pfeil, Dreieck, Rechteck, Kreis oder eine Ellipse. Linien rasten in 15°-Schritten ein und lassen sich weiterziehen, solange der Stift aufliegt. Pfeil: in einem Zug zeichnen oder an das Ende einer geraden Linie eine Spitze setzen, auch an beide Enden." }, shapes, " Gerade Linien, Pfeile und Formen (am Ende kurz stillhalten)"),
+      h("label", { class: "inline", title: "Mit dem Stift schnell mehrmals über Geschriebenes hin und her kritzeln: Die überkritzelten Striche verschwinden mit der Kritzelei. Einmal „Rückgängig“ holt alles zurück, noch einmal nimmt nur die Kritzelei weg." }, scribble, " Durch Drüberkritzeln löschen"),
       hint,
     ),
     teil("schueler", "Schülergeräte",
@@ -968,6 +974,7 @@ function teacherView(el, ctx) {
     shapeBtn.classList.toggle("aktiv", !!armed);
     penOnly.checked = prefs.penOnly;
     shapes.checked = prefs.shapes !== false;
+    scribble.checked = prefs.scribble !== false;
     box.dataset.werkzeug = armed ? "form" : prefs.tool;
     hint.textContent = prefs.penSeen
       ? "Stift erkannt. Mit „Nur der Stift zeichnet“ kann die Hand auf dem Bildschirm liegen. Die Radiertaste des Stifts radiert."
@@ -1163,7 +1170,7 @@ function teacherView(el, ctx) {
       pts: point(e),
     };
     surface.apply({ op: "begin", stroke });
-    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0, page: surface.page, anchor: [e.clientX, e.clientY] };
+    current = { pointerId: e.pointerId, type: e.pointerType, stroke: surface.byId.get(stroke.id), sent: 1, timer: 0, page: surface.page, anchor: [e.clientX, e.clientY], start: e.timeStamp, last: e.timeStamp };
     act("begin", stroke);
     armHold();
   });
@@ -1210,6 +1217,7 @@ function teacherView(el, ctx) {
       ly = y;
     }
     if (!add.length) return;
+    current.last = e.timeStamp;
     surface.apply({ op: "points", id: s.id, from, pts: add });
     // Gesammelt verschicken: höchstens etwa 25 Nachrichten pro Sekunde.
     if (s.pts.length / 3 - current.sent > 150) flush();
@@ -1237,6 +1245,27 @@ function teacherView(el, ctx) {
     current = null;
   }
 
+  // --- Durch Drüberkritzeln löschen ---
+  // Schnelle Kritzeleien, die stehen geblieben sind: Schraffur. Wer sie mit
+  // weiteren Strichen verdichtet, will sie nicht löschen.
+  const hatching = new Set();
+  function eraseScribbled(c) {
+    const s = c.stroke;
+    if (prefs.scribble === false || c.shape || s.kind !== "stift" || c.page !== surface.page) return;
+    const k = kritzelei(s.pts, c.last - c.start, surface.scale);
+    if (!k) return;
+    const ids = ueberkritzelt(k, surface.strokes.filter((o) => o.id !== s.id));
+    if (ids.every((id) => hatching.has(id))) {
+      hatching.add(s.id);
+      return;
+    }
+    // Ein gemeinsamer Schritt: Rückgängig holt auch die Kritzelei zurück,
+    // falls sie doch als Zeichnung gemeint war.
+    ids.push(s.id);
+    surface.apply({ op: "remove", ids });
+    act("erase", { ids }, c.page);
+  }
+
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
     if (current.type === "pen") lastPen = Date.now();
@@ -1255,6 +1284,7 @@ function teacherView(el, ctx) {
       flush();
       act("end", { id: current.stroke.id }, current.page);
       surface.apply({ op: "end", id: current.stroke.id });
+      if (e.type === "pointerup") eraseScribbled(current);
     }
     current = null;
   }
