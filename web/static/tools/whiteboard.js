@@ -17,11 +17,17 @@
 // Jede Live-Nachricht nennt ihre Seite; Geräte zeigen nur die aktuelle.
 //
 // Hält die Lehrkraft den Stift am Ende eines Strichs kurz still, wird aus
-// dem Strich eine gerade Linie oder Form (js/formen.js). Der Strich bekommt
-// dann mit „shape“ neue Punkte und wird mit geraden Stücken gezeichnet.
+// dem Strich eine gerade Linie, ein Pfeil oder eine Form (js/formen.js). Der
+// Strich bekommt dann mit „shape“ neue Punkte und wird mit geraden Stücken
+// gezeichnet.
+//
+// Fertige Formen (Koordinatensystem, Tabelle …) kommen aus dem Formen-Menü
+// (js/formen-vorlagen.js): auf die Fläche ziehen, oder antippen und auf der
+// Fläche aufziehen. Bis zum Loslassen sieht sie nur dieses Gerät.
 import { h, toolFileUrl } from "/js/client.js";
 import { farbschema } from "/js/farbschema.js";
-import { recognize, straightLine } from "/js/formen.js";
+import { joined, lineEnds, recognize, straightLine } from "/js/formen.js";
+import { cells, MAX_CELLS, vorlage, VORLAGEN } from "/js/formen-vorlagen.js";
 import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
@@ -64,6 +70,7 @@ class Surface {
     this.strokes = [];
     this.byId = new Map();
     this.active = new Set(); // Striche, die gerade entstehen
+    this.preview = null; // Form aus dem Formen-Menü, die noch nicht abgelegt ist
     this.mine = new Set(); // Formen, die dieses Gerät selbst setzt (Echo vom Server überspringen)
     this.drawn = 0; // so viele Striche liegen schon auf der Ebene base
     this.baseDirty = true;
@@ -210,6 +217,13 @@ class Surface {
     if (this.readPalette()) this.invalidate();
   }
 
+  /** Vorschau einer Form zeigen (null = keine). */
+  setPreview(stroke) {
+    if (!stroke && !this.preview) return;
+    this.preview = stroke;
+    this.schedule();
+  }
+
   invalidate() {
     this.baseDirty = true;
     this.schedule();
@@ -338,9 +352,10 @@ class Surface {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(this.base, 0, 0);
-    if (this.active.size) {
+    if (this.active.size || this.preview) {
       ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.offX, this.dpr * this.offY);
       for (const s of this.strokes) if (this.active.has(s.id)) this.drawStroke(ctx, s);
+      if (this.preview) this.drawStroke(ctx, this.preview);
     }
   }
 
@@ -359,10 +374,15 @@ class Surface {
       ctx.globalAlpha = s.kind === "marker" ? 0.42 : 1;
       ctx.lineWidth = s.kind === "marker" ? s.size : widthAt(s.size, pts[2]);
       ctx.beginPath();
-      ctx.moveTo(pts[0], pts[1]);
-      const closed = n > 2 && pts[0] === pts[(n - 1) * 3] && pts[1] === pts[(n - 1) * 3 + 1];
-      for (let i = 1; i < (closed ? n - 1 : n); i++) ctx.lineTo(pts[i * 3], pts[i * 3 + 1]);
-      if (closed) ctx.closePath();
+      // Teilstücke: from ist der erste, to der letzte Punkt eines Stücks.
+      for (let from = 0, to; from < n; from = to + 1) {
+        to = from;
+        while (to + 1 < n && joined(pts, to + 1)) to++;
+        const closed = to - from > 1 && pts[from * 3] === pts[to * 3] && pts[from * 3 + 1] === pts[to * 3 + 1];
+        ctx.moveTo(pts[from * 3], pts[from * 3 + 1]);
+        for (let i = from + 1; i < (closed ? to : to + 1); i++) ctx.lineTo(pts[i * 3], pts[i * 3 + 1]);
+        if (closed) ctx.closePath();
+      }
       ctx.stroke();
     } else if (s.kind === "marker") {
       // Textmarker: gleich breit, durchscheinend, ein einziger Pfad, damit
@@ -409,8 +429,10 @@ class Surface {
       for (let i = 0; i < pts.length; i += 3) {
         const x0 = pts[i];
         const y0 = pts[i + 1];
-        const x1 = i + 3 < pts.length ? pts[i + 3] : x0;
-        const y1 = i + 3 < pts.length ? pts[i + 4] : y0;
+        // Bei Formen aus Teilstücken gibt es nicht überall eine Linie zum nächsten Punkt.
+        const next = i + 3 < pts.length && (!s.straight || joined(pts, i / 3 + 1));
+        const x1 = next ? pts[i + 3] : x0;
+        const y1 = next ? pts[i + 4] : y0;
         if (segDist(x, y, x0, y0, x1, y1) <= pad) {
           out.push(s.id);
           break;
@@ -647,9 +669,9 @@ function studentView(el, ctx) {
 
 function loadPrefs() {
   try {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, rows: 4, cols: 3, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
   } catch {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true };
+    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, rows: 4, cols: 3 };
   }
 }
 
@@ -671,6 +693,13 @@ const ICONS = {
   stift: ["M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z", "M14.5 6l3.5 3.5"],
   marker: ["M7 14l7.5-9.5 5 4L12 18z", "M7 14l-1.5 4.5L12 18", "M4 21h8"],
   radierer: ["M8.5 20l-4.6-4.6a1.8 1.8 0 0 1 0-2.6l8.6-8.6a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6L12.5 20z", "M8 9l7 7", "M8.5 20H20"],
+  // Formen: Kreis, Dreieck und Quadrat.
+  formen: ["M7.5 3.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", "M17 3.5l4 7.5h-8z", "M8 14.5h8v6.5H8z"],
+  koordinaten: ["M3 12h18", "M12 21V3", "M18 9.5l3 2.5-3 2.5", "M9.5 6L12 3l2.5 3", "M7 10.8v2.4M10.8 17h2.4"],
+  "koordinaten-positiv": ["M3 18h18", "M6 21V3", "M18 15.5l3 2.5-3 2.5", "M3.5 6L6 3l2.5 3", "M10 16.8v2.4M14 16.8v2.4M4.8 14h2.4M4.8 10h2.4"],
+  zahlenstrahl: ["M2 12h20", "M19 9.5l3 2.5-3 2.5", "M5 9v6M8.5 10.5v3M12 9v6M15.5 10.5v3"],
+  tabelle: ["M3 4.5h18v15H3z", "M9 4.5v15M15 4.5v15", "M3 9.5h18M3 14.5h18"],
+  sprechblase: ["M6 4h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7l-5.5 4.5L7 16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"],
   undo: ["M9 7L4.5 11.5 9 16", "M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2"],
   redo: ["M15 7l4.5 4.5L15 16", "M19.5 11.5H10a5.5 5.5 0 0 0 0 11h2"],
   gross: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
@@ -700,12 +729,30 @@ function teacherView(el, ctx) {
 
   // --- Werkzeugleiste ---
   const toolBtn = (id, label) =>
-    h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => setPref("tool", id) }, icon(ICONS[id]));
+    h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => (arm(null), setPref("tool", id)) }, icon(ICONS[id]));
   const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker"), toolBtn("radierer", "Radierer (löscht ganze Striche)")];
   const colorBtns = COLORS.map(([c, label]) =>
     h("button", { type: "button", class: `wb-farbe wb-farbe-${c}`, "data-wb-color": c, title: label, "aria-label": label, onclick: () => setPref("color", c) }));
   const sizeBtns = SIZES.map(([label], i) =>
     h("button", { type: "button", class: `wb-knopf wb-dicke wb-dicke-${i}`, "data-wb-size": String(i), title: `Strich ${label}`, "aria-label": `Strich ${label}`, onclick: () => setPref("size", i) }, h("span", {})));
+  // Formen-Menü: hängt am Knopf „Formen“ und liegt über der Fläche.
+  const shapeBtn = h("button", { type: "button", class: "wb-knopf wb-formen-knopf", title: "Formen einfügen", "aria-label": "Formen einfügen",
+    "aria-haspopup": "true", "aria-expanded": "false", onclick: () => setShapeMenu(shapeMenu.hidden) }, icon(ICONS.formen));
+  const shapeItems = VORLAGEN.map((t) => shapeItem(t));
+  const cellInput = (key, label) =>
+    h("input", { type: "number", min: "1", max: String(MAX_CELLS), inputmode: "numeric", value: String(prefs[key]), "aria-label": label,
+      onchange: (e) => {
+        setPref(key, cells(e.target.value, prefs[key]));
+        e.target.value = String(prefs[key]);
+      } });
+  const shapeMenu = h("div", { class: "wb-menue wb-formen", role: "dialog", "aria-label": "Formen", hidden: true },
+    h("p", { class: "small-text muted wb-hinweis" }, "Auf die Fläche ziehen. Oder antippen und dann auf der Fläche in der gewünschten Größe aufziehen."),
+    ...shapeItems.slice(0, 4),
+    h("div", { class: "row wb-tabelle-groesse" },
+      h("label", { class: "inline" }, "Spalten ", cellInput("cols", "Spalten der Tabelle")),
+      h("label", { class: "inline" }, "Zeilen ", cellInput("rows", "Zeilen der Tabelle"))),
+    ...shapeItems.slice(4),
+  );
   // Farbtupfer in den Farben der Tafel-Kacheln (Weiß statt Schwarz auf dunkler Tafel).
   const colorGroup = h("div", { class: "wb-gruppe wb-farben wb-tafelfarben" }, ...colorBtns);
   const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => act("undo") }, icon(ICONS.undo));
@@ -722,7 +769,7 @@ function teacherView(el, ctx) {
   const pageNr = h("span", { class: "wb-seitenzahl", "aria-live": "polite" });
   const pageNav = h("div", { class: "wb-gruppe wb-seiten", hidden: true }, prevBtn, pageNr, nextBtn);
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
-    h("div", { class: "wb-gruppe" }, ...tools),
+    h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu),
     colorGroup,
     h("div", { class: "wb-gruppe" }, ...sizeBtns),
     h("div", { class: "wb-gruppe" }, undo, redo),
@@ -774,7 +821,7 @@ function teacherView(el, ctx) {
     ),
     teil("zeichnen", "Zeichnen",
       h("label", { class: "inline" }, penOnly, " Nur der Stift zeichnet (Hand darf aufliegen)"),
-      h("label", { class: "inline", title: "Am Ende eines Strichs den Stift kurz stillhalten: Aus dem Strich wird eine gerade Linie, ein Dreieck, Rechteck, Kreis oder eine Ellipse. Linien rasten in 15°-Schritten ein und lassen sich weiterziehen, solange der Stift aufliegt." }, shapes, " Gerade Linien und Formen (am Ende kurz stillhalten)"),
+      h("label", { class: "inline", title: "Am Ende eines Strichs den Stift kurz stillhalten: Aus dem Strich wird eine gerade Linie, ein Pfeil, Dreieck, Rechteck, Kreis oder eine Ellipse. Linien rasten in 15°-Schritten ein und lassen sich weiterziehen, solange der Stift aufliegt. Pfeil: in einem Zug zeichnen oder an das Ende einer geraden Linie eine Spitze setzen, auch an beide Enden." }, shapes, " Gerade Linien, Pfeile und Formen (am Ende kurz stillhalten)"),
       hint,
     ),
     teil("schueler", "Schülergeräte",
@@ -791,6 +838,7 @@ function teacherView(el, ctx) {
   // Ein Tipp neben das Menü schließt es.
   function outside(e) {
     if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
+    if (!shapeMenu.hidden && !shapeMenu.contains(e.target) && !shapeBtn.contains(e.target)) setShapeMenu(false);
   }
   document.addEventListener("pointerdown", outside, true);
 
@@ -799,19 +847,128 @@ function teacherView(el, ctx) {
   const drawing = h("div", { class: "wb-zeichnen" }, bar, box);
   el.append(drawing);
 
+  // --- Fertige Formen aus dem Formen-Menü ---
+  let armed = null; // angetippte Form, die als Nächstes auf der Fläche aufgezogen wird
+  function setShapeMenu(on) {
+    shapeMenu.hidden = !on;
+    shapeBtn.setAttribute("aria-expanded", String(on));
+    if (on) arm(null);
+  }
+  function arm(t) {
+    armed = t;
+    paint();
+  }
+
+  /** Eintrag im Menü: antippen wählt aus, ziehen legt direkt ab. */
+  function shapeItem(t) {
+    let drag = null; // {id, x, y, moved, at}
+    const btn = h("button", { type: "button", class: "wb-form", "data-wb-form": t.id }, icon(ICONS[t.id]), h("span", {}, t.name));
+    const stop = () => {
+      drag = null;
+      surface.setPreview(null);
+      shapeMenu.classList.remove("wb-zieht");
+    };
+    btn.addEventListener("pointerdown", (e) => {
+      if (drag || (e.pointerType === "mouse" && e.button !== 0)) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, at: null };
+      btn.setPointerCapture(e.pointerId);
+    });
+    btn.addEventListener("pointermove", (e) => {
+      if (drag?.id !== e.pointerId) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 10) return;
+      drag.moved = true;
+      // Unsichtbar statt entfernt, sonst verlöre der Knopf den Zeiger.
+      shapeMenu.classList.add("wb-zieht");
+      const r = box.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      drag.at = inside ? point(e) : null;
+      surface.setPreview(drag.at && shapeStroke(t, drag.at, null));
+    });
+    btn.addEventListener("pointerup", (e) => {
+      if (drag?.id !== e.pointerId || !drag.moved) return void (drag = null);
+      const at = drag.at;
+      stop();
+      if (at) place(shapeStroke(t, at, null));
+      setShapeMenu(false);
+      // Der Klick, der auf das Ziehen folgt, soll nichts auswählen.
+      btn.dataset.gezogen = "1";
+      setTimeout(() => delete btn.dataset.gezogen, 0);
+    });
+    btn.addEventListener("pointercancel", stop);
+    btn.addEventListener("click", (e) => {
+      if (btn.dataset.gezogen) return;
+      setShapeMenu(false);
+      // Mit der Tastatur ausgelöst: in die Mitte legen.
+      if (e.detail === 0) place(shapeStroke(t, center(), null));
+      else arm(t);
+    });
+    return btn;
+  }
+
+  /** Sichtbare Fläche in Einheiten: linke obere und rechte untere Ecke. */
+  function area() {
+    const [x0, y0] = surface.toUnits(0, 0);
+    const [x1, y1] = surface.toUnits(surface.W, surface.H);
+    return [Math.max(0, x0), Math.max(0, y0), x1, y1];
+  }
+  function center() {
+    const [x0, y0, x1, y1] = area();
+    return [(x0 + x1) / 2, (y0 + y1) / 2];
+  }
+
+  /**
+   * Strich für eine Form: von a bis b aufgezogen, oder in üblicher Größe um a
+   * (ohne b). Ragt nie über die Fläche hinaus, sonst würde sie verkleinert.
+   */
+  function shapeStroke(t, a, b) {
+    const size = SIZES[prefs.size]?.[1] || 50;
+    const pad = size;
+    const [ax0, ay0, ax1, ay1] = area();
+    const maxW = ax1 - ax0 - 2 * pad;
+    const maxH = ay1 - ay0 - 2 * pad;
+    let w = t.w;
+    let hgt = t.h;
+    if (b) {
+      w = Math.max(400, Math.abs(b[0] - a[0]));
+      hgt = Math.max(400, Math.abs(b[1] - a[1]));
+    }
+    // Kleine Kachel: übliche Größe verkleinern, Seitenverhältnis behalten.
+    const f = b ? 1 : Math.min(1, (0.9 * maxW) / w, (0.9 * maxH) / hgt);
+    w = Math.min(w * f, maxW);
+    hgt = Math.min(hgt * f, maxH);
+    let x = b ? (b[0] < a[0] ? a[0] - w : a[0]) : a[0] - w / 2;
+    let y = b ? (b[1] < a[1] ? a[1] - hgt : a[1]) : a[1] - hgt / 2;
+    x = Math.min(Math.max(x, ax0 + pad), ax1 - pad - w);
+    y = Math.min(Math.max(y, ay0 + pad), ay1 - pad - hgt);
+    const pts = vorlage(t.id, { x, y, w, h: hgt }, {
+      size, paper: view?.paper || "", rows: prefs.rows, cols: prefs.cols, mirror: !!b && b[0] < a[0],
+    });
+    return { id: newStrokeId(), kind: "stift", color: prefs.color, size, straight: true, pts };
+  }
+
+  /** Form ablegen: als fertiger Strich an alle schicken. */
+  function place(stroke, page = surface.page) {
+    surface.setPreview(null);
+    surface.apply({ op: "begin", page, stroke });
+    act("begin", stroke, page);
+    surface.apply({ op: "end", page, id: stroke.id });
+    act("end", { id: stroke.id }, page);
+  }
+
   function setPref(k, v) {
     prefs[k] = v;
     save();
     paint();
   }
   function paint() {
-    for (const b of tools) b.classList.toggle("aktiv", b.dataset.wbTool === prefs.tool);
+    for (const b of tools) b.classList.toggle("aktiv", !armed && b.dataset.wbTool === prefs.tool);
     for (const b of colorBtns) b.classList.toggle("aktiv", b.dataset.wbColor === prefs.color);
     for (const b of sizeBtns) b.classList.toggle("aktiv", Number(b.dataset.wbSize) === prefs.size);
     for (const b of [...tools, ...colorBtns, ...sizeBtns]) b.setAttribute("aria-pressed", String(b.classList.contains("aktiv")));
+    shapeBtn.classList.toggle("aktiv", !!armed);
     penOnly.checked = prefs.penOnly;
     shapes.checked = prefs.shapes !== false;
-    box.dataset.werkzeug = prefs.tool;
+    box.dataset.werkzeug = armed ? "form" : prefs.tool;
     hint.textContent = prefs.penSeen
       ? "Stift erkannt. Mit „Nur der Stift zeichnet“ kann die Hand auf dem Bildschirm liegen. Die Radiertaste des Stifts radiert."
       : "Zeichnen mit Stift, Finger oder Maus. Mit Apple Pencil oder Surface-Stift zählt die Druckstärke.";
@@ -878,6 +1035,8 @@ function teacherView(el, ctx) {
     if (!big && !el.contains(document.activeElement)) return;
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === "Escape" && !menu.hidden) setMenu(false);
+    else if (e.key === "Escape" && !shapeMenu.hidden) setShapeMenu(false);
+    else if (e.key === "Escape" && armed) arm(null);
     else if (big && e.key === "Escape") setBig(false);
     else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) act("undo");
     else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) act("redo");
@@ -888,10 +1047,11 @@ function teacherView(el, ctx) {
   document.addEventListener("keydown", onKey, true);
 
   // --- Zeichnen ---
-  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts}
+  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}
   let lastPen = 0; // Ende des letzten Stiftstrichs (Handballen kurz danach ignorieren)
   const rand = () => Math.random().toString(36).slice(2, 8);
   let counter = 0;
+  const newStrokeId = () => `${rand()}${(counter++).toString(36)}`;
 
   function point(e) {
     const r = box.getBoundingClientRect();
@@ -922,7 +1082,8 @@ function teacherView(el, ctx) {
   }
   function snapShape(c) {
     if (current !== c || c.shape) return;
-    const r = recognize(c.stroke.pts);
+    const ends = surface.strokes.flatMap((s) => (s.straight && s !== c.stroke ? lineEnds(s.pts) : []));
+    const r = recognize(c.stroke.pts, { ends, size: c.stroke.size });
     if (!r) return;
     clearTimeout(c.timer);
     c.timer = 0;
@@ -985,10 +1146,17 @@ function teacherView(el, ctx) {
       eraseAt(e);
       return;
     }
+    // Form aus dem Menü: hier beginnt das Aufziehen.
+    if (armed) {
+      const from = point(e);
+      current = { pointerId: e.pointerId, type: e.pointerType, form: armed, from, to: null, page: surface.page, anchor: [e.clientX, e.clientY] };
+      surface.setPreview(shapeStroke(armed, from, null));
+      return;
+    }
     const marker = prefs.tool === "marker";
     const base = SIZES[prefs.size]?.[1] || 50;
     const stroke = {
-      id: `${rand()}${(counter++).toString(36)}`,
+      id: newStrokeId(),
       kind: marker ? "marker" : "stift",
       color: prefs.color,
       size: Math.round(marker ? base * MARKER_FACTOR : base),
@@ -1006,6 +1174,13 @@ function teacherView(el, ctx) {
     const events = e.getCoalescedEvents?.() || [e];
     if (current.erase) {
       for (const ev of events.length ? events : [e]) eraseAt(ev);
+      return;
+    }
+    if (current.form) {
+      // Erst ab einem kleinen Weg gilt es als Aufziehen, sonst als Antippen.
+      if (!current.to && Math.hypot(e.clientX - current.anchor[0], e.clientY - current.anchor[1]) < 12) return;
+      current.to = point(e);
+      surface.setPreview(shapeStroke(current.form, current.from, current.to));
       return;
     }
     if (current.shape) {
@@ -1044,6 +1219,11 @@ function teacherView(el, ctx) {
   // Strich eines Fingers abbrechen, weil der Stift kommt (Handballen).
   function abort() {
     if (!current) return;
+    if (current.form) {
+      surface.setPreview(null);
+      current = null;
+      return;
+    }
     clearTimeout(current.hold);
     clearTimeout(current.timer);
     if (!current.erase) {
@@ -1060,6 +1240,16 @@ function teacherView(el, ctx) {
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
     if (current.type === "pen") lastPen = Date.now();
+    if (current.form) {
+      const c = current;
+      current = null;
+      surface.setPreview(null);
+      // Abgebrochen (z. B. vom System): nichts ablegen, die Form bleibt gewählt.
+      if (e.type === "pointercancel") return;
+      if (c.page === surface.page) place(shapeStroke(c.form, c.from, c.to), c.page);
+      arm(null);
+      return;
+    }
     clearTimeout(current.hold);
     if (!current.erase) {
       flush();
