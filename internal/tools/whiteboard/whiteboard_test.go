@@ -232,3 +232,35 @@ func TestShape(t *testing.T) {
 		t.Fatal("Vorlage verliert die Form")
 	}
 }
+
+// Eine Form aus dem Formen-Menü kommt als ein fertiger Strich. Punkte mit
+// Druck 0 (neu ansetzen) müssen dabei und in Vorlagen erhalten bleiben.
+func TestFormAusTeilstuecken(t *testing.T) {
+	in := Tool{}.New().(*instance)
+	pts := `[1000,1000,50,3000,1000,50,2800,900,0,3000,1000,50,2800,1100,50]`
+	if _, _, err := in.Stream(tools.Teacher, "begin", json.RawMessage(`{"id":"f1","kind":"stift","color":"blau","size":50,"straight":true,"pts":`+pts+`}`)); err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(in.Template())
+	if err != nil {
+		t.Fatal(err)
+	}
+	in2 := Tool{}.New().(*instance)
+	if err := in2.ApplyTemplate(b); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range []*instance{in, in2} {
+		s := i.cur().strokes[0]
+		got, _ := json.Marshal(s.Pts)
+		if !s.Straight || string(got) != pts {
+			t.Fatalf("Form verändert: %v %s", s.Straight, got)
+		}
+	}
+	// Rückgängig nimmt die ganze Form auf einmal weg.
+	if _, _, err := in.Stream(tools.Teacher, "undo", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(in.cur().strokes) != 0 {
+		t.Fatal("Form nach Rückgängig noch da")
+	}
+}

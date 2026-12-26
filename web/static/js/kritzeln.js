@@ -17,6 +17,9 @@ const MIN_LEGS = 5; // so oft muss es mindestens hin oder her gehen
 const MIN_LEG_PX = 12; // kürzere Bewegungen (Bildschirmpunkte) sind keine Kritzelei
 const MIN_LEGS_PER_S = 4; // Tempo: Hin- und Herbewegungen pro Sekunde …
 const MIN_PX_PER_S = 250; // … und Weg pro Sekunde (Handschrift ist kürzer und langsamer)
+// Über große Formen geht es weiter hin und her, also seltener, aber mit viel Weg.
+const WIDE_LEGS_PER_S = 2.5;
+const WIDE_PX_PER_S = 1000;
 const TRIM = 0.06; // Wendestellen zählen nicht, dort liegen beim Ausmalen die Umrisse
 const GAP = 2.6; // größte Lücke zwischen zwei Bahnen (in mittleren Bahnabständen)
 const EDGE = 0.3; // so weit (in Bahnabständen) zählt der Rand der Kritzelei mit
@@ -52,7 +55,10 @@ export function kritzelei(flat, ms, scale) {
   const legs = splitLegs(pts, MIN_LEG_PX / scale);
   if (legs.length < MIN_LEGS) return null;
   const seconds = Math.max(ms, 1) / 1000;
-  if (legs.length / seconds < MIN_LEGS_PER_S || (length * scale) / seconds < MIN_PX_PER_S) return null;
+  const often = legs.length / seconds;
+  const speed = (length * scale) / seconds;
+  const fast = often >= MIN_LEGS_PER_S && speed >= MIN_PX_PER_S;
+  if (!fast && !(often >= WIDE_LEGS_PER_S && speed >= WIDE_PX_PER_S)) return null;
 
   // Mehrmals eingekreist: Die Bahnen liegen nur oben und unten, die Mitte ist leer.
   const leg = median(legs.map((l) => l.hi - l.lo));

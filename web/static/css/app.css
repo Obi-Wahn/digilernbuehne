@@ -1451,6 +1451,21 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-menue .ab-fuss { padding-top: .55rem; }
 .wb-vollbild .wb-menue select { background: transparent; color: var(--fg); border-color: var(--line); }
 .wb-vollbild .wb-menue select option { color: initial; }
+/* Formen-Menü am Knopf „Formen“, links in der Leiste. */
+.wb-links { position: relative; }
+.wb-formen { left: 0; right: auto; gap: .35rem; }
+.wb-formen.wb-zieht { opacity: 0; pointer-events: none; }
+.wb-form {
+  /* Ziehen aus dem Menü soll nicht scrollen. */
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  display: flex; align-items: center; justify-content: flex-start; gap: .6rem;
+  min-height: 2.6rem; padding: .35rem .6rem; text-align: left; font-weight: 500;
+}
+.wb-form .wb-symbol { flex: none; width: 1.6rem; height: 1.6rem; }
+.wb-menue .wb-tabelle-groesse { display: flex; gap: .9rem; margin: 0; padding: 0 .1rem .2rem; }
+.wb-menue .wb-tabelle-groesse label { margin: 0; white-space: nowrap; }
+.wb-menue .wb-tabelle-groesse input { width: 3.7rem; min-width: 0; min-height: 2.25rem; padding: .25rem .4rem; }
+.wb-vollbild .wb-form { background: transparent; color: var(--fg); border-color: var(--line); }
 /* Seiten (PDF/Bild als Hintergrund) */
 .wb-seiten { gap: .15rem; }
 .wb-seitenzahl { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; font-size: .9rem; }

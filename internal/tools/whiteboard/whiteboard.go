@@ -120,9 +120,10 @@ type Stroke struct {
 	Size int `json:"size"`
 	// Pts sind die Punkte als x, y, Druck, x, y, Druck, …
 	Pts []int `json:"pts"`
-	// Straight: gerade Linie oder Form (Dreieck, Rechteck, Kreis …). Die
+	// Straight: gerade Linie oder Form (Pfeil, Rechteck, Tabelle …). Die
 	// Punkte werden mit geraden Stücken verbunden statt geglättet, und die
-	// Breite bleibt gleich.
+	// Breite bleibt gleich (Druck des ersten Punkts). Ein späterer Punkt mit
+	// Druck 0 setzt neu an, ohne Linie vom Punkt davor.
 	Straight bool `json:"straight,omitempty"`
 }
 
