@@ -1,18 +1,31 @@
 // Formen erkennen: Aus einem freihändigen Strich wird eine gerade Linie,
-// ein Dreieck, ein Viereck bzw. Rechteck oder ein Kreis bzw. eine Ellipse.
+// ein Pfeil, ein Dreieck, ein Viereck bzw. Rechteck oder ein Kreis bzw. eine
+// Ellipse.
 // Das Whiteboard fragt hier nach, wenn die Lehrkraft den Stift am Ende eines
 // Strichs kurz stillhält.
 //
 // Punkte kommen wie im Whiteboard als flache Liste x, y, Druck, x, y, Druck, …
 // Das Ergebnis hat dieselbe Form; geschlossene Formen enden wieder an ihrem
 // ersten Punkt, damit auch der Radierer die letzte Seite trifft.
+//
+// Formen aus mehreren Teilstücken (Pfeil, Tabelle …) bleiben ein Strich: Ein
+// Punkt mit Druck 0 heißt „hier neu ansetzen“, siehe joined.
 
 const RESAMPLE = 96; // so viele gleichmäßig verteilte Punkte für die Prüfung
 const ELLIPSE_STEPS = 72; // Ecken, aus denen Kreis und Ellipse gezeichnet werden
 const MIN_LINE = 200; // kürzere Striche (Einheiten, Fläche = 10000 breit) bleiben, wie sie sind
 const MIN_SHAPE = 350;
+const MIN_HEAD = 100; // kürzere Schenkel sind keine Pfeilspitze, sondern Zittern
 
 const DEG = Math.PI / 180;
+
+/**
+ * Führt in einer Form eine Linie vom Punkt davor zu Punkt i? Nicht, wenn dort
+ * neu angesetzt wird (Druck 0; der erste Punkt gibt die Strichbreite an).
+ */
+export function joined(flat, i) {
+  return i > 0 && (flat[i * 3 + 2] > 0 || !(flat[2] > 0));
+}
 
 /** Winkel auf ein Vielfaches von 15° einrasten, wenn er nah genug dran ist. */
 export function snapAngle(a, tolerance = 4 * DEG) {
@@ -32,9 +45,11 @@ export function straightLine(x0, y0, x1, y1, p) {
 
 /**
  * Erkennt eine Form. Liefert null (Strich bleibt frei) oder
- * { form: "linie" | "dreieck" | "viereck" | "rechteck" | "quadrat" | "kreis" | "ellipse", pts }.
+ * { form: "linie" | "pfeil" | "spitze" | "dreieck" | "viereck" | "rechteck" | "quadrat" | "kreis" | "ellipse", pts }.
+ * ends: Enden schon gezeichneter Linien (siehe lineEnds). Ein „V“ an so einem
+ * Ende wird zur passenden Pfeilspitze. size: Strichbreite.
  */
-export function recognize(flat) {
+export function recognize(flat, { ends = [], size = 50 } = {}) {
   const n = Math.floor(flat.length / 3);
   if (n < 2) return null;
   const raw = [];
@@ -43,9 +58,11 @@ export function recognize(flat) {
     raw.push([flat[i * 3], flat[i * 3 + 1]]);
     press.push(flat[i * 3 + 2]);
   }
-  const p = median(press);
+  const p = Math.max(1, median(press)); // 0 hieße „neu ansetzen“
   const box = bounds(raw);
   const diag = Math.hypot(box.w, box.h);
+  const head = fitHead(raw, diag, ends, p);
+  if (head) return head;
   if (diag < MIN_LINE) return null;
   const length = pathLength(raw);
   const first = raw[0];
@@ -55,6 +72,12 @@ export function recognize(flat) {
   const closed = trimOverlap(raw);
   const end = closed[closed.length - 1];
   const gap = Math.hypot(end[0] - first[0], end[1] - first[1]);
+
+  // Pfeil vor den geschlossenen Formen prüfen: Wer mit der Spitze beginnt,
+  // kommt mit dem Schaft wieder nah am Anfang vorbei. Verwechseln lässt sich
+  // das nicht, bei Dreieck und Viereck liegt alles auf einer Seite jeder Kante.
+  const arrow = fitArrow(raw, diag, p, size);
+  if (arrow) return arrow;
 
   // Offen: nur eine gerade Linie kommt in Frage.
   if (gap > 0.25 * diag) {
@@ -86,6 +109,120 @@ function isLine(pts, length, chord) {
     sum += d;
   }
   return max <= 0.08 * chord && sum / pts.length <= 0.035 * chord;
+}
+
+// ---------- Pfeil ----------
+
+/** Ecken eines offenen Strichs (Stellen in pts), fast gerade Stellen entfernt. */
+function openCorners(pts, eps) {
+  const idx = [...simplify(pts, 0, pts.length - 1, eps), pts.length - 1];
+  for (let k = 1; k < idx.length - 1; ) {
+    if (turnAngle(pts[idx[k - 1]], pts[idx[k]], pts[idx[k + 1]]) < 25 * DEG) {
+      idx.splice(k, 1);
+      k = Math.max(1, k - 1);
+    } else k++;
+  }
+  return idx;
+}
+
+/**
+ * Pfeil in einem Zug: ein langer Schaft und an einem oder beiden Enden eine
+ * Spitze mit Schenkeln auf beiden Seiten. In welcher Reihenfolge die Schenkel
+ * gezeichnet sind, ist egal.
+ */
+function fitArrow(raw, diag, p, size) {
+  if (diag < MIN_SHAPE) return null;
+  const c = openCorners(raw, 0.03 * diag).map((i) => raw[i]);
+  if (c.length < 4) return null;
+  // Der Schaft ist das längste Stück.
+  let k = 0;
+  let len = 0;
+  for (let i = 1; i < c.length; i++) {
+    const d = Math.hypot(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1]);
+    if (d > len) {
+      len = d;
+      k = i;
+    }
+  }
+  const a = c[k - 1];
+  const b = c[k];
+  const atStart = barbs(c.slice(0, k - 1), a, b, len);
+  const atEnd = barbs(c.slice(k + 1), b, a, len);
+  if (atStart === null || atEnd === null || !(atStart || atEnd)) return null;
+  // Der Schaft beginnt am Ende ohne Spitze, sonst dort, wo der Strich begann.
+  const [from, to] = atEnd ? [a, b] : [b, a];
+  const [x0, y0, , x1, y1] = straightLine(from[0], from[1], to[0], to[1], p);
+  const barb = Math.min(Math.max(atStart, atEnd, 120, size * 2.5), len * 0.5);
+  const out = [x0, y0, p, x1, y1, p, ...arrowHead(x1, y1, x1 - x0, y1 - y0, barb, 0, p)];
+  if (atStart && atEnd) out.push(...arrowHead(x0, y0, x0 - x1, y0 - y1, barb, 0, p));
+  return { form: "pfeil", pts: out };
+}
+
+/**
+ * Bilden die Ecken pts eine Spitze an tip (other = anderes Ende des Schafts)?
+ * Liefert die Länge der Schenkel, 0 ohne Ecken, null wenn es etwas anderes ist.
+ */
+function barbs(pts, tip, other, len) {
+  if (!pts.length) return 0;
+  const back = Math.atan2(other[1] - tip[1], other[0] - tip[0]);
+  const dist = pts.map(([x, y]) => Math.hypot(x - tip[0], y - tip[1]));
+  const longest = Math.max(...dist);
+  if (longest < MIN_HEAD || longest < 0.06 * len || longest > 0.7 * len) return null;
+  let left = 0;
+  let right = 0;
+  for (let i = 0; i < pts.length; i++) {
+    if (dist[i] < 0.35 * longest) continue; // wieder an der Spitze
+    const d = angleDiff(Math.atan2(pts[i][1] - tip[1], pts[i][0] - tip[0]), back);
+    if (Math.abs(d) < 8 * DEG || Math.abs(d) > 80 * DEG) return null;
+    if (d < 0) left = Math.max(left, dist[i]);
+    else right = Math.max(right, dist[i]);
+  }
+  return left && right ? (left + right) / 2 : null;
+}
+
+/** Zwei Schenkel an (x, y) für einen Pfeil in Richtung (dx, dy). */
+function arrowHead(x, y, dx, dy, len, first, p) {
+  const back = Math.atan2(-dy, -dx);
+  const at = (a) => [Math.max(0, Math.round(x + Math.cos(a) * len)), Math.max(0, Math.round(y + Math.sin(a) * len))];
+  return [...at(back - 30 * DEG), first, x, y, p, ...at(back + 30 * DEG), p];
+}
+
+/** Ein „V“ am Ende einer Linie: Spitze genau an dieses Ende setzen. */
+function fitHead(raw, diag, ends, p) {
+  if (!ends.length || diag < MIN_HEAD) return null;
+  const idx = openCorners(raw, 0.1 * diag);
+  if (idx.length !== 3) return null;
+  const [a, tip, b] = idx.map((i) => raw[i]);
+  const la = Math.hypot(a[0] - tip[0], a[1] - tip[1]);
+  const lb = Math.hypot(b[0] - tip[0], b[1] - tip[1]);
+  if (Math.min(la, lb) < MIN_HEAD || Math.min(la, lb) < 0.4 * Math.max(la, lb)) return null;
+  let best = null;
+  let bestD = 80 + 0.4 * Math.min(la, lb);
+  for (const e of ends) {
+    const d = Math.hypot(e.x - tip[0], e.y - tip[1]);
+    const long = Math.hypot(e.dx, e.dy);
+    if (d > bestD || (la + lb) / 2 > 0.7 * long) continue;
+    const back = Math.atan2(-e.dy, -e.dx);
+    const da = angleDiff(Math.atan2(a[1] - tip[1], a[0] - tip[0]), back);
+    const db = angleDiff(Math.atan2(b[1] - tip[1], b[0] - tip[0]), back);
+    if (da * db >= 0 || Math.max(Math.abs(da), Math.abs(db)) > 80 * DEG) continue;
+    best = e;
+    bestD = d;
+  }
+  if (!best) return null;
+  return { form: "spitze", pts: arrowHead(best.x, best.y, best.dx, best.dy, (la + lb) / 2, p, p) };
+}
+
+/** Beide Enden einer geraden Linie bzw. eines Pfeils mit Richtung nach außen. */
+export function lineEnds(flat) {
+  const n = flat.length / 3;
+  // Linie: 2 Punkte; Pfeil: Schaft aus 2 Punkten, dann je Spitze 3.
+  if (n !== 2 && !((n === 5 || n === 8) && !joined(flat, 2))) return [];
+  const [x0, y0, , x1, y1] = flat;
+  return [
+    { x: x1, y: y1, dx: x1 - x0, dy: y1 - y0 },
+    { x: x0, y: y0, dx: x0 - x1, dy: y0 - y1 },
+  ];
 }
 
 // ---------- Kreis und Ellipse ----------
@@ -365,6 +502,12 @@ function turnAngle(a, b, c) {
   let d = Math.abs(a2 - a1);
   if (d > Math.PI) d = 2 * Math.PI - d;
   return d;
+}
+
+/** Unterschied zweier Winkel, -180° bis 180°. */
+function angleDiff(a, b) {
+  const d = a - b;
+  return Math.atan2(Math.sin(d), Math.cos(d));
 }
 
 /** Ausgleichsgerade: Punkt und Richtung. */
