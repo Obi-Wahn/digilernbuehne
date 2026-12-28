@@ -116,7 +116,9 @@ GOOS=darwin GOARCH=arm64 go build -o digilernbuehne-mac .
 go test ./...                                                  # Tests
 ```
 
-Die CI prüft bei jedem Push Formatierung und Tests und baut alle Varianten. Fertige Programmdateien mit Prüfsummen (`SHA256SUMS.txt`) hängen an jedem [Release](https://github.com/Obi-Wahn/digilernbuehne/releases).
+Zusätzlich gibt es [Browser-Tests](browsertests/README.md), die Tafel, Lehrkraft und Schüler in einem echten Browser bedienen. Nur sie brauchen Node.js, zum Bauen und Benutzen ist es nicht nötig.
+
+Die CI prüft bei jedem Pull Request und auf dem Hauptzweig Formatierung, Tests und Browser-Tests und baut alle Varianten. Fertige Programmdateien mit Prüfsummen (`SHA256SUMS.txt`) hängen an jedem [Release](https://github.com/Obi-Wahn/digilernbuehne/releases).
 
 ## Lizenz
 

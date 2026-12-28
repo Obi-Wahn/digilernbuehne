@@ -28,6 +28,8 @@ type Config struct {
 	// PublicURL überschreibt die Adresse, die in QR-Code und Beitrittslink
 	// verwendet wird, z. B. "http://tafel.local:8080".
 	PublicURL string
+	// MaxConns ist die Höchstzahl gleichzeitiger Verbindungen (0 = Standard).
+	MaxConns int
 }
 
 // Server ist der HTTP-Server der DigiLernbühne.
@@ -40,6 +42,7 @@ type Server struct {
 	mux      *http.ServeMux
 	// roomFails bremst das Ausprobieren von Raumcodes (nach IP).
 	roomFails *limiter
+	conns     *connLimiter
 }
 
 // Fehlversuchs-Bremse für Raumcodes: Nach roomMaxFails falschen Codes
@@ -86,7 +89,8 @@ func (s *Server) roomFromPath(w http.ResponseWriter, r *http.Request, code strin
 // New legt den Server an. static enthält die Dateien aus web/static.
 func New(cfg Config, hub *room.Hub, auth *Auth, static fs.FS) *Server {
 	s := &Server{cfg: cfg, hub: hub, displays: newDisplays(), auth: auth, static: static, mux: http.NewServeMux(),
-		roomFails: newLimiter(roomMaxFails, roomFailWindow, roomLock, maxTrackedIPs)}
+		roomFails: newLimiter(roomMaxFails, roomFailWindow, roomLock, maxTrackedIPs),
+		conns:     newConnLimiter(cfg.MaxConns)}
 	s.routes()
 	return s
 }
@@ -103,6 +107,7 @@ func (s *Server) Housekeeping(ctx context.Context) {
 			s.hub.Cleanup(2 * time.Hour)
 			s.auth.cleanup()
 			s.roomFails.Cleanup()
+			s.conns.Cleanup()
 		}
 	}
 }
@@ -285,6 +290,10 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		tmpl = &t
 	}
 	rm := s.hub.Create()
+	if rm == nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Es laufen schon zu viele Tafeln. Bitte zuerst eine beenden, die nicht mehr gebraucht wird."})
+		return
+	}
 	out := map[string]any{
 		"code":     rm.Code,
 		"boardUrl": s.boardURL(r, rm.Code),
