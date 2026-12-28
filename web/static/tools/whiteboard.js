@@ -711,6 +711,10 @@ const ICONS = {
   zu: ["M6 6l12 12", "M18 6L6 18"],
   speichern: ["M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M4.5 16.5v2.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-2.5"],
   tafel: ["M3 5h18v12H3z", "M7 9l-2 2 2 2", "M17 9l2 2-2 2", "M9 21h6M12 17v4"],
+  // Blatt mit Plus, Blatt mit Bild, Bildschirm mit Person.
+  leereSeite: ["M19 11V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h6", "M14 3v5h5", "M18 14.5v7M14.5 18h7"],
+  einfuegen: ["M19 20V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1z", "M14 3v5h5", "M5 18l4-4.5 3.5 3.5 2-2 4.5 4", "M9 8.5v.01"],
+  schueler: ["M3 4h18v13H3z", "M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "M8 17a4 4 0 0 1 8 0", "M8 21h8"],
   // Zahnrad: acht Zacken und ein Loch in der Mitte.
   zurueck: ["M14.5 6l-6 6 6 6"],
   weiter: ["M9.5 6l6 6-6 6"],
@@ -772,13 +776,26 @@ function teacherView(el, ctx) {
   const nextBtn = h("button", { type: "button", class: "wb-knopf", title: "Nächste Seite", "aria-label": "Nächste Seite", onclick: () => turn(1) }, icon(ICONS.weiter));
   const pageNr = h("span", { class: "wb-seitenzahl", "aria-live": "polite" });
   const pageNav = h("div", { class: "wb-gruppe wb-seiten", hidden: true }, prevBtn, pageNr, nextBtn);
+  // Schnellknöpfe, nur beim Groß-Zeichnen: was man mitten im Schreiben
+  // braucht, ohne das Menü zu öffnen. Dort stehen sie zusätzlich.
+  const quickBtn = (sym, label, title, onclick) =>
+    h("button", { type: "button", class: "wb-knopf", title, "aria-label": label, onclick }, icon(ICONS[sym]), h("span", { class: "wb-schnell-text" }, label));
+  const quickFill = quickBtn("tafel", "Tafel füllen", "", () => ctx.toggleFull?.());
+  quickFill.classList.add("wb-schnell-fuellen");
+  const quickPage = quickBtn("leereSeite", "Leere Seite", "Leere Seite hinter dieser einfügen", () => ctx.action("addPage"));
+  const quickImport = quickBtn("einfuegen", "PDF oder Bild", "PDF oder Bild einfügen", () => {
+    closeAfterImport = true;
+    fileInput.click();
+  });
+  const quickStudents = quickBtn("schueler", "Bei Schülern groß", "Bei allen Schülern groß zeigen", () => ctx.action("big", { on: !view?.big }));
+  const quick = h("div", { class: "wb-gruppe wb-schnell" }, quickFill, quickPage, quickImport, quickStudents);
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu),
     colorGroup,
     h("div", { class: "wb-gruppe" }, ...sizeBtns),
     h("div", { class: "wb-gruppe" }, undo, redo),
     pageNav,
-    h("div", { class: "wb-gruppe wb-rechts" }, menuBtn, bigBtn),
+    h("div", { class: "wb-gruppe wb-rechts" }, quick, menuBtn, bigBtn),
   );
 
   // --- Einstellungen im Menü (⚙) ---
@@ -800,7 +817,7 @@ function teacherView(el, ctx) {
 
   // Seiten: PDF oder Bilder als Hintergrund einfügen, leere Seite, entfernen.
   const fileInput = h("input", { type: "file", accept: [...IMAGE_TYPES, "application/pdf", ".pdf"].join(","), multiple: true, hidden: true });
-  const importBtn = h("button", { type: "button", class: "small primary", title: "Seiten eines PDFs (z. B. aus GoodNotes exportiert) oder Bilder als Hintergrund einfügen, auf dem du weiterschreibst", onclick: () => fileInput.click() }, "PDF oder Bild einfügen");
+  const importBtn = h("button", { type: "button", class: "small primary", title: "Seiten eines PDFs (z. B. aus GoodNotes exportiert) oder Bilder als Hintergrund einfügen, auf dem du weiterschreibst", onclick: () => ((closeAfterImport = false), fileInput.click()) }, "PDF oder Bild einfügen");
   const addPageBtn = h("button", { type: "button", class: "small", title: "Leere Seite hinter dieser einfügen", onclick: () => ctx.action("addPage") }, "Leere Seite");
   const removePageBtn = h("button", { type: "button", class: "small danger", onclick: removePage }, "Seite entfernen");
   const pdfName = h("p", { class: "small-text wb-pdf-name" });
@@ -961,6 +978,10 @@ function teacherView(el, ctx) {
     act("end", { id: stroke.id }, page);
   }
 
+  function pressed(btn, on) {
+    btn.classList.toggle("aktiv", on);
+    btn.setAttribute("aria-pressed", String(on));
+  }
   function setPref(k, v) {
     prefs[k] = v;
     save();
@@ -993,6 +1014,9 @@ function teacherView(el, ctx) {
     fillBtn.setAttribute("aria-pressed", String(!!t?.full));
     fillBtn.textContent = t?.full ? "Vorherige Größe" : "Tafel füllen";
     fillBtn.title = t?.full ? "Wieder die vorherige Größe auf der Tafel" : "Auf der Tafel bildfüllend";
+    quickFill.hidden = fillBtn.hidden;
+    quickFill.title = fillBtn.title;
+    pressed(quickFill, !!t?.full);
     if (t) box.dataset.kachel = colorGroup.dataset.kachel = t.kachel || "";
     surface.refreshColors();
     if (Math.abs(a - aspect) > 0.005) {
@@ -1347,17 +1371,24 @@ function teacherView(el, ctx) {
     return (view?.maxPages || 30) - (view?.count || 1) + (onlyEmpty() ? 1 : 0);
   }
 
+  // Mit dem Schnellknopf eingefügt: Das Menü zeigt nur Fortschritt und
+  // Seitenauswahl und geht danach von selbst wieder zu.
+  let closeAfterImport = false;
+  function importBusy(on) {
+    importBtn.disabled = quickImport.disabled = on;
+  }
+
   let pdfDoc = null;
   function closePdf() {
     pdfDoc?.close();
     pdfDoc = null;
     pdfBox.hidden = true;
-    importBtn.disabled = false;
+    importBusy(false);
   }
 
   async function preparePdf(f) {
     say("Öffne das PDF …");
-    importBtn.disabled = true;
+    importBusy(true);
     try {
       pdfDoc = await openPdf(f);
     } catch (err) {
@@ -1400,7 +1431,7 @@ function teacherView(el, ctx) {
   async function insertPages(n, get) {
     if (!ctx.upload) return say("Hochladen ist hier nicht möglich.", true);
     const first = onlyEmpty() ? 0 : view?.count || 1;
-    importBtn.disabled = true;
+    importBusy(true);
     let done = 0;
     try {
       for (let i = 0; i < n; i++) {
@@ -1410,10 +1441,11 @@ function teacherView(el, ctx) {
         done++;
       }
       say(done === 1 ? "Seite eingefügt. Du kannst darauf schreiben." : `${done} Seiten eingefügt. Mit ‹ › blätterst du.`);
+      if (closeAfterImport) setMenu(false);
     } catch (err) {
       say(err.message, true);
     } finally {
-      importBtn.disabled = false;
+      importBusy(false);
       // Mit der ersten neuen Seite beginnen, nicht mit der letzten.
       if (done > 1) ctx.action("page", { index: first });
     }
@@ -1438,6 +1470,7 @@ function teacherView(el, ctx) {
     });
   }
   fileInput.addEventListener("change", () => {
+    if (closeAfterImport) setMenu(true);
     importFiles(fileInput.files).finally(() => (fileInput.value = ""));
   });
   // Dateien direkt auf die Fläche ziehen geht auch.
@@ -1448,12 +1481,17 @@ function teacherView(el, ctx) {
   box.addEventListener("drop", (e) => {
     if (!e.dataTransfer?.files?.length) return;
     e.preventDefault();
+    closeAfterImport = false;
     setMenu(true);
     importFiles(e.dataTransfer.files);
   });
 
   const ro = new ResizeObserver(() => requestAnimationFrame(fitShape));
   ro.observe(el);
+  // Bricht die Leiste um (z. B. wenn das Blättern dazukommt), bleibt
+  // weniger Platz für die große Fläche.
+  const barRo = new ResizeObserver(() => requestAnimationFrame(() => big && layoutBig()));
+  barRo.observe(bar);
 
   return {
     update(v) {
@@ -1466,13 +1504,14 @@ function teacherView(el, ctx) {
       // Farbtupfer der Leiste wie auf der Fläche.
       colorGroup.dataset.flaeche = v.surface || "";
       studentsBig.checked = !!v.big;
+      pressed(quickStudents, !!v.big);
       studentsSave.checked = v.save !== false;
       const count = v.count || 1;
       pageNav.hidden = count < 2;
       pageNr.textContent = `${(v.index || 0) + 1} / ${count}`;
       prevBtn.disabled = !v.index;
       nextBtn.disabled = (v.index || 0) >= count - 1;
-      addPageBtn.disabled = count >= (v.maxPages || 30);
+      addPageBtn.disabled = quickPage.disabled = count >= (v.maxPages || 30);
       colorGroup.classList.toggle("wb-auf-seite", !!v.bg);
       if (!removeArmed) disarmRemove();
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
@@ -1484,6 +1523,7 @@ function teacherView(el, ctx) {
       closePdf();
       clearTimeout(removeArmed);
       ro.disconnect();
+      barRo.disconnect();
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("touchmove", whileWriting);
