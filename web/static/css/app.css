@@ -1379,9 +1379,10 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 :root.wb-offen, :root.wb-offen body { overflow: hidden; }
 @media (max-width: 560px) { .wb-gross-text { display: none; } }
 /* Schnellknöpfe nur beim Groß-Zeichnen; Beschriftung, soweit Platz ist. */
-.wb-zeichnen .wb-schnell { display: none; }
+.wb-zeichnen :is(.wb-schnell, .wb-schnell-loeschen) { display: none; }
 .wb-vollbild .wb-schnell { display: flex; margin-right: .5rem; }
-@media (max-width: 1699px) { .wb-schnell .wb-knopf:not(.wb-schnell-fuellen) .wb-schnell-text { display: none; } }
+.wb-vollbild .wb-schnell-loeschen { display: inline-flex; color: var(--help); border-color: var(--help); }
+@media (max-width: 1779px) { .wb-schnell .wb-knopf:not(.wb-schnell-fuellen) .wb-schnell-text { display: none; } }
 @media (max-width: 1419px) {
   .wb-schnell .wb-schnell-text { display: none; }
   /* Enger, damit am Tablet quer auch mit Blättern alles in eine Zeile passt. */
@@ -1389,6 +1390,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   .wb-vollbild .wb-farben { gap: .15rem; }
   .wb-vollbild .wb-seitenzahl { min-width: 2.4rem; }
 }
+@media (max-width: 1239px) { .wb-fertig-text { display: none; } }
 @media (max-width: 1239px) {
   .wb-vollbild .wb-leiste { column-gap: .3rem; }
   .wb-vollbild .wb-gruppe { gap: .15rem; }

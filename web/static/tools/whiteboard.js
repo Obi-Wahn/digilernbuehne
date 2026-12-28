@@ -969,6 +969,8 @@ const ICONS = {
   leereSeite: ["M19 11V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h6", "M14 3v5h5", "M18 14.5v7M14.5 18h7"],
   einfuegen: ["M19 20V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1z", "M14 3v5h5", "M5 18l4-4.5 3.5 3.5 2-2 4.5 4", "M9 8.5v.01"],
   schueler: ["M3 4h18v13H3z", "M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "M8 17a4 4 0 0 1 8 0", "M8 21h8"],
+  // Papierkorb.
+  loeschen: ["M4 6.5h16", "M9 6.5V4h6v2.5", "M6 6.5l1 14h10l1-14", "M10 10.5v6M14 10.5v6"],
   // Zahnrad: acht Zacken und ein Loch in der Mitte.
   zurueck: ["M14.5 6l-6 6 6 6"],
   weiter: ["M9.5 6l6 6-6 6"],
@@ -1044,11 +1046,13 @@ function teacherView(el, ctx) {
   });
   const quickStudents = quickBtn("schueler", "Bei Schülern groß", "Bei allen Schülern groß zeigen", () => ctx.action("big", { on: !view?.big }));
   const quick = h("div", { class: "wb-gruppe wb-schnell" }, quickFill, quickPage, quickImport, quickStudents);
+  // Steht neben „Rückgängig“, weil ein Tipp darauf alles zurückholt.
+  const quickClear = h("button", { type: "button", class: "wb-knopf danger wb-schnell-loeschen", title: "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", "aria-label": "Alles löschen", onclick: () => act("clear") }, icon(ICONS.loeschen));
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu),
     colorGroup,
     h("div", { class: "wb-gruppe" }, ...sizeBtns),
-    h("div", { class: "wb-gruppe" }, undo, redo),
+    h("div", { class: "wb-gruppe" }, undo, redo, quickClear),
     pageNav,
     h("div", { class: "wb-gruppe wb-rechts" }, quick, menuBtn, bigBtn),
   );
@@ -1294,7 +1298,7 @@ function teacherView(el, ctx) {
   // --- Groß zeichnen: Fläche füllt den Bildschirm ---
   let big = false;
   const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard groß" });
-  const doneBtn = h("button", { type: "button", class: "wb-knopf primary", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", {}, "Fertig"));
+  const doneBtn = h("button", { type: "button", class: "wb-knopf primary", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", { class: "wb-fertig-text" }, "Fertig"));
   function layoutBig() {
     const barH = bar.getBoundingClientRect().height + 16;
     const aw = window.innerWidth - 16;
