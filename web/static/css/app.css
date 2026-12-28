@@ -1287,6 +1287,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   --wb-marker-gelb: #facc15;
 }
 .wb-canvas { position: absolute; left: 0; top: 0; display: block; }
+.wb-laser { pointer-events: none; }
 .wb-flaeche[data-papier="karo"] {
   background-image: linear-gradient(var(--wb-linie) 1px, transparent 1px), linear-gradient(90deg, var(--wb-linie) 1px, transparent 1px);
   background-size: calc(var(--wb-raster, 24px) / 2) calc(var(--wb-raster, 24px) / 2);
@@ -1326,6 +1327,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-zeichnen { display: grid; gap: .5rem; }
 .wb-lk-flaeche { width: 100%; aspect-ratio: var(--wb-aspect, 1.6); border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; }
 .wb-lk-flaeche[data-werkzeug="radierer"] { cursor: cell; }
+/* Der Laserpunkt ersetzt den Mauszeiger. */
+.wb-lk-flaeche[data-werkzeug="laser"][data-laser="punkt"] { cursor: none; }
 .wb-auswahl-loeschen { position: absolute; z-index: 1; background: var(--card); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .wb-vollbild .wb-auswahl-loeschen { background: var(--b-tile); }
 .wb-leiste { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
@@ -1406,6 +1409,9 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 @media (max-width: 560px) { .wb-gross-text { display: none; } }
 /* Schnellknöpfe nur in der großen Ansicht, mit Beschriftung unter dem Symbol. */
 .wb-zeichnen :is(.wb-schnell, .wb-schnell-loeschen) { display: none; }
+.wb-zeichnen .wb-laser-knopf .wb-schnell-text { display: none; }
+.wb-vollbild .wb-laser-knopf .wb-schnell-text { display: inline; }
+.wb-symbol[hidden] { display: none; }
 .wb-vollbild .wb-schnell { display: flex; }
 .wb-vollbild .wb-rechts .wb-schnell { margin-right: .4rem; }
 .wb-vollbild .wb-beschriftet { display: inline-flex; flex-direction: column; gap: .12rem; padding: .15rem .3rem; }
@@ -1425,6 +1431,11 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   .wb-vollbild .wb-leiste .wb-fertig { flex-direction: column; gap: .12rem; padding-block: .15rem; }
   .wb-fertig .wb-symbol { width: 1.2rem; height: 1.2rem; }
   .wb-fertig-text { font-size: .66rem; line-height: 1.1; }
+}
+/* Tablet quer: Farben und Regler etwas schmaler, damit es bei einer Zeile bleibt. */
+@media (max-width: 1240px) {
+  .wb-vollbild .wb-farbe { width: 1.75rem; height: 1.75rem; }
+  .wb-vollbild .wb-groesse { width: 6.2rem; }
 }
 
 /* Schüler: Knopf „Groß“ und Vollbild */
@@ -1511,6 +1522,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   display: flex; align-items: center; justify-content: flex-start; gap: .6rem;
   min-height: 2.6rem; padding: .35rem .6rem; text-align: left; font-weight: 500;
 }
+.wb-form.aktiv { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wb-form-text { display: block; font-weight: normal; }
 .wb-form .wb-symbol { flex: none; width: 1.6rem; height: 1.6rem; }
 .wb-menue .wb-tabelle-groesse { display: flex; gap: .9rem; margin: 0; padding: 0 .1rem .2rem; }
 .wb-menue .wb-tabelle-groesse label { margin: 0; white-space: nowrap; }

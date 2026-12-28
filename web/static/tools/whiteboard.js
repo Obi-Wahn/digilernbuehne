@@ -36,12 +36,16 @@
 // Seite liegen. Sie sind dann Striche der Art „bild“ mit zwei Punkten (Ecke
 // links oben und rechts unten), liegen immer unter dem Geschriebenen und
 // lassen sich markieren, verschieben und an der Ecke größer ziehen.
+//
+// Der Laserpointer (js/laser.js) zeigt einen roten Punkt oder zieht einen
+// Leuchtstrich, der von selbst verschwindet. Er gehört nicht zur Zeichnung.
 import { h, toolFileUrl } from "/js/client.js";
 import { rahmen, umkreist } from "/js/auswahl.js";
 import { farbschema } from "/js/farbschema.js";
 import { joined, lineEnds, recognize, straightLine } from "/js/formen.js";
 import { cells, MAX_CELLS, vorlage, VORLAGEN } from "/js/formen-vorlagen.js";
 import { kritzelei, ueberkritzelt } from "/js/kritzeln.js";
+import { KEEPALIVE_MS, Laser, LINGER_MS } from "/js/laser.js";
 import { isPdf, openPdf, parsePages } from "/js/pdf.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
@@ -117,12 +121,14 @@ class Surface {
     this.palette = {};
     this.page = null; // ID der gezeigten Seite
     this.bg = null; // Hintergrund: { src, img, ratio }
+    this.laser = new Laser(this);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(box);
   }
 
   destroy() {
     this.ro.disconnect();
+    this.laser.destroy();
     if (this.frame) cancelAnimationFrame(this.frame);
   }
 
@@ -195,6 +201,7 @@ class Surface {
     this.byId.clear();
     this.active.clear();
     this.images.clear();
+    this.laser.clear();
     this.select([]);
     this.recomputeExtent();
     this.updateScale();
@@ -413,6 +420,10 @@ class Surface {
         if (this.mine.has(m.group) && !m.local) return;
         this.move(m.items || [], !!m.live);
         break;
+      case "laser":
+        // Eigenes Echo: Hier leuchtet der Laser schon.
+        if (!this.mine.has(m.id) || m.local) this.laser.apply(m);
+        return;
       case "add":
         for (const it of m.items || []) {
           if (!it.stroke || this.byId.has(it.stroke.id)) continue;
@@ -503,6 +514,7 @@ class Surface {
   render() {
     this.frame = 0;
     if (!this.W) return;
+    this.laser.schedule(); // Größe oder Maßstab können sich geändert haben
     if (this.baseDirty) {
       this.baseDirty = false;
       // Die Fläche kann umgezogen sein (z. B. auf die Schülerbühne) oder das
@@ -929,7 +941,7 @@ function studentView(el, ctx) {
 // ---------- Lehrkraft: Zeichnen ----------
 
 function loadPrefs() {
-  const prefs = { tool: "stift", color: "fg", penOnly: false, penSeen: false, shapes: true, scribble: true, rows: 4, cols: 3 };
+  const prefs = { tool: "stift", color: "fg", penOnly: false, penSeen: false, laser: "punkt", shapes: true, scribble: true, rows: 4, cols: 3 };
   try {
     Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"));
   } catch {
@@ -964,6 +976,9 @@ const ICONS = {
   // Markieren: gestrichelte Schlinge mit Pfeil. Papierkorb für die Auswahl.
   auswahl: ["M10 17.5c-4-.6-7-3.2-7-6.5C3 7 7 4 12 4s9 3 9 7", "M12 11l9 3.5-4 1.7-1.7 4z"],
   loeschen: ["M4 7h16", "M9 7V4h6v3", "M6.5 7l1 13h9l1-13", "M10 11v5M14 11v5"],
+  // Laserpointer: leuchtender Punkt mit Strahlen, und eine offene Schlinge mit Funkeln.
+  laserPunkt: ["M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z", "M12 10.8a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 1 0 0-2.4z", "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"],
+  laserStrich: ["M17.5 8.5C15.5 6.8 12.8 6.5 10 7.2C6 8.2 3 10.8 3 14s3.5 5.5 8 5.5s8-2.3 8-5.5", "M19 3v4M17 5h4", "M21.5 9.5v2M20.5 10.5h2"],
   // Formen: Kreis, Dreieck und Quadrat.
   formen: ["M7.5 3.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", "M17 3.5l4 7.5h-8z", "M8 14.5h8v6.5H8z"],
   koordinaten: ["M3 12h18", "M12 21V3", "M18 9.5l3 2.5-3 2.5", "M9.5 6L12 3l2.5 3", "M7 10.8v2.4M10.8 17h2.4"],
@@ -1002,12 +1017,36 @@ function teacherView(el, ctx) {
   // Aktionen zu Strichen nennen ihre Seite, damit nichts auf eine andere
   // Seite gerät, wenn gerade umgeblättert wird.
   const act = (action, data = {}, page = surface.page) => ctx.action(action, page ? { ...data, page } : data);
+  // Laserpunkt dieses Geräts; pts ist null, solange er aus ist.
+  const dot = { id: `laser-${Math.random().toString(36).slice(2, 10)}`, pts: null, page: null, pointerId: null, timer: 0, hiding: 0 };
+  surface.mine.add(dot.id);
 
   // --- Werkzeugleiste ---
   const toolBtn = (id, label) =>
     h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => (arm(null), setPref("tool", id)) }, icon(ICONS[id]));
   const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker"), toolBtn("radierer", "Radierer (löscht ganze Striche)"),
     toolBtn("auswahl", "Markieren und verschieben: umkreisen oder antippen, dann ziehen")];
+  // Laserpointer: Ein Tipp nimmt ihn mit der letzten Art zur Hand und zeigt
+  // darunter die Auswahl Punkt oder Leuchtstrich. Losgelegt werden kann sofort.
+  const laserIcons = { punkt: icon(ICONS.laserPunkt), strich: icon(ICONS.laserStrich) };
+  const laserBtn = h("button", { type: "button", class: "wb-knopf wb-beschriftet wb-laser-knopf", "data-wb-tool": "laser", "aria-haspopup": "true", "aria-expanded": "false",
+    onclick: () => {
+      const on = armed || prefs.tool !== "laser" || laserMenu.hidden;
+      arm(null);
+      setPref("tool", "laser");
+      setLaserMenu(on);
+    } }, laserIcons.punkt, laserIcons.strich, h("span", { class: "wb-schnell-text" }, "Laser"));
+  tools.push(laserBtn);
+  const laserItem = (kind, name, text) =>
+    h("button", { type: "button", class: "wb-form", "data-wb-laser": kind, onclick: () => (setPref("laser", kind), setLaserMenu(false)) },
+      icon(kind === "strich" ? ICONS.laserStrich : ICONS.laserPunkt), h("span", {}, name, h("span", { class: "small-text muted wb-form-text" }, text)));
+  const laserItems = [laserItem("punkt", "Punkt", "Roter Punkt, folgt dem Stift"),
+    laserItem("strich", "Leuchtstrich", `Zum Umkreisen, verschwindet nach ${LINGER_MS / 1000} Sekunden`)];
+  const laserMenu = h("div", { class: "wb-menue wb-formen", role: "dialog", "aria-label": "Laserpointer", hidden: true }, ...laserItems);
+  function setLaserMenu(on) {
+    laserMenu.hidden = !on;
+    laserBtn.setAttribute("aria-expanded", String(on));
+  }
   const colorBtns = COLORS.map(([c, label]) =>
     h("button", { type: "button", class: `wb-farbe wb-farbe-${c}`, "data-wb-color": c, title: label, "aria-label": label, onclick: () => setPref("color", c) }));
   // Stiftgröße: Schieberegler. Beim Schieben zeigt ein Beispielstrich darunter
@@ -1092,7 +1131,7 @@ function teacherView(el, ctx) {
   const quickClear = quickBtn("loeschen", "Alles löschen", "Alles löschen", "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", () => act("clear"));
   quickClear.classList.add("danger", "wb-schnell-loeschen");
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
-    h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu),
+    h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu, laserMenu),
     colorGroup,
     sizeGroup,
     h("div", { class: "wb-gruppe" }, undo, redo, quickClear),
@@ -1167,6 +1206,7 @@ function teacherView(el, ctx) {
   function outside(e) {
     if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) setMenu(false);
     if (!shapeMenu.hidden && !shapeMenu.contains(e.target) && !shapeBtn.contains(e.target)) setShapeMenu(false);
+    if (!laserMenu.hidden && !laserMenu.contains(e.target) && !laserBtn.contains(e.target)) setLaserMenu(false);
   }
   document.addEventListener("pointerdown", outside, true);
 
@@ -1307,6 +1347,14 @@ function teacherView(el, ctx) {
     shapes.checked = prefs.shapes !== false;
     scribble.checked = prefs.scribble !== false;
     box.dataset.werkzeug = armed ? "form" : prefs.tool;
+    const beam = prefs.laser === "strich";
+    box.dataset.laser = beam ? "strich" : "punkt";
+    laserIcons.punkt.toggleAttribute("hidden", beam);
+    laserIcons.strich.toggleAttribute("hidden", !beam);
+    laserBtn.title = beam ? "Laserpointer: Leuchtstrich, der von selbst verschwindet" : "Laserpointer: roter Punkt, der dem Stift folgt";
+    laserBtn.setAttribute("aria-label", laserBtn.title);
+    for (const b of laserItems) pressed(b, b.dataset.wbLaser === box.dataset.laser);
+    if (!pointing()) hideDot();
     if (armed || prefs.tool !== "auswahl") surface.select([]);
     hint.textContent = prefs.penSeen
       ? "Stift erkannt. Mit „Nur der Stift zeichnet“ kann die Hand auf dem Bildschirm liegen. Die Radiertaste des Stifts radiert."
@@ -1353,6 +1401,7 @@ function teacherView(el, ctx) {
   }
   function setBig(on) {
     big = on;
+    hideDot(); // die Fläche rutscht unter dem Zeiger weg
     if (on) {
       overlay.dataset.tafel = box.dataset.tafel || "dunkel";
       overlay.dataset.kachel = box.dataset.kachel || "";
@@ -1379,6 +1428,7 @@ function teacherView(el, ctx) {
     const typing = e.target instanceof Element && e.target.matches("input, select, textarea");
     if (e.key === "Escape" && !menu.hidden) setMenu(false);
     else if (e.key === "Escape" && !shapeMenu.hidden) setShapeMenu(false);
+    else if (e.key === "Escape" && !laserMenu.hidden) setLaserMenu(false);
     else if (e.key === "Escape" && armed) arm(null);
     else if (e.key === "Escape" && surface.selected.size) {
       if (current) abort();
@@ -1394,7 +1444,7 @@ function teacherView(el, ctx) {
   document.addEventListener("keydown", onKey, true);
 
   // --- Zeichnen ---
-  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}, {…, lasso} oder {…, move}
+  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}, {…, lasso} oder {…, move}, {…, dot} oder {…, beam}
   let lastPen = 0; // Ende des letzten Stiftstrichs (Handballen kurz danach ignorieren)
   const rand = () => Math.random().toString(36).slice(2, 8);
   let counter = 0;
@@ -1609,6 +1659,95 @@ function teacherView(el, ctx) {
   }
   surface.onSelection = placeDelete;
 
+  // --- Laserpointer ---
+  function sendLaser(m, page) {
+    if (page === surface.page) surface.apply({ op: "laser", ...m, local: true });
+    act("laser", m, page);
+  }
+  /** Ist der Laserpointer mit dem Punkt gewählt? */
+  function pointing() {
+    return !armed && prefs.tool === "laser" && prefs.laser !== "strich";
+  }
+  // Der Punkt folgt Maus und Stift auch ohne Berührung (wenn das Gerät den
+  // schwebenden Stift meldet), dem Finger nur bei Berührung.
+  function showDot(e) {
+    const r = box.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return hideDot();
+    clearTimeout(dot.hiding);
+    dot.hiding = 0;
+    dot.pointerId = e.pointerId;
+    dot.page = surface.page;
+    dot.pts = point(e).slice(0, 2);
+    surface.apply({ op: "laser", id: dot.id, kind: "punkt", pts: dot.pts, local: true });
+    if (!dot.timer) sendDot();
+  }
+  /** Verschickt den Punkt: bei Bewegung etwa 25-mal pro Sekunde, sonst als Lebenszeichen. */
+  function sendDot() {
+    sendLaser({ id: dot.id, kind: "punkt", pts: dot.pts }, dot.page);
+    const sent = dot.pts;
+    const at = Date.now();
+    const next = () => {
+      if (dot.pts !== sent || Date.now() - at >= KEEPALIVE_MS) sendDot();
+      else dot.timer = setTimeout(next, 40);
+    };
+    dot.timer = setTimeout(next, 40);
+  }
+  /** Punkt aus; mit delay nur, wenn bis dahin keine Bewegung mehr kommt. */
+  function hideDot(delay = 0) {
+    if (!dot.pts) return;
+    clearTimeout(dot.hiding);
+    if (delay) return void (dot.hiding = setTimeout(hideDot, delay));
+    clearTimeout(dot.timer);
+    dot.timer = dot.hiding = 0;
+    dot.pts = null;
+    sendLaser({ id: dot.id, kind: "punkt", off: true }, dot.page);
+  }
+
+  /** Leuchtstrich: neue Punkte (oder nur ein Lebenszeichen) verschicken. */
+  function sendBeam(c, more = {}) {
+    clearTimeout(c.timer);
+    const { id, pts } = c.beam;
+    // Auch hier anwenden: Beim Stillhalten ist das zugleich das eigene Lebenszeichen.
+    sendLaser({ id, kind: "strich", from: c.sent, pts: pts.slice(c.sent * 2, c.sent * 2 + 1000), ...more }, c.page);
+    c.sent = Math.min(pts.length / 2, c.sent + 500);
+    c.pending = false;
+    c.timer = more.end || more.off ? 0 : setTimeout(() => sendBeam(c), KEEPALIVE_MS);
+  }
+  function startBeam(e) {
+    const id = newStrokeId();
+    surface.mine.add(id);
+    const pts = point(e).slice(0, 2);
+    current = { pointerId: e.pointerId, type: e.pointerType, page: surface.page, beam: { id, pts }, sent: 0, timer: 0, pending: false };
+    sendBeam(current);
+  }
+  function moveBeam(events) {
+    const c = current;
+    const { id, pts } = c.beam;
+    const from = pts.length / 2;
+    for (const ev of events) {
+      const [x, y] = point(ev);
+      if (Math.hypot(x - pts[pts.length - 2], y - pts[pts.length - 1]) >= 12) pts.push(x, y);
+    }
+    if (pts.length / 2 === from) return;
+    if (c.page === surface.page) surface.apply({ op: "laser", id, kind: "strich", from, pts: pts.slice(from * 2), local: true });
+    if (c.pending) return;
+    c.pending = true;
+    clearTimeout(c.timer);
+    c.timer = setTimeout(() => sendBeam(c), 40);
+  }
+  /** Strich ist fertig; off nimmt ihn sofort weg (Handballen). */
+  function endBeam(c, off = false) {
+    const { pts } = c.beam;
+    while (!off && pts.length / 2 - c.sent > 500) sendBeam(c);
+    sendBeam(c, off ? { off } : { end: true });
+  }
+  box.addEventListener("pointermove", (e) => {
+    if (!current && e.pointerType !== "touch" && pointing()) showDot(e);
+  });
+  box.addEventListener("pointerleave", (e) => {
+    if (e.pointerId === dot.pointerId) hideDot();
+  });
+
   box.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "pen" && !prefs.penSeen) {
       prefs.penSeen = true;
@@ -1641,6 +1780,11 @@ function teacherView(el, ctx) {
       return;
     }
     if (!armed && prefs.tool === "auswahl") return startSelect(e);
+    if (pointing()) {
+      current = { pointerId: e.pointerId, type: e.pointerType, dot: true, page: surface.page };
+      return showDot(e);
+    }
+    if (!armed && prefs.tool === "laser") return startBeam(e);
     // Form aus dem Menü: hier beginnt das Aufziehen.
     if (armed) {
       const from = point(e);
@@ -1671,6 +1815,8 @@ function teacherView(el, ctx) {
       return;
     }
     if (current.lasso || current.move) return moveSelect(events.length ? events : [e]);
+    if (current.dot) return showDot(e);
+    if (current.beam) return moveBeam(events.length ? events : [e]);
     if (current.form) {
       // Erst ab einem kleinen Weg gilt es als Aufziehen, sonst als Antippen.
       if (!current.to && Math.hypot(e.clientX - current.anchor[0], e.clientY - current.anchor[1]) < 12) return;
@@ -1715,6 +1861,12 @@ function teacherView(el, ctx) {
   // Strich eines Fingers abbrechen, weil der Stift kommt (Handballen).
   function abort() {
     if (!current) return;
+    if (current.dot || current.beam) {
+      if (current.beam) endBeam(current, true);
+      else hideDot();
+      current = null;
+      return;
+    }
     if (current.lasso || current.move) {
       const c = current;
       current = null;
@@ -1763,6 +1915,13 @@ function teacherView(el, ctx) {
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
     if (current.type === "pen") lastPen = Date.now();
+    if (current.dot || current.beam) {
+      if (current.beam) endBeam(current);
+      // Schwebt der Stift weiter über der Fläche, bleibt der Punkt an.
+      else if (current.type !== "mouse") hideDot(150);
+      current = null;
+      return;
+    }
     if (current.lasso || current.move) {
       const c = current;
       current = null;
@@ -2094,6 +2253,8 @@ function teacherView(el, ctx) {
     },
     destroy() {
       if (big) setBig(false);
+      if (current?.beam) endBeam(current);
+      hideDot();
       closePicked();
       clearTimeout(removeArmed);
       ro.disconnect();
