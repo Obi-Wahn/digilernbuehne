@@ -72,7 +72,7 @@ Aktionen:
 {"type":"action","tool":"","action":"show","data":{"tool":"timer"}}   // Raum-Aktion, nur Lehrkraft
 ```
 
-Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbindet sich der Client nicht neu.
+Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbindet sich der Client nicht neu. Nimmt der Server wegen Überlastung keine Verbindung an, kommt ein Fehler ohne `fatal`, und der Client versucht es mit wachsendem Abstand wieder. Änderungen durch einzelne Geräte (beitreten, gehen, abstimmen) schickt der Raum bei großem Andrang gebündelt an alle (`announceLocked`). Die Höchstwerte stehen in `internal/server/last.go` und `internal/room/grenzen.go` und sind in [BETRIEB.md](BETRIEB.md) beschrieben.
 
 ### Bühne: Werkzeuge frei anordnen
 

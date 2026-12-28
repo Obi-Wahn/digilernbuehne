@@ -55,12 +55,19 @@ type Room struct {
 	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
 	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
 	studentTimer *time.Timer
-	lastActive   time.Time
-	created      time.Time
-	ended        bool
+	// presenceTimer bündelt den Zustand für alle, wenn viele Schüler
+	// gleichzeitig beitreten, gehen oder etwas schicken.
+	presenceTimer *time.Timer
+	// announced zählt die sofort verschickten Änderungen seit announceStart.
+	announced     int
+	announceStart time.Time
+	lastActive    time.Time
+	created       time.Time
+	ended         bool
+	maxStudents   int
 }
 
-func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
+func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *Room {
 	return &Room{
 		Code:       code,
 		reg:        reg,
@@ -70,21 +77,31 @@ func newRoom(code string, reg *tools.Registry, now time.Time) *Room {
 		clients:    map[Client]struct{}{},
 		lastActive: now,
 		created:    now,
+
+		maxStudents: maxStudents,
 	}
 }
 
-// Join fügt einen Client hinzu und verschickt den aktuellen Zustand.
-func (r *Room) Join(c Client) {
+// Join fügt einen Client hinzu, schickt ihm greeting und danach allen den
+// aktuellen Zustand. Ist kein Platz mehr, liefert es ErrFull und schickt nichts.
+func (r *Room) Join(c Client, greeting ...[]byte) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ended {
 		c.End(endMessage(c.Actor().Role))
-		return
+		return nil
+	}
+	if err := r.admitLocked(c.Actor()); err != nil {
+		return err
+	}
+	for _, msg := range greeting {
+		c.Send(msg)
 	}
 	r.clients[c] = struct{}{}
 	r.lastActive = time.Now()
 	r.updateStudentsLocked()
-	r.broadcastLocked()
+	r.announceLocked(c)
+	return nil
 }
 
 // Leave entfernt einen Client. Hat ein Schüler keine weitere Verbindung im
@@ -101,7 +118,7 @@ func (r *Room) Leave(c Client) {
 		}
 	}
 	r.updateStudentsLocked()
-	r.broadcastLocked()
+	r.announceLocked(nil)
 }
 
 func (r *Room) hasClientLocked(clientID string) bool {
@@ -145,7 +162,48 @@ func (r *Room) Handle(c Client, m Message) {
 		r.scheduleStudentsLocked()
 		return
 	}
+	if a.Role == tools.RoleStudent {
+		r.announceLocked(c)
+		return
+	}
 	r.broadcastLocked()
+}
+
+// Von einzelnen Geräten ausgelöste Änderungen gehen bis zu announceBurst-mal
+// pro Sekunde sofort an alle, weitere gebündelt alle presenceDelay.
+const (
+	announceBurst = 8
+	presenceDelay = 100 * time.Millisecond
+)
+
+// announceLocked schickt nach einer Änderung durch ein einzelnes Gerät allen
+// den Zustand. Folgen viele solche Änderungen kurz aufeinander (die ganze
+// Klasse tritt bei oder stimmt ab), bekommt nur noch c sofort seinen Zustand,
+// alle anderen kurz darauf einmal den neuesten. Sonst wüchse die Zahl der
+// Nachrichten quadratisch mit der Klasse und langsame Geräte würden getrennt.
+func (r *Room) announceLocked(c Client) {
+	if now := time.Now(); now.Sub(r.announceStart) >= time.Second {
+		r.announceStart, r.announced = now, 0
+	}
+	if r.presenceTimer == nil && r.announced < announceBurst {
+		r.announced++
+		r.broadcastLocked()
+		return
+	}
+	if c != nil {
+		c.Send(mustJSON(r.stateLocked(c.Actor())))
+	}
+	if r.presenceTimer != nil {
+		return
+	}
+	r.presenceTimer = time.AfterFunc(presenceDelay, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.presenceTimer = nil
+		if !r.ended {
+			r.broadcastLocked()
+		}
+	})
 }
 
 // studentDelay ist die Wartezeit, bis Schülergeräte eine geänderte
@@ -598,6 +656,9 @@ type Hub struct {
 
 	mu    sync.Mutex
 	rooms map[string]*Room
+	// Höchstzahlen, siehe grenzen.go.
+	maxStudents int
+	maxRooms    int
 
 	// upMu ordnet Uploads nacheinander und schützt die Speichergrenzen.
 	upMu         sync.Mutex
@@ -607,7 +668,8 @@ type Hub struct {
 
 // NewHub legt einen Hub an.
 func NewHub(reg *tools.Registry) *Hub {
-	return &Hub{reg: reg, rooms: map[string]*Room{}, roomStorage: DefaultRoomStorage, totalStorage: DefaultTotalStorage}
+	return &Hub{reg: reg, rooms: map[string]*Room{}, maxStudents: DefaultMaxStudents, maxRooms: DefaultMaxRooms,
+		roomStorage: DefaultRoomStorage, totalStorage: DefaultTotalStorage}
 }
 
 // codeAlphabet vermeidet leicht verwechselbare Zeichen (0/O, 1/I/L).
@@ -619,14 +681,18 @@ const codeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 // wird der Code in zwei Vierergruppen, z. B. „KX7P-M3QA“.
 const CodeLength = 8
 
-// Create eröffnet einen Raum mit neuem, zufälligem Code.
+// Create eröffnet einen Raum mit neuem, zufälligem Code. Laufen schon so
+// viele Räume wie erlaubt, liefert es nil.
 func (h *Hub) Create() *Room {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if len(h.rooms) >= h.maxRooms {
+		return nil
+	}
 	for {
 		code := randomCode()
 		if _, taken := h.rooms[code]; !taken {
-			r := newRoom(code, h.reg, time.Now())
+			r := newRoom(code, h.reg, h.maxStudents, time.Now())
 			h.rooms[code] = r
 			return r
 		}

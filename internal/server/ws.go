@@ -112,7 +112,29 @@ func closeWithError(ctx context.Context, conn *websocket.Conn, msg string) {
 	conn.Close(websocket.StatusPolicyViolation, "")
 }
 
+// errBusy ist die Meldung, wenn der Server keine Verbindung mehr annimmt.
+const errBusy = "Der Server ist gerade ausgelastet. Neuer Versuch in ein paar Sekunden."
+
+// closeBusy weist eine Verbindung ab. Der Client versucht es mit wachsendem
+// Abstand von selbst wieder.
+func closeBusy(ctx context.Context, conn *websocket.Conn) {
+	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+	defer cancel()
+	conn.Write(ctx, websocket.MessageText, mustMarshal(map[string]any{"type": "error", "message": errBusy}))
+	conn.Close(websocket.StatusTryAgainLater, "ausgelastet")
+}
+
 func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	adm := s.conns.open(ip)
+	switch adm {
+	case connFast:
+		// So früh und billig wie möglich ablehnen.
+		http.Error(w, errBusy, http.StatusTooManyRequests)
+		return
+	case connOK:
+		defer s.conns.close(ip)
+	}
 	// Ohne Optionen prüft websocket.Accept, dass die Seite vom selben Host
 	// stammt (Origin), damit fremde Webseiten keine Verbindung aufbauen.
 	conn, err := websocket.Accept(w, r, nil)
@@ -122,6 +144,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	defer conn.CloseNow()
 	conn.SetReadLimit(maxMessageBytes)
 	ctx := r.Context()
+	if adm == connFull {
+		closeBusy(ctx, conn)
+		return
+	}
 
 	helloCtx, cancel := context.WithTimeout(ctx, helloTimeout)
 	_, data, err := conn.Read(helloCtx)
@@ -156,6 +182,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	case tools.RoleStudent:
+		if s.conns.studentsFull() {
+			closeBusy(ctx, conn)
+			return
+		}
 		actor.Name = cleanName(h.Name)
 		if actor.Name == "" {
 			closeWithError(ctx, conn, "Bitte gib einen Namen oder ein Kürzel ein")
@@ -188,11 +218,13 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// Ein einziger Leser für die ganze Verbindung, damit auch eine wartende
 	// Anzeige ein Trennen sofort bemerkt.
 	incoming := make(chan []byte)
+	rate, burst := msgRate(actor.Role)
 	go func() {
 		defer cancelConn()
+		tempo := newBucket(rate, burst, time.Now())
 		for {
 			_, data, err := conn.Read(ctx)
-			if err != nil {
+			if err != nil || !tempo.wait(ctx) {
 				return
 			}
 			select {
@@ -211,8 +243,14 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	c.Send(mustMarshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code), s.boardURL(r, rm.Code)}))
-	rm.Join(c)
+	hi := mustMarshal(welcome{"welcome", actor.Role, rm.Code, actor.ClientID, s.joinURL(r, rm.Code), s.boardURL(r, rm.Code)})
+	if err := rm.Join(c, hi); err != nil {
+		// Schüler kommen zurück zur Eingabe des Raumcodes. Eine Anzeige
+		// versucht es weiter, bis Platz ist.
+		c.End(mustMarshal(map[string]any{"type": "error", "fatal": actor.Role == tools.RoleStudent, "message": err.Error()}))
+		<-ctx.Done()
+		return
+	}
 	defer rm.Leave(c)
 
 	for {
@@ -282,7 +320,7 @@ func (s *Server) writeLoop(ctx context.Context, cancel context.CancelFunc, conn 
 				}
 				break
 			}
-			conn.Close(websocket.StatusNormalClosure, "Tafel beendet")
+			conn.Close(websocket.StatusNormalClosure, "beendet")
 			return
 		case msg := <-c.send:
 			wctx, wcancel := context.WithTimeout(ctx, writeTimeout)
