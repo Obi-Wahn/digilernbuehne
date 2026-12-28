@@ -140,11 +140,29 @@ const (
 	opAdd   = "add"   // Strich gezeichnet
 	opErase = "erase" // Striche wegradiert
 	opClear = "clear" // alles gelöscht
+	opMove  = "move"  // Striche verschoben
 )
 
 type entry struct {
 	op      string
 	strokes []placed
+	// Nur bei opMove: welche Striche von wo nach wo. group hält die vielen
+	// kleinen Schritte eines Ziehens zu einem Eintrag zusammen.
+	group string
+	moves []move
+}
+
+// move verschiebt einen Strich; die Lage ist die seines ersten Punkts.
+type move struct {
+	id       string
+	from, to [2]int
+}
+
+// position ist die Lage eines Strichs in einer Nachricht.
+type position struct {
+	ID string `json:"id"`
+	X  int    `json:"x"`
+	Y  int    `json:"y"`
 }
 
 // background ist der Hintergrund einer Seite.
@@ -197,6 +215,12 @@ type payload struct {
 	Surface  string   `json:"surface"`
 	Value    float64  `json:"value"`
 	On       bool     `json:"on"`
+
+	// Verschieben: neue Lage der Striche, Kennung des Ziehens, und ob noch
+	// weitere Schritte folgen.
+	Items []position `json:"items"`
+	Group string     `json:"group"`
+	Live  bool       `json:"live"`
 }
 
 func parse(data json.RawMessage) (payload, error) {
@@ -215,7 +239,7 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 	case "sync":
 		// Alle dürfen den aktuellen Stand holen, die das Werkzeug sehen.
 		return tools.Live{Sender: in.all()}, true, nil
-	case "begin", "points", "shape", "end", "erase", "undo", "redo", "clear":
+	case "begin", "points", "shape", "end", "erase", "move", "undo", "redo", "clear":
 	default:
 		return tools.Live{}, false, nil
 	}
@@ -244,6 +268,8 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 		}
 	case "erase":
 		out = in.erase(pg, p.IDs)
+	case "move":
+		out = in.move(pg, p)
 	case "undo":
 		out = in.step(pg, &pg.undo, &pg.redo, true)
 	case "redo":
@@ -412,6 +438,108 @@ func (in *instance) erase(pg *page, list []string) map[string]any {
 	return map[string]any{"op": "remove", "ids": ids(gone)}
 }
 
+// position liefert die Lage des Strichs (seinen ersten Punkt).
+func (s *Stroke) position() [2]int { return [2]int{s.Pts[0], s.Pts[1]} }
+
+// moveTo verschiebt den Strich so, dass sein erster Punkt bei to liegt. Er
+// bleibt dabei ganz innerhalb der erlaubten Koordinaten und behält seine Form.
+func (s *Stroke) moveTo(to [2]int) {
+	for axis := range 2 {
+		lo, hi := s.Pts[axis], s.Pts[axis]
+		for i := axis; i < len(s.Pts); i += 3 {
+			lo, hi = min(lo, s.Pts[i]), max(hi, s.Pts[i])
+		}
+		d := min(max(to[axis], 0), maxCoord) - s.Pts[axis]
+		d = min(max(d, -lo), maxCoord-hi)
+		for i := axis; i < len(s.Pts); i += 3 {
+			s.Pts[i] += d
+		}
+	}
+}
+
+// index ordnet den IDs der Seite ihre Striche zu.
+func (pg *page) index() map[string]*Stroke {
+	m := make(map[string]*Stroke, len(pg.strokes))
+	for _, s := range pg.strokes {
+		m[s.ID] = s
+	}
+	return m
+}
+
+// move verschiebt Striche an eine neue Lage. Beim Ziehen kommen viele solche
+// Nachrichten mit derselben group; zusammen sind sie ein Schritt im Verlauf.
+// Die Lage ist absolut, doppelte Nachrichten verschieben also nichts doppelt.
+func (in *instance) move(pg *page, p payload) map[string]any {
+	if !idPattern.MatchString(p.Group) || len(p.Items) == 0 || len(p.Items) > maxStrokes {
+		return nil
+	}
+	strokes := pg.index()
+	var e *entry
+	known := map[string]int{} // Stelle in e.moves
+	if n := len(pg.undo); n > 0 && pg.undo[n-1].op == opMove && pg.undo[n-1].group == p.Group {
+		e = &pg.undo[n-1]
+		for i, m := range e.moves {
+			known[m.id] = i
+		}
+	}
+	var out []position
+	for _, it := range p.Items {
+		s := strokes[it.ID]
+		if s == nil || len(s.Pts) == 0 {
+			continue // inzwischen wegradiert oder gelöscht
+		}
+		if e == nil {
+			pg.remember(entry{op: opMove, group: p.Group})
+			e = &pg.undo[len(pg.undo)-1]
+		}
+		from := s.position()
+		s.moveTo([2]int{it.X, it.Y})
+		to := s.position()
+		if i, ok := known[s.ID]; ok {
+			e.moves[i].to = to
+		} else {
+			known[s.ID] = len(e.moves)
+			e.moves = append(e.moves, move{s.ID, from, to})
+		}
+		out = append(out, position{s.ID, to[0], to[1]})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	// Wieder ganz am Anfang (z. B. Ziehen abgebrochen): kein Schritt nötig.
+	if !p.Live && !slices.ContainsFunc(e.moves, func(m move) bool { return m.from != m.to }) {
+		pg.undo = pg.undo[:len(pg.undo)-1]
+	}
+	res := map[string]any{"op": "move", "items": out, "group": p.Group}
+	if p.Live {
+		res["live"] = true
+	}
+	return res
+}
+
+// stepMove schiebt Striche zurück (back) oder wieder an die neue Lage.
+func (in *instance) stepMove(pg *page, e entry, back bool) map[string]any {
+	strokes := pg.index()
+	var out []position
+	for _, m := range e.moves {
+		s := strokes[m.id]
+		if s == nil {
+			continue
+		}
+		if back {
+			s.moveTo(m.from)
+		} else {
+			s.moveTo(m.to)
+		}
+		at := s.position()
+		out = append(out, position{s.ID, at[0], at[1]})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return map[string]any{"op": "move", "items": out}
+}
+
 func (in *instance) clear(pg *page) map[string]any {
 	if len(pg.strokes) == 0 {
 		return nil
@@ -444,6 +572,9 @@ func (in *instance) step(pg *page, from, to *[]entry, back bool) map[string]any 
 	e := (*from)[len(*from)-1]
 	*from = (*from)[:len(*from)-1]
 	*to = append(*to, e)
+	if e.op == opMove {
+		return in.stepMove(pg, e, back)
+	}
 	// Zeichnen fügt hinzu, Radieren und Löschen nehmen weg; rückgängig
 	// jeweils umgekehrt.
 	adds := (e.op == opAdd) != back
