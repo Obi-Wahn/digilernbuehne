@@ -12,7 +12,6 @@ type cleared struct {
 	shown []string
 	grid  Grid
 	rects map[string]Rect
-	over  map[string]bool
 	made  []made
 }
 
@@ -22,9 +21,9 @@ func (l *layout) clear(shown []string) {
 	if len(shown) == 0 {
 		return // ein zweiter Klick soll das Zurücknehmen nicht verhindern
 	}
-	c := &cleared{slices.Clone(shown), l.grid, maps.Clone(l.rects), maps.Clone(l.over), slices.Clone(l.made)}
+	c := &cleared{slices.Clone(shown), l.grid, maps.Clone(l.rects), slices.Clone(l.made)}
 	for i := len(shown) - 1; i >= 0; i-- {
-		l.remove(shown[i], shown[:i])
+		l.remove(shown[:i])
 	}
 	l.cleared = c
 }
@@ -38,7 +37,7 @@ func (l *layout) unclear(shown []string, sizeOf func(string) [2]float64) ([]stri
 		return nil, errors.New("es gibt nichts zurückzuholen")
 	}
 	l.cleared = nil
-	l.over, l.made = c.over, c.made
+	l.made = c.made
 	for _, id := range c.shown {
 		r, ok := c.rects[id]
 		if !ok {

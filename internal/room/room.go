@@ -323,7 +323,7 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 	case "hide":
 		if slices.Contains(r.shown, p.Tool) {
 			r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
-			r.layout.remove(p.Tool, r.shown)
+			r.layout.remove(r.shown)
 		}
 	case "students":
 		// Auf Schülergeräten zeigen, unabhängig von der Tafel.

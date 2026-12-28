@@ -118,7 +118,8 @@ func TestLayoutMoveSnapAndPermissions(t *testing.T) {
 		t.Fatal("nur die Tafel meldet ihre Größe")
 	}
 
-	// Ausblenden und wieder anzeigen: alter Platz bleibt.
+	// Ausblenden und wieder anzeigen: Ist der alte Platz noch frei, bleibt er.
+	r.Handle(teacher, act("", "move", `{"tool":"timer","x":0.5,"y":0.5,"w":0.4,"h":0.5}`))
 	before := rectOf(t, board, "timer")
 	r.Handle(teacher, act("", "hide", `{"tool":"timer"}`))
 	r.Handle(teacher, act("", "show", `{"tool":"timer"}`))
@@ -231,7 +232,7 @@ func TestLayoutMakesRoom(t *testing.T) {
 			t.Fatalf("Raster %v: Reihenfolge geändert: %v", g, l.rects)
 		}
 		// Wieder herunternehmen: alles wie vorher.
-		l.remove("neu", shown)
+		l.remove(shown)
 		for id, r := range before {
 			if l.rects[id] != r {
 				t.Fatalf("Raster %v: %s nicht zurück: %v statt %v", g, id, l.rects[id], r)
@@ -261,7 +262,7 @@ func TestLayoutMakesRoomForMany(t *testing.T) {
 	// In beliebiger Reihenfolge wieder weg: am Ende liegt alles wie zuerst.
 	for _, id := range extra {
 		shown = slices.DeleteFunc(shown, func(s string) bool { return s == id })
-		l.remove(id, shown)
+		l.remove(shown)
 		checkTiles(t, l, shown)
 	}
 	for _, id := range first {
@@ -285,22 +286,62 @@ func TestLayoutKeepsManualChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := maps.Clone(l.rects)
-	l.remove("neu", shown)
+	l.remove(shown)
 	if !maps.Equal(before, l.rects) {
 		t.Fatalf("nach dem Verschieben von Hand zurückgerückt: %v statt %v", l.rects, before)
 	}
 
-	// Bewusst über ein anderes gelegt: kehrt genau dorthin zurück.
-	over := Rect{0.5, 0.25, 0.25, round(4.0 / 12)}
-	if err := l.set("neu", over); err != nil {
+	// Von Hand über ein anderes geschoben, dann herunter und wieder drauf:
+	// Beim Hinzufügen überdeckt es nichts mehr.
+	if err := l.set("neu", Rect{0.5, 0.25, 0.25, round(4.0 / 12)}); err != nil {
 		t.Fatal(err)
 	}
-	l.remove("neu", shown)
+	l.remove(shown)
 	if err := l.place("neu", shown, size, nil); err != nil {
 		t.Fatal(err)
 	}
-	if l.rects["neu"] != over || l.rects["b"] != before["b"] {
-		t.Fatalf("nicht an den alten Platz zurück: %v", l.rects)
+	checkTiles(t, l, append(slices.Clone(shown), "neu"))
+}
+
+func TestLayoutDropMakesRoom(t *testing.T) {
+	// Einstieg: links Aufgabe über Timer, rechts die Wortwolke.
+	sizes := map[string][2]float64{"aufgabe": {9, 6}, "timer": {5, 4}, "wortwolke": {10, 6}, "neu": {6, 3}}
+	size := func(id string) [2]float64 { return [2]float64{sizes[id][0] / 24, sizes[id][1] / 12} }
+	shown := []string{"aufgabe", "timer", "wortwolke"}
+	all := append(slices.Clone(shown), "neu")
+	for x := 0; x <= 18; x++ {
+		for y := 0; y <= 9; y++ {
+			l := newLayout()
+			_ = l.set("aufgabe", Rect{0, 0, 10.0 / 24, 0.5})
+			_ = l.set("timer", Rect{0, 0.5, 10.0 / 24, 0.5})
+			_ = l.set("wortwolke", Rect{10.0 / 24, 0, 14.0 / 24, 1})
+			before := maps.Clone(l.rects)
+			at := [2]float64{float64(x) / 24, float64(y) / 12}
+			if err := l.place("neu", shown, size, &at); err != nil {
+				t.Fatal(err)
+			}
+			checkTiles(t, &l, all)
+			// Es landet in der Nähe der Stelle, an die es gezogen wurde.
+			if d := centerDistance(l.rects["neu"], Rect{at[0], at[1], size("neu")[0], size("neu")[1]}); d > 0.35 {
+				t.Errorf("nach %d/%d gezogen, liegt bei %v (Abstand %.2f)", x, y, l.rects["neu"], d)
+			}
+			l.remove(shown)
+			for id, r := range before {
+				if l.rects[id] != r {
+					t.Fatalf("%s nicht zurück: %v statt %v", id, l.rects[id], r)
+				}
+			}
+		}
+	}
+
+	// Freie Stelle: liegt genau dort, nichts bewegt sich.
+	l := newLayout()
+	_ = l.set("timer", Rect{0, 0, 0.25, 0.5})
+	if err := l.place("neu", []string{"timer"}, size, &[2]float64{0.5, 0.5}); err != nil {
+		t.Fatal(err)
+	}
+	if want := (Rect{0.5, 0.5, 0.25, 0.25}); l.rects["neu"] != want || l.rects["timer"] != (Rect{0, 0, 0.25, 0.5}) {
+		t.Fatalf("frei abgelegt: %v", l.rects)
 	}
 }
 
@@ -318,9 +359,9 @@ func TestLayoutLaterToolStaysFree(t *testing.T) {
 	}
 	checkTiles(t, &l, []string{"gross", "a", "b"})
 	// b liegt im Platz, der für a entstanden ist: gross darf es nicht zudecken.
-	l.remove("a", []string{"gross", "b"})
+	l.remove([]string{"gross", "b"})
 	checkTiles(t, &l, []string{"gross", "b"})
-	l.remove("b", []string{"gross"})
+	l.remove([]string{"gross"})
 	if l.rects["gross"] != (Rect{0, 0, 1, 1}) {
 		t.Fatalf("nicht zurück: %v", l.rects["gross"])
 	}

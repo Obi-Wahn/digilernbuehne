@@ -20,6 +20,11 @@ const (
 	// cellTol gleicht Rundungsfehler aus (in Rasterzellen).
 	cellTol = 0.05
 	maxMade = 32
+	// dropWeight sagt, wie wichtig die Stelle ist, an die ein Werkzeug
+	// gezogen wurde, verglichen mit den Kosten aus cost.
+	dropWeight = 1.0
+	// unusedWeight bewertet Leerraum, der dabei neben ihm übrig bleibt.
+	unusedWeight = 3.0
 )
 
 // made merkt sich, wie die Werkzeuge lagen, bevor sie für id gerückt sind.
@@ -58,8 +63,10 @@ func (l *layout) toRect(s span) Rect {
 }
 
 // add legt id auf einen freien Platz. Gibt es keinen, rücken die anderen
-// Werkzeuge zusammen; dann ist das Ergebnis true.
-func (l *layout) add(id string, others []string, sizeOf func(string) [2]float64) bool {
+// Werkzeuge zusammen; dann ist das Ergebnis true. Mit drop hat die Lehrkraft
+// das Werkzeug auf andere gezogen: Dann entsteht der Platz möglichst dort,
+// auch wenn anderswo noch etwas frei ist.
+func (l *layout) add(id string, others []string, sizeOf func(string) [2]float64, drop *Rect) bool {
 	var taken []Rect
 	for _, o := range others {
 		if r, ok := l.rects[o]; ok {
@@ -67,13 +74,22 @@ func (l *layout) add(id string, others []string, sizeOf func(string) [2]float64)
 		}
 	}
 	size := sizeOf(id)
+	if drop != nil {
+		if r, ok := l.nearSpot(*drop, taken); ok {
+			l.rects[id] = r
+			return false
+		}
+		if l.makeRoom(id, others, sizeOf, drop) {
+			return true
+		}
+	}
 	for _, f := range []float64{1, 0.9, 0.8, smallest} {
 		if r, ok := l.freeSpot([2]float64{size[0] * f, size[1] * f}, taken); ok {
 			l.rects[id] = r
 			return false
 		}
 	}
-	if l.makeRoom(id, others, sizeOf) {
+	if l.makeRoom(id, others, sizeOf, nil) {
 		return true
 	}
 	// Selbst zusammengerückt ist kein Platz mehr: leicht versetzt in die Mitte.
@@ -82,9 +98,32 @@ func (l *layout) add(id string, others []string, sizeOf func(string) [2]float64)
 	return false
 }
 
+// nearSpot sucht den freien Platz, der der Stelle drop am nächsten ist. Er
+// darf höchstens eine viertel Kachel daneben liegen, sonst hätte die Lehrkraft
+// etwas anderes gemeint.
+func (l *layout) nearSpot(drop Rect, taken []Rect) (Rect, bool) {
+	c := l.cells()
+	stepX, stepY := math.Round(drop.W*c[0]/4), math.Round(drop.H*c[1]/4)
+	best, found := Rect{}, false
+	for dy := -stepY; dy <= stepY; dy++ {
+		for dx := -stepX; dx <= stepX; dx++ {
+			r := l.snap(Rect{drop.X + dx/c[0], drop.Y + dy/c[1], drop.W, drop.H})
+			if !overlapsAny(r, taken) && (!found || centerDistance(r, drop) < centerDistance(best, drop)) {
+				best, found = r, true
+			}
+		}
+	}
+	return best, found
+}
+
+func centerDistance(a, b Rect) float64 {
+	return math.Hypot(a.X+a.W/2-b.X-b.W/2, a.Y+a.H/2-b.Y-b.H/2)
+}
+
 // makeRoom probiert alle Bereiche, Richtungen, Schnittlinien und
-// Streifenbreiten durch und nimmt die Anordnung, die am wenigsten stört.
-func (l *layout) makeRoom(id string, others []string, sizeOf func(string) [2]float64) bool {
+// Streifenbreiten durch und nimmt die Anordnung, die am wenigsten stört. Mit
+// drop soll das neue Werkzeug außerdem nahe an dieser Stelle liegen.
+func (l *layout) makeRoom(id string, others []string, sizeOf func(string) [2]float64, drop *Rect) bool {
 	cells := l.cells()
 	inCells := func(id string) [2]float64 {
 		s := sizeOf(id)
@@ -121,10 +160,20 @@ func (l *layout) makeRoom(id string, others []string, sizeOf func(string) [2]flo
 					}
 					// Quer zum Streifen füllt das neue Werkzeug den Bereich,
 					// aber nicht als überlanges Band.
+					unused := 0.0 // Leerraum neben dem neuen Werkzeug, Anteil der Bühne
 					if cross := 1 - axis; strip.size(cross) > 2*want[cross] {
+						unused = width * (strip.size(cross) - want[cross]) / (cells[0] * cells[1])
+						if drop != nil {
+							at := l.toSpan(*drop).from[cross]
+							strip.from[cross] = math.Max(strip.from[cross], math.Min(at, strip.to[cross]-want[cross]))
+						}
 						strip.to[cross] = strip.from[cross] + want[cross]
 					}
-					if c := cost(tiles, moved, std, strip, want); c < best-1e-9 {
+					c := cost(tiles, moved, std, strip, want)
+					if drop != nil {
+						c += dropWeight*centerDistance(l.toRect(strip), *drop) + unusedWeight*unused
+					}
+					if c < best-1e-9 {
 						best, bestTiles, bestNew = c, moved, strip
 					}
 				}
@@ -304,13 +353,10 @@ func (l *layout) remember(id string, before map[string]Rect) {
 	}
 }
 
-// remove räumt auf, nachdem id von der Tafel genommen wurde; shown sind die
-// übrigen Werkzeuge. Waren andere dafür gerückt und hat die Lehrkraft seitdem
+// remove räumt auf, nachdem ein Werkzeug von der Tafel genommen wurde; shown
+// sind die übrigen. Waren andere dafür gerückt und hat die Lehrkraft seitdem
 // nichts von Hand geändert, kehren sie an ihren alten Platz zurück.
-func (l *layout) remove(id string, shown []string) {
-	if r, ok := l.rects[id]; ok {
-		l.over[id] = overlapsAny(r, l.rectsOf(shown))
-	}
+func (l *layout) remove(shown []string) {
 	for len(l.made) > 0 {
 		last := l.made[len(l.made)-1]
 		if slices.Contains(shown, last.id) {
