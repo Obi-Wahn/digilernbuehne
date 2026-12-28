@@ -35,6 +35,9 @@ type Message struct {
 	Tool   string          `json:"tool,omitempty"` // leer = Raum selbst
 	Action string          `json:"action"`
 	Data   json.RawMessage `json:"data,omitempty"`
+	// Stand ist der Stand (siehe State.Stands), den der Client beim Auslösen
+	// gezeigt hat. 0 heißt: der aktuelle.
+	Stand int64 `json:"stand,omitempty"`
 }
 
 // Room ist ein einzelner Raum.
@@ -51,7 +54,14 @@ type Room struct {
 	forStudents []string
 	layout      layout
 	bg          background
-	clients     map[Client]struct{}
+	// bgVersion zählt die eigenen Hintergrundbilder aller Phasen.
+	bgVersion int
+	// standID kennzeichnet den gezeigten Stand, siehe verlauf.go.
+	standID int64
+	lastID  int64
+	flow    *flow   // laufender Unterrichtsverlauf oder nil
+	former  *former // Tafel vor dem letzten Laden oder nil
+	clients map[Client]struct{}
 	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
 	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
 	studentTimer *time.Timer
@@ -77,6 +87,8 @@ func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *
 		clients:    map[Client]struct{}{},
 		lastActive: now,
 		created:    now,
+		standID:    1,
+		lastID:     1,
 
 		maxStudents: maxStudents,
 	}
@@ -116,10 +128,17 @@ func (r *Room) Leave(c Client) {
 		for _, in := range r.tools {
 			in.Leave(a.ClientID)
 		}
+		for _, s := range r.restingLocked() {
+			for _, in := range s.tools {
+				in.Leave(a.ClientID)
+			}
+		}
 	}
 	r.updateStudentsLocked()
 	r.announceLocked(nil)
 }
+
+func (r *Room) touchLocked() { r.lastActive = time.Now() }
 
 func (r *Room) hasClientLocked(clientID string) bool {
 	for c := range r.clients {
@@ -138,6 +157,9 @@ func (r *Room) Handle(c Client, m Message) {
 	r.lastActive = time.Now()
 	a := c.Actor()
 
+	if r.restingActionLocked(c, a, m) {
+		return
+	}
 	if m.Tool != "" {
 		if done := r.streamLocked(c, a, m); done {
 			return
@@ -147,7 +169,15 @@ func (r *Room) Handle(c Client, m Message) {
 	var err error
 	layoutOnly := false
 	if m.Tool == "" {
-		layoutOnly, err = r.handleRoomLocked(a, m)
+		hints, done, ferr := r.handleFlowLocked(a, m)
+		if done {
+			err = ferr
+		} else {
+			layoutOnly, err = r.handleRoomLocked(a, m)
+		}
+		if len(hints) > 0 {
+			c.Send(mustJSON(map[string]any{"type": "error", "message": "Phase geöffnet, aber: " + strings.Join(hints, "; ")}))
+		}
 	} else {
 		err = r.handleToolLocked(a, m)
 	}
@@ -494,6 +524,10 @@ type State struct {
 	// BoardTools ist, was die Tafel gerade zeigt (nur Lehrkraft, für die
 	// Vorschau der Bühne).
 	BoardTools map[string]any `json:"boardTools,omitempty"`
+	// Stands nennt für Werkzeuge, die zu einer Phase gehören, deren Stand.
+	// Ändert er sich, bindet der Browser das Werkzeug neu ein, damit keine
+	// Eingaben oder Striche der vorigen Phase stehen bleiben.
+	Stands map[string]int64 `json:"stands,omitempty"`
 }
 
 // RoomView enthält die raumweiten Angaben.
@@ -509,6 +543,8 @@ type RoomView struct {
 	Background   *BackgroundView `json:"background,omitempty"`
 	Students     []StudentInfo   `json:"students,omitempty"` // nur Lehrkraft
 	You          *YouInfo        `json:"you,omitempty"`
+	Flow         *FlowView       `json:"flow,omitempty"`       // nur Lehrkraft
+	CanRestore   bool            `json:"canRestore,omitempty"` // nur Lehrkraft
 }
 
 // StudentInfo beschreibt einen verbundenen Schüler (nur für die Lehrkraft).
@@ -551,7 +587,8 @@ func (r *Room) stateLocked(a tools.Actor) State {
 			BoardOnline:  board,
 			You:          &YouInfo{Role: a.Role, Name: a.Name},
 		},
-		Tools: map[string]any{},
+		Tools:  map[string]any{},
+		Stands: map[string]int64{},
 	}
 	if st.Room.Shown == nil {
 		st.Room.Shown = []string{}
@@ -572,6 +609,8 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	}
 	if a.Role == tools.RoleTeacher {
 		st.Room.ForStudents = slices.Clone(r.forStudents)
+		st.Room.Flow = r.flow.view()
+		st.Room.CanRestore = r.former != nil
 		st.BoardTools = map[string]any{}
 		boardActor := tools.Actor{Role: tools.RoleBoard}
 		for _, id := range r.shown {
@@ -603,6 +642,9 @@ func (r *Room) stateLocked(a tools.Actor) State {
 		}
 		if v := in.View(a); v != nil {
 			st.Tools[id] = v
+			if r.reg.PerPhase(id) {
+				st.Stands[id] = r.standID
+			}
 		}
 	}
 	return st
@@ -748,6 +790,7 @@ func (r *Room) end() {
 	clear(r.tools)
 	r.shown = nil
 	r.forStudents = nil
+	r.flow, r.former = nil, nil
 	r.layout = newLayout()
 	r.bg = newBackground()
 }
@@ -798,8 +841,10 @@ func randomCode() string {
 }
 
 // Upload gibt eine hochgeladene Datei an das Werkzeug tool weiter (nur
-// Werkzeuge, die tools.Uploader implementieren).
-func (r *Room) Upload(tool string, u tools.Upload) error {
+// Werkzeuge, die tools.Uploader implementieren). stand ist der Stand, zu dem
+// die Datei gehört (0 = der gezeigte): Wechselt die Lehrkraft während des
+// Hochladens die Phase, landet die Datei trotzdem in der richtigen.
+func (r *Room) Upload(tool string, stand int64, u tools.Upload) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ended {
@@ -808,6 +853,13 @@ func (r *Room) Upload(tool string, u tools.Upload) error {
 	in, err := r.instanceLocked(tool)
 	if err != nil {
 		return err
+	}
+	if stand != 0 && stand != r.standID && r.reg.PerPhase(tool) {
+		s := r.restingStandLocked(stand)
+		if s == nil || s.tools[tool] == nil {
+			return errNoPhase
+		}
+		in = s.tools[tool]
 	}
 	up, ok := in.(tools.Uploader)
 	if !ok {

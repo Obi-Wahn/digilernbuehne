@@ -63,8 +63,16 @@ func (r *Room) StoredBytes() int {
 }
 
 func (r *Room) storedLocked() int {
-	n := len(r.bg.image)
-	for _, in := range r.tools {
+	n := len(r.bg.image) + storedIn(r.tools)
+	for _, s := range r.restingLocked() {
+		n += s.stored()
+	}
+	return n
+}
+
+func storedIn(instances map[string]tools.Instance) int {
+	n := 0
+	for _, in := range instances {
 		if up, ok := in.(tools.Uploader); ok {
 			n += up.Size()
 		}
@@ -72,11 +80,28 @@ func (r *Room) storedLocked() int {
 	return n
 }
 
-// trim gibt Dateien frei, die Werkzeuge nur noch für Rückgängig aufheben.
+// trim gibt Dateien frei, die Werkzeuge nur noch für Rückgängig aufheben,
+// auch in ruhenden Phasen. Enthält die Tafel vor dem letzten Laden Dateien,
+// lässt sie sich danach nicht mehr zurückholen.
 func (r *Room) trim() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for _, in := range r.tools {
+	if f := r.former; f != nil {
+		with := r.storedLocked()
+		if r.former = nil; r.storedLocked() == with {
+			r.former = f // ohne Dateien, bringt keinen Platz
+		} else {
+			r.broadcastLocked(tools.RoleTeacher)
+		}
+	}
+	trimIn(r.tools)
+	for _, s := range r.restingLocked() {
+		trimIn(s.tools)
+	}
+}
+
+func trimIn(instances map[string]tools.Instance) {
+	for _, in := range instances {
 		if t, ok := in.(tools.Trimmer); ok {
 			t.Trim()
 		}
@@ -106,8 +131,8 @@ func (h *Hub) checkStorageLocked(r *Room, add, replaced int) error {
 }
 
 // Upload gibt eine hochgeladene Datei an das Werkzeug tool in r weiter,
-// sofern die Speichergrenzen es erlauben.
-func (h *Hub) Upload(r *Room, tool string, u tools.Upload) error {
+// sofern die Speichergrenzen es erlauben (stand siehe Room.Upload).
+func (h *Hub) Upload(r *Room, tool string, stand int64, u tools.Upload) error {
 	// Hochladen ist selten; nacheinander abarbeiten, damit zwei
 	// gleichzeitige Uploads die Grenzen nicht gemeinsam überschreiten.
 	h.upMu.Lock()
@@ -115,7 +140,7 @@ func (h *Hub) Upload(r *Room, tool string, u tools.Upload) error {
 	if err := h.checkStorageLocked(r, len(u.Data), 0); err != nil {
 		return err
 	}
-	return r.Upload(tool, u)
+	return r.Upload(tool, stand, u)
 }
 
 // SetBackgroundImage setzt das Hintergrundbild von r, sofern die

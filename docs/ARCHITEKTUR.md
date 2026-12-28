@@ -32,6 +32,7 @@
 | `internal/room` | Räume, Freigaben, Verteilung der Zustände je Rolle |
 | `internal/tools` | Schnittstelle für Werkzeuge und Registry |
 | `internal/tools/<id>` | Server-Teil eines Werkzeugs |
+| `internal/mitgeliefert` | mitgelieferte Unterrichtsvorlagen und Beispielverlauf (JSON, ins Programm eingebettet) |
 | `internal/store` | SQLite mit einfachen Migrationen |
 | `web/static` | Seiten, CSS, gemeinsame JS-Helfer |
 | `web/static/tools/<id>.js` | Browser-Teil eines Werkzeugs |
@@ -49,6 +50,17 @@ Ein *Raum* ist der interne Name für eine laufende Tafel mit allen verbundenen G
 - „Tafel beenden“ (`DELETE /api/rooms/{code}`, nur mit Token) verwirft den Raum sofort samt Werkzeugdaten. Lehrkraft und Schüler werden getrennt, die Tafel erhält `{"type":"ended"}` und wird wieder zur wartenden Anzeige.
 
 Die Lehrkraft gibt Werkzeuge frei (Werkzeugleiste über der Bühne, Aktion `show`/`hide`). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
+
+## Unterrichtsverlauf
+
+Ein Verlauf (`internal/room/verlauf.go`) reiht bis zu 12 Phasen aneinander, jede mit einer eigenen Unterrichtsvorlage.
+
+- **Stand:** Zu jeder Phase gehören eigene Instanzen der Werkzeuge mit `tools.Templater`, dazu gezeigte Werkzeuge, Freigaben, Anordnung und Hintergrund (`stand`). Der Stand der gezeigten Phase steckt im Raum, die anderen ruhen im Arbeitsspeicher. Eine Phase entsteht erst beim ersten Öffnen aus ihrer Vorlage. Werkzeuge ohne `Templater` (Bild, Mitteilung, Meldungen, Gruppen) gehören der ganzen Tafel.
+- **Ruhen:** Erfüllt ein Werkzeug `tools.Rester`, ruft der Raum beim Verlassen der Phase `Rest()` auf; der Timer hält damit Countdown und Stoppuhr an. `Leave` gilt auch für ruhende Phasen, und ihre Dateien zählen bei den Speichergrenzen mit.
+- **Kennung:** Der Zustand nennt in `stands` je Werkzeug die Kennung seines Stands. Ändert sie sich, baut der Browser das Werkzeug neu auf. Aktionen und Uploads schicken sie als `stand` mit. Kommt etwas erst nach dem Wechsel an, trägt der Server es bei der Lehrkraft in der ruhenden Phase nach und verwirft es bei Schülern und Tafel.
+- **Aktionen** (nur Lehrkraft, ohne Werkzeug): `phase`, `phaseNew`, `phaseRename`, `phaseMove`, `phaseRemove`, `flowEnd` und `restore`. `restore` tauscht die Tafel mit der, die vor dem letzten Laden einer Vorlage oder eines Verlaufs da war. Wird der Speicher knapp, fällt dieser frühere Stand weg, wenn er Dateien enthält.
+- **Speichern:** Vorlagen und Verläufe liegen in den SQLite-Tabellen `vorlagen` und `verlaeufe`, erreichbar über `/api/vorlagen` und `/api/verlaeufe` (nur mit Token). `POST /api/vorlagen/{id}/phase` hängt eine Vorlage als Phase an, `POST /api/rooms` mit `{"verlauf": id}` beginnt gleich mit einem Verlauf. Gespeichert wird nur der Aufbau.
+- **Mitgeliefert:** Die Einträge aus `internal/mitgeliefert` haben negative IDs, lassen sich laden und herunterladen, aber nicht ändern oder löschen. Die Dateien haben dasselbe Format wie eine heruntergeladene Vorlage.
 
 ## Protokoll (WebSocket `/ws`)
 
@@ -211,7 +223,7 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
 
 - Es werden keine externen Ressourcen geladen. Die Content-Security-Policy erlaubt nur den eigenen Server.
 - Der QR-Code wird auf dem Server erzeugt.
-- SQLite enthält den PIN-Hash, die Adresse der Zentrale und die Unterrichtsvorlagen (Aufbau der Tafel ohne Schülerdaten, für alle Lehrkräfte mit der PIN sichtbar). Schülerdaten liegen ausschließlich im RAM.
+- SQLite enthält den PIN-Hash, die Adresse der Zentrale sowie die Unterrichtsvorlagen und Unterrichtsverläufe (Aufbau der Tafel ohne Schülerdaten, für alle Lehrkräfte mit der PIN sichtbar). Schülerdaten liegen ausschließlich im RAM.
 - Die Datenbankdateien darf unter Linux und macOS nur der Benutzer lesen, unter dem der Server läuft (`0600`, `store.Open` stellt das bei jedem Start sicher). Unter Windows gelten die Rechte des Ordners.
 - Nach dem Verlassen der Tafel bleibt im RAM, was Mehrfach-Eingaben verhindert: bei der Abstimmung die zufällige Kennung der Geräte, die schon abgestimmt haben (ohne ihre Antwort), bei der Wortwolke Prüfwerte (SHA-256) aus Kennung und Wort. Beides verschwindet mit einer neuen Runde oder mit „Tafel beenden“.
 - Gespeichert wird später nur, was die Lehrkraft ausdrücklich will (z. B. Sitzpläne), und nach Möglichkeit mit Kürzeln.

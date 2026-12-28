@@ -124,11 +124,28 @@ function teacherView(el, ctx) {
   const templates = h("div", { class: "row abst-vorlagen" },
     h("span", { class: "small-text muted" }, "Vorlagen:"),
     ...VORLAGEN.map(([label, opts]) =>
-      h("button", { type: "button", class: "small ghost", onclick: () => { answers.value = opts.join("\n"); problem.hidden = true; } }, label)),
+      h("button", { type: "button", class: "small ghost", onclick: () => { answers.value = opts.join("\n"); problem.hidden = true; merke(); } }, label)),
   );
+
+  // Eingetipptes als Entwurf merken, damit es beim Wechsel der Phase und beim
+  // Speichern als Vorlage dabei ist. Läuft schon eine Abstimmung, gilt deren Frage.
+  let draftTimer = 0;
+  const sendDraft = () => {
+    clearTimeout(draftTimer);
+    draftTimer = 0;
+    if (view.options?.length) return;
+    ctx.action("draft", { question: question.value, options: answers.value.split("\n").map((s) => s.trim()).filter(Boolean) });
+  };
+  function merke() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(sendDraft, 400);
+  }
+  for (const feld of [question, answers]) feld.addEventListener("input", merke);
 
   function start(e) {
     e.preventDefault();
+    clearTimeout(draftTimer);
+    draftTimer = 0;
     const opts = answers.value.split("\n").map((s) => s.trim()).filter(Boolean);
     if (opts.length < 2 || opts.length > 8) {
       problem.textContent = opts.length < 2 ? "Bitte mindestens zwei Antworten eingeben." : "Es sind höchstens 8 Antworten möglich.";
@@ -194,9 +211,9 @@ function teacherView(el, ctx) {
         if (!question.value) question.value = v.question;
         if (!answers.value) answers.value = v.options.join("\n");
       }
-      // Vorbereitete Frage aus einer Unterrichtsvorlage: ins Formular legen.
+      // Vorbereitete Frage: ins Formular legen, aber nicht beim Tippen stören.
       const draftKey = v.draft ? JSON.stringify(v.draft) : "";
-      if (!has && draftKey && draftKey !== lastDraft) {
+      if (!has && draftKey && draftKey !== lastDraft && !draftTimer && ![question, answers].includes(document.activeElement)) {
         question.value = v.draft.question || "";
         answers.value = v.draft.options.join("\n");
       }
@@ -210,6 +227,9 @@ function teacherView(el, ctx) {
       openBtn.textContent = v.open ? "Abstimmung beenden" : "Wieder öffnen";
       openBtn.className = v.open ? "primary" : "";
       openBtn.title = v.open ? "Keine Stimmen mehr annehmen und das Ergebnis zeigen" : "Wieder Stimmen annehmen";
+    },
+    destroy() {
+      if (draftTimer) sendDraft();
     },
   };
 }

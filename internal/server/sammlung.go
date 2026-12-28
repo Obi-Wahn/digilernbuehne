@@ -1,0 +1,471 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/obi-wahn/digilernbuehne/internal/mitgeliefert"
+	"github.com/obi-wahn/digilernbuehne/internal/room"
+	"github.com/obi-wahn/digilernbuehne/internal/store"
+)
+
+// Unterrichtsvorlagen (Aufbau einer Tafel) und Unterrichtsverläufe (mehrere
+// Vorlagen als Phasen): Die Lehrkraft speichert sie unter einem Namen und lädt
+// sie später in eine Tafel. Sie liegen in der Datenbank des Servers und gelten
+// für alle Lehrkräfte mit der PIN. Als Datei lassen sie sich auf einen anderen
+// Server mitnehmen. Dazu kommen mitgelieferte, die im Programm stecken; ihre
+// IDs sind negativ, ändern und löschen lassen sie sich nicht.
+
+// shelf beschreibt, worin sich Vorlagen und Verläufe unterscheiden.
+type shelf struct {
+	path     string // unter /api/
+	fileKind string // Kennzeichen "art" in der Datei
+	fileKey  string // Name des Inhalts in der Datei, auch Endung
+	fallback string // Dateiname, wenn vom Namen nichts bleibt
+	missing  string
+	exists   string
+	tooBig   string
+	badFile  string
+
+	col     func(*store.Store) store.Collection
+	builtin []mitgeliefert.Entry
+	// check prüft und bereinigt einen Inhalt und liefert die Liste für die Übersicht.
+	check func(data []byte) (clean []byte, list []string, err error)
+	// names macht aus der Liste, was die Übersicht zeigt.
+	names func(h *room.Hub, list []string) []string
+	// take holt den Inhalt aus einer laufenden Tafel.
+	take func(rm *room.Room) (content any, list []string, err error)
+	// saved wird nach dem Speichern aus einer Tafel aufgerufen (kann nil sein).
+	saved func(rm *room.Room, name string)
+}
+
+var templates = &shelf{
+	path: "vorlagen", fileKind: "digilernbuehne-vorlage", fileKey: "vorlage", fallback: "Vorlage",
+	missing: "diese Vorlage gibt es nicht (mehr)",
+	exists:  "es gibt schon eine Vorlage mit diesem Namen",
+	tooBig:  "die Vorlage ist zu groß (z. B. sehr viel auf dem Whiteboard)",
+	badFile: "das ist keine Vorlagendatei der DigiLernbühne",
+	col:     (*store.Store).Templates,
+	builtin: mitgeliefert.Templates(),
+	check: func(data []byte) ([]byte, []string, error) {
+		var t room.Template
+		if json.Unmarshal(data, &t) != nil {
+			return nil, nil, errBadContent
+		}
+		if err := t.Check(); err != nil {
+			return nil, nil, err
+		}
+		clean, err := json.Marshal(t)
+		return clean, t.Shown, err
+	},
+	names: (*room.Hub).ToolNames,
+	take: func(rm *room.Room) (any, []string, error) {
+		t, err := rm.Template()
+		return t, t.Shown, err
+	},
+}
+
+var flows = &shelf{
+	path: "verlaeufe", fileKind: "digilernbuehne-verlauf", fileKey: "verlauf", fallback: "Verlauf",
+	missing: "diesen Verlauf gibt es nicht (mehr)",
+	exists:  "es gibt schon einen Verlauf mit diesem Namen",
+	tooBig:  "der Verlauf ist zu groß (z. B. sehr viel auf den Whiteboards)",
+	badFile: "das ist keine Verlaufsdatei der DigiLernbühne",
+	col:     (*store.Store).Flows,
+	builtin: mitgeliefert.Flows(),
+	check: func(data []byte) ([]byte, []string, error) {
+		var f room.Flow
+		if json.Unmarshal(data, &f) != nil {
+			return nil, nil, errBadContent
+		}
+		if err := f.Check(); err != nil {
+			return nil, nil, err
+		}
+		clean, err := json.Marshal(f)
+		return clean, f.Names(), err
+	},
+	names: func(_ *room.Hub, list []string) []string { return list },
+	take: func(rm *room.Room) (any, []string, error) {
+		_, f, err := rm.Flow()
+		return f, f.Names(), err
+	},
+	saved: (*room.Room).SetFlowName,
+}
+
+var errBadContent = errors.New("ungültiger Inhalt")
+
+// collectionRoutes meldet die Adressen für Vorlagen und Verläufe an.
+func (s *Server) collectionRoutes() {
+	for _, sh := range []*shelf{templates, flows} {
+		handle := func(pattern string, fn func(*shelf, http.ResponseWriter, *http.Request)) {
+			method, rest, _ := strings.Cut(pattern, " ")
+			s.mux.HandleFunc(method+" /api/"+sh.path+rest, func(w http.ResponseWriter, r *http.Request) {
+				if s.teacherOnly(w, r) {
+					fn(sh, w, r)
+				}
+			})
+		}
+		handle("GET ", s.handleEntries)
+		handle("POST ", s.handleSaveEntry)
+		handle("POST /import", s.handleImportEntry)
+		handle("PUT /{id}/name", s.handleRenameEntry)
+		handle("DELETE /{id}", s.handleDeleteEntry)
+		handle("GET /{id}/datei", s.handleExportEntry)
+		handle("POST /{id}/laden", s.handleApplyEntry)
+	}
+	s.mux.HandleFunc("POST /api/vorlagen/{id}/phase", func(w http.ResponseWriter, r *http.Request) {
+		if s.teacherOnly(w, r) {
+			s.handleAddPhase(w, r)
+		}
+	})
+}
+
+// teacherOnly prüft die Anmeldung und meldet sonst 401.
+func (s *Server) teacherOnly(w http.ResponseWriter, r *http.Request) bool {
+	if !s.auth.Valid(bearer(r)) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+		return false
+	}
+	return true
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// decode liest eine kleine JSON-Anfrage nach p und meldet sonst 400.
+func decode(w http.ResponseWriter, r *http.Request, p any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(p); err != nil {
+		writeError(w, http.StatusBadRequest, "ungültige Anfrage")
+		return false
+	}
+	return true
+}
+
+func (sh *shelf) id(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id == 0 {
+		writeError(w, http.StatusNotFound, sh.missing)
+		return 0, false
+	}
+	return id, true
+}
+
+// fail meldet einen Fehler der Datenbank.
+func (sh *shelf) fail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, sh.missing)
+	case errors.Is(err, store.ErrExists):
+		writeError(w, http.StatusConflict, sh.exists)
+	default:
+		log.Printf("%s: %v", sh.path, err)
+		writeError(w, http.StatusInternalServerError, "interner Fehler")
+	}
+}
+
+// entryView ist ein Eintrag in der Übersicht.
+type entryView struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	// Content sind die Namen der Werkzeuge bzw. der Phasen.
+	Content []string `json:"inhalt"`
+	Updated int64    `json:"updated,omitempty"`
+	Builtin bool     `json:"mitgeliefert,omitempty"`
+}
+
+func (s *Server) handleEntries(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	list, err := sh.col(s.auth.st).All()
+	if err != nil {
+		sh.fail(w, err)
+		return
+	}
+	out := make([]entryView, 0, len(list)+len(sh.builtin))
+	for _, e := range list {
+		out = append(out, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Updated: e.Updated})
+	}
+	for _, e := range sh.builtin {
+		out = append(out, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Builtin: true})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{sh.path: out})
+}
+
+// load liest einen gespeicherten oder mitgelieferten Eintrag nach v.
+func (sh *shelf) load(st *store.Store, id int64, v any) (name string, err error) {
+	var data []byte
+	if id < 0 {
+		err = store.ErrNotFound
+		for _, e := range sh.builtin {
+			if e.ID == id {
+				name, data, err = e.Name, e.Data, nil
+			}
+		}
+	} else {
+		name, data, err = sh.col(st).Get(id)
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := json.Unmarshal(data, v); err != nil {
+		return "", fmt.Errorf("Eintrag %d beschädigt: %w", id, err)
+	}
+	return name, nil
+}
+
+// handleSaveEntry speichert eine laufende Tafel als Vorlage bzw. ihren Verlauf.
+func (s *Server) handleSaveEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	var p struct {
+		Room    string `json:"room"`
+		Name    string `json:"name"`
+		Replace bool   `json:"replace"`
+	}
+	if !decode(w, r, &p) {
+		return
+	}
+	if _, err := store.CleanName(p.Name); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rm, ok := s.hub.Get(p.Room)
+	if !ok {
+		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
+		return
+	}
+	content, list, err := sh.take(rm)
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	data, err := json.Marshal(content)
+	if err != nil {
+		sh.fail(w, err)
+		return
+	}
+	if e, ok := s.saveEntry(sh, w, p.Name, list, data, p.Replace, http.StatusOK); ok && sh.saved != nil {
+		sh.saved(rm, e.Name)
+	}
+}
+
+func (s *Server) saveEntry(sh *shelf, w http.ResponseWriter, name string, list []string, data []byte, replace bool, status int) (store.Entry, bool) {
+	col := sh.col(s.auth.st)
+	if len(data) > col.MaxSize() {
+		writeError(w, http.StatusRequestEntityTooLarge, sh.tooBig)
+		return store.Entry{}, false
+	}
+	e, err := col.Save(name, list, data, replace)
+	if err != nil {
+		if errors.Is(err, store.ErrExists) || errors.Is(err, store.ErrNotFound) {
+			sh.fail(w, err)
+		} else {
+			writeError(w, http.StatusBadRequest, err.Error())
+		}
+		return store.Entry{}, false
+	}
+	writeJSON(w, status, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Updated: e.Updated})
+	return e, true
+}
+
+// target liest ID und Tafel einer Anfrage, die etwas in eine Tafel lädt.
+func (s *Server) target(sh *shelf, w http.ResponseWriter, r *http.Request) (int64, *room.Room, bool) {
+	id, ok := sh.id(w, r)
+	if !ok {
+		return 0, nil, false
+	}
+	var p struct {
+		Room string `json:"room"`
+	}
+	if !decode(w, r, &p) {
+		return 0, nil, false
+	}
+	rm, ok := s.hub.Get(p.Room)
+	if !ok {
+		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
+	}
+	return id, rm, ok
+}
+
+// apply lädt den Eintrag id in die Tafel rm.
+func (s *Server) apply(sh *shelf, id int64, rm *room.Room) (hints []string, loadErr, roomErr error) {
+	if sh == flows {
+		var f room.Flow
+		name, err := sh.load(s.auth.st, id, &f)
+		if err != nil {
+			return nil, err, nil
+		}
+		if id < 0 {
+			name = "" // gespeichert wird ein mitgelieferter unter eigenem Namen
+		}
+		hints, err = rm.StartFlow(name, f)
+		return hints, nil, err
+	}
+	var t room.Template
+	if _, err := sh.load(s.auth.st, id, &t); err != nil {
+		return nil, err, nil
+	}
+	hints, err := rm.ApplyTemplate(t)
+	return hints, nil, err
+}
+
+func writeHints(w http.ResponseWriter, hints []string, err error) {
+	if err != nil {
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if hints == nil {
+		hints = []string{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"hinweise": hints})
+}
+
+// handleApplyEntry lädt eine Vorlage oder startet einen Verlauf in einer
+// laufenden Tafel.
+func (s *Server) handleApplyEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	id, rm, ok := s.target(sh, w, r)
+	if !ok {
+		return
+	}
+	hints, loadErr, err := s.apply(sh, id, rm)
+	if loadErr != nil {
+		sh.fail(w, loadErr)
+		return
+	}
+	writeHints(w, hints, err)
+}
+
+// handleAddPhase hängt eine Vorlage als Phase an den Verlauf einer Tafel an.
+func (s *Server) handleAddPhase(w http.ResponseWriter, r *http.Request) {
+	id, rm, ok := s.target(templates, w, r)
+	if !ok {
+		return
+	}
+	var t room.Template
+	name, err := templates.load(s.auth.st, id, &t)
+	if err != nil {
+		templates.fail(w, err)
+		return
+	}
+	hints, err := rm.AddPhase(name, t)
+	writeHints(w, hints, err)
+}
+
+func (s *Server) handleRenameEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	id, ok := sh.id(w, r)
+	if !ok {
+		return
+	}
+	var p struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &p) {
+		return
+	}
+	if _, err := store.CleanName(p.Name); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := sh.col(s.auth.st).Rename(id, p.Name); err != nil {
+		sh.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleDeleteEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	id, ok := sh.id(w, r)
+	if !ok {
+		return
+	}
+	if err := sh.col(s.auth.st).Delete(id); err != nil {
+		sh.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleExportEntry liefert einen Eintrag als Datei zum Mitnehmen.
+func (s *Server) handleExportEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	id, ok := sh.id(w, r)
+	if !ok {
+		return
+	}
+	var content json.RawMessage
+	name, err := sh.load(s.auth.st, id, &content)
+	if err != nil {
+		sh.fail(w, err)
+		return
+	}
+	b, err := json.MarshalIndent(map[string]any{
+		"art": sh.fileKind, "name": name, "gespeichert": time.Now().Format("2006-01-02"), sh.fileKey: content,
+	}, "", "  ")
+	if err != nil {
+		sh.fail(w, err)
+		return
+	}
+	file := fileName(name, sh.fallback) + ".dlb-" + sh.fileKey + ".json"
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(file))
+	w.Write(b)
+}
+
+// fileName macht aus einem Namen einen harmlosen Dateinamen.
+func fileName(name, fallback string) string {
+	name = strings.Map(func(r rune) rune {
+		if r < 32 || strings.ContainsRune(`/\:*?"<>|`, r) {
+			return '-'
+		}
+		return r
+	}, name)
+	name = strings.Trim(name, " .")
+	if name == "" {
+		return fallback
+	}
+	return name
+}
+
+// handleImportEntry nimmt eine Datei entgegen und speichert sie. Gibt es den
+// Namen schon, bekommt sie einen freien Namen wie „Name (2)“.
+func (s *Server) handleImportEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+	col := sh.col(s.auth.st)
+	// Dateien sind zum Lesen eingerückt und dadurch größer als der Inhalt.
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(col.MaxSize())*4))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "die Datei ist zu groß")
+		return
+	}
+	var file map[string]json.RawMessage
+	var kind, name string
+	if json.Unmarshal(body, &file) != nil || json.Unmarshal(file["art"], &kind) != nil || kind != sh.fileKind ||
+		json.Unmarshal(file["name"], &name) != nil {
+		writeError(w, http.StatusBadRequest, sh.badFile)
+		return
+	}
+	// Die Einstellungen der Werkzeuge werden beim Laden in eine Tafel geprüft.
+	data, list, err := sh.check(file[sh.fileKey])
+	if errors.Is(err, errBadContent) {
+		writeError(w, http.StatusBadRequest, sh.badFile)
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	name, err = col.FreeName(name)
+	if err != nil {
+		if errors.Is(err, store.ErrExists) {
+			sh.fail(w, err)
+			return
+		}
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.saveEntry(sh, w, name, list, data, false, http.StatusCreated)
+}

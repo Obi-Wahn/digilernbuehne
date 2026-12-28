@@ -156,7 +156,7 @@ function arrange(st) {
     });
   };
   place();
-  host.sync(ids, st.tools).then(place);
+  host.sync(ids, st.tools, {}, st.stands).then(place);
 }
 
 /**

@@ -94,21 +94,28 @@ func ErrUnknownAction(action string) error {
 
 // Registry hält alle verfügbaren Werkzeuge.
 type Registry struct {
-	tools map[string]Tool
+	tools    map[string]Tool
+	perPhase map[string]bool
 }
 
 // NewRegistry legt eine Registry mit den übergebenen Werkzeugen an.
 func NewRegistry(ts ...Tool) *Registry {
-	r := &Registry{tools: map[string]Tool{}}
+	r := &Registry{tools: map[string]Tool{}, perPhase: map[string]bool{}}
 	for _, t := range ts {
 		id := t.Info().ID
 		if _, dup := r.tools[id]; dup {
 			panic("Werkzeug doppelt registriert: " + id)
 		}
 		r.tools[id] = t
+		_, r.perPhase[id] = t.New().(Templater)
 	}
 	return r
 }
+
+// PerPhase meldet, ob das Werkzeug id in jeder Phase eines
+// Unterrichtsverlaufs einen eigenen Stand hat. Das gilt für alle mit
+// Templater; die anderen sind in allen Phasen gleich.
+func (r *Registry) PerPhase(id string) bool { return r.perPhase[id] }
 
 // Get liefert das Werkzeug mit der ID id.
 func (r *Registry) Get(id string) (Tool, bool) {
@@ -234,6 +241,13 @@ type Templater interface {
 	// angelegte Instanz. Die Daten kommen aus der Datenbank oder aus einer
 	// hochgeladenen Datei und müssen wie bei Handle geprüft werden.
 	ApplyTemplate(data json.RawMessage) error
+}
+
+// Rester können Werkzeuge implementieren, bei denen etwas anzuhalten ist, wenn
+// ihre Phase verlassen wird (z. B. der laufende Timer). Der Stand bleibt
+// erhalten; kehrt die Lehrkraft zurück, geht es von dort weiter.
+type Rester interface {
+	Rest()
 }
 
 // Teacher ist die Lehrkraft als Absender, z. B. wenn ein Werkzeug eine

@@ -332,7 +332,7 @@ func TestBackground(t *testing.T) {
 		t.Fatalf("Bild fehlt: %v", b)
 	}
 	r.Handle(teacher, act("", "noImage", ""))
-	if _, _, ok := r.BackgroundImage(); ok || bg(board)["image"] != nil {
+	if _, _, ok := r.BackgroundImage(0); ok || bg(board)["image"] != nil {
 		t.Fatal("Bild hätte entfernt werden müssen")
 	}
 }

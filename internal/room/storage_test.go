@@ -17,17 +17,17 @@ func TestStorageLimits(t *testing.T) {
 		return tools.Upload{Name: "Liste.txt", Data: []byte(strings.Repeat("x", n))}
 	}
 
-	if err := h.Upload(a, "nachricht", file(60)); err != nil {
+	if err := h.Upload(a, "nachricht", 0, file(60)); err != nil {
 		t.Fatal(err)
 	}
-	err := h.Upload(a, "nachricht", file(60))
+	err := h.Upload(a, "nachricht", 0, file(60))
 	if !errors.Is(err, ErrStorageFull) || !strings.Contains(err.Error(), "diese Tafel") {
 		t.Fatalf("Grenze pro Tafel greift nicht: %v", err)
 	}
-	if err := h.Upload(b, "nachricht", file(60)); err != nil {
+	if err := h.Upload(b, "nachricht", 0, file(60)); err != nil {
 		t.Fatal(err)
 	}
-	err = h.Upload(b, "nachricht", file(40))
+	err = h.Upload(b, "nachricht", 0, file(40))
 	if !errors.Is(err, ErrStorageFull) || !strings.Contains(err.Error(), "Servers") {
 		t.Fatalf("Grenze für den Server greift nicht: %v", err)
 	}
@@ -36,7 +36,7 @@ func TestStorageLimits(t *testing.T) {
 	}
 	// Eine beendete Tafel gibt ihren Speicher frei.
 	h.End(a.Code)
-	if err := h.Upload(b, "nachricht", file(30)); err != nil {
+	if err := h.Upload(b, "nachricht", 0, file(30)); err != nil {
 		t.Fatalf("nach Beenden kein Platz: %v", err)
 	}
 }

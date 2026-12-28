@@ -23,8 +23,8 @@
     <div class="panel-head"><h1>Neue Tafel</h1><span data-farbschema-knopf></span></div>
     <p class="muted">Wartende Anzeigen zeigen Datum, Uhrzeit und einen dreistelligen Anzeigecode.
       Wähle die Anzeige in deinem Klassenraum, dann erscheint die neue Tafel dort sofort.</p>
-    <label class="start-template" id="startTemplateRow" hidden>Unterrichtsvorlage
-      <select id="startTemplate"><option value="">ohne Vorlage (leere Tafel)</option></select>
+    <label class="start-template" id="startTemplateRow" hidden>Beginnen mit
+      <select id="startTemplate"><option value="">leere Tafel</option></select>
     </label>
     <ul id="displayList" class="room-list"></ul>
     <p class="row"><button id="newBoard" type="button">Neue Tafel ohne Anzeige anlegen</button></p>
@@ -109,8 +109,15 @@
               <span class="buehne-gruppe-name" aria-hidden="true">Speichern</span>
               <button id="tplButton" class="small" type="button" aria-expanded="false" aria-controls="tplPanel"
                 title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlagen</button>
+              <button id="flowButton" class="small" type="button" aria-expanded="false" aria-controls="flowPanel"
+                title="Vorlagen als Phasen einer Stunde aneinanderreihen">Verlauf</button>
             </div>
           </header>
+          <nav id="phaseBar" class="phase-bar" aria-label="Phasen des Unterrichtsverlaufs" hidden>
+            <button id="phasePrev" class="small" type="button">‹ Zurück</button>
+            <ol id="phaseList" class="phase-list"></ol>
+            <button id="phaseNext" class="small primary" type="button">Weiter ›</button>
+          </nav>
           <div class="stage-wrap">
           <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
           <div id="stage" class="stage">
@@ -205,6 +212,7 @@
   </section>
   <section id="tplPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="tplTitle" hidden>
     <h2 id="tplTitle">Unterrichtsvorlagen</h2>
+    <button id="tplRestore" class="small" type="button" title="Die Tafel vor dem letzten Laden zurückholen, mit ihrem Stand" hidden>↶ Vorherige Tafel zurückholen</button>
     <form id="tplSave" class="tpl-save">
       <label class="bg-label" for="tplName">Diese Tafel als Vorlage speichern</label>
       <div class="row tpl-save-row">
@@ -227,6 +235,48 @@
       Einstellungen (z. B. Aufgabentext, Timer-Dauer, Fragen, Links, Whiteboard-Zeichnung). Nichts von Schülern, keine
       hochgeladenen Bilder oder Dateien. Alle Lehrkräfte mit der PIN sehen die Vorlagen.</p>
     <p id="tplError" class="error small-text" role="alert"></p>
+  </section>
+  <section id="flowPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="flowTitle" hidden>
+    <h2 id="flowTitle">Unterrichtsverlauf</h2>
+    <button id="flowRestore" class="small" type="button" title="Die Tafel vor dem letzten Laden zurückholen, mit ihrem Stand" hidden>↶ Vorherige Tafel zurückholen</button>
+    <p id="flowIntro" class="muted small-text">Reihe Vorlagen als Phasen einer Stunde aneinander. Im Unterricht wechselst du mit
+      „Weiter“ und „Zurück“, und jede Phase behält ihren Stand. Liegt schon etwas auf der Tafel, wird das die erste Phase.</p>
+    <div id="flowRunning" hidden>
+      <p class="bg-label">Phasen dieser Tafel</p>
+      <ol id="flowPhases" class="tpl-list"></ol>
+    </div>
+    <form id="flowAdd" class="tpl-save">
+      <label id="flowAddLabel" class="bg-label" for="flowAddSelect">Neuen Verlauf beginnen</label>
+      <div class="row tpl-save-row">
+        <select id="flowAddSelect"><option value="">Leere Phase</option></select>
+        <button class="small" type="submit">Hinzufügen</button>
+      </div>
+    </form>
+    <div id="flowKeep">
+      <form id="flowSave" class="tpl-save">
+        <label class="bg-label" for="flowName">Verlauf speichern</label>
+        <div class="row tpl-save-row">
+          <input id="flowName" maxlength="60" placeholder="z. B. Mathe 7b Brüche, Stunde 1" autocomplete="off">
+          <button class="primary small" type="submit">Speichern</button>
+        </div>
+        <p id="flowReplaceRow" class="row tpl-replace" hidden>
+          <span class="small-text">Diesen Namen gibt es schon.</span>
+          <button id="flowReplace" class="small danger" type="button">Überschreiben</button>
+        </p>
+      </form>
+      <div class="row"><button id="flowEnd" type="button">Verlauf beenden</button></div>
+    </div>
+    <p class="bg-label">Gespeicherte Verläufe</p>
+    <ul id="flowList" class="tpl-list"></ul>
+    <div class="row">
+      <label class="button small file-button">Verlauf aus Datei …
+        <input id="flowFile" class="visually-hidden" type="file" accept=".json,application/json">
+      </label>
+    </div>
+    <p class="muted small-text tpl-note">Gespeichert wird der Aufbau jeder Phase wie bei einer Vorlage, nichts von Schülern und keine
+      hochgeladenen Dateien. Was im Unterricht entsteht, liegt nur im Arbeitsspeicher und ist mit „Tafel beenden“ gelöscht.
+      Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen.</p>
+    <p id="flowError" class="error small-text" role="alert"></p>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
 </body>

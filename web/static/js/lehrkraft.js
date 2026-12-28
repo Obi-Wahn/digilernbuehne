@@ -4,6 +4,7 @@ import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { klasse } from "/js/klasse.js";
 import { symbol } from "/js/symbole.js";
+import { vorlagenBereich } from "/js/vorlagen.js";
 import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
 import "/js/farbschema.js";
 
@@ -137,9 +138,8 @@ function sendToDisplay(display, room) {
 async function newBoard(display) {
   $("roomsError").textContent = "";
   try {
-    const vorlage = Number($("startTemplate").value) || 0;
-    const { code, hinweise } = await api("/api/rooms", { method: "POST", body: JSON.stringify(vorlage ? { vorlage } : {}) });
-    if (hinweise?.length) alertToast(`Vorlage geladen, aber: ${hinweise.join("; ")}`);
+    const { code, hinweise } = await api("/api/rooms", { method: "POST", body: JSON.stringify(vorlagen.startWahl()) });
+    if (hinweise?.length) alertToast(`Tafel angelegt, aber: ${hinweise.join("; ")}`);
     if (display) {
       try {
         await sendToDisplay(display, code);
@@ -176,11 +176,11 @@ $("switchRoom").addEventListener("click", () => {
   conn?.close();
   conn = null;
   sessionStorage.removeItem(ROOM_KEY);
-  closeTplPanel();
+  vorlagen.close();
   show("rooms");
   loadRooms().catch(() => {});
   loadDisplays().catch(() => {});
-  loadStartTemplates().catch(() => {});
+  vorlagen.loadStart().catch(() => {});
 });
 
 // Tafel beenden: zweimal klicken, damit nichts aus Versehen verloren geht.
@@ -213,11 +213,14 @@ function openRoom(code) {
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
   closePanel();
+  parkPanelRows();
   $("toolPanelBody").replaceChildren();
   $("toolbar").replaceChildren();
   stage.reset();
   $("boardHint").hidden = true;
   lastState = null;
+  stand = null;
+  vorlagen.update(null);
   show("control");
   conn = connect(
     () => ({ role: "lehrkraft", room: sessionStorage.getItem(ROOM_KEY), token: sessionStorage.getItem(TOKEN_KEY) || "" }),
@@ -255,13 +258,24 @@ function openRoom(code) {
   // Alle Lehrkraft-Teile bleiben eingebunden; das Einstellungsfenster zeigt
   // nur das gewählte. Die Reihenfolge ist fest, damit der ToolHost nie
   // umsortiert (das nähme Eingabefeldern den Fokus).
-  host = new ToolHost($("toolPanelBody"), "lehrkraft", conn, { wrap: panelItem, ctx: toolExtras });
+  host = new ToolHost($("toolPanelBody"), "lehrkraft", conn, {
+    wrap: panelItem,
+    ctx: toolExtras,
+    onRemove: (el) => el.contains($("toolPanelColorsRow")) || el.contains($("toolPanelStudentsRow")) ? parkPanelRows() : null,
+  });
+}
+
+// Die Zeilen „Kachelfarbe“ und „Auf Schülergeräten“ wandern in das Fenster des
+// offenen Werkzeugs. Bevor es verschwindet, kommen sie zurück an ihren Platz.
+function parkPanelRows() {
+  $("toolPanelBody").before($("toolPanelColorsRow"), $("toolPanelStudentsRow"));
 }
 
 // Zusätzliche Fähigkeiten für die Lehrkraft-Teile der Werkzeuge.
-function toolExtras(id) {
+// stand ist die Phase, zu der das Werkzeug gehört (siehe ToolHost).
+function toolExtras(id, stand) {
   return {
-    upload: (file, opts) => uploadToolFile(id, file, opts),
+    upload: (file, opts) => uploadToolFile(id, file, { ...opts, stand }),
     fitTile: (ratio) => fitTileTo(id, ratio),
     tile: () => tileShape(id),
     toggleFull: () => stage.toggleFull(id),
@@ -290,11 +304,12 @@ function tileShape(id) {
 
 // Lädt eine Datei (z. B. ein Bild) für ein Werkzeug hoch. art "download"
 // heißt: Datei zum Herunterladen für die Schüler; name ist ihr Dateiname.
-async function uploadToolFile(id, file, { art = "", name = "" } = {}) {
+async function uploadToolFile(id, file, { art = "", name = "", stand } = {}) {
   const room = encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "");
   const q = new URLSearchParams();
   if (art) q.set("art", art);
   if (name) q.set("name", name);
+  if (stand) q.set("stand", stand);
   const query = q.toString() ? `?${q}` : "";
   const res = await fetch(`/api/rooms/${room}/werkzeuge/${encodeURIComponent(id)}${query}`, {
     method: "POST",
@@ -378,8 +393,15 @@ function sectionBody(item, art) {
   return ab.lastElementChild;
 }
 
+let stand = null; // Kennung der gezeigten Phase
 function render(st) {
+  // Andere Phase oder andere Vorlage: Das offene Werkzeugfenster gehört noch
+  // zur vorigen.
+  const neu = Object.values(st.stands ?? {})[0] ?? null;
+  if (stand !== null && neu !== stand) closePanel();
+  stand = neu;
   lastState = st;
+  vorlagen.update(st);
   $("roomCode").textContent = formatCode(st.room.code);
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
@@ -400,7 +422,7 @@ function render(st) {
 
   const infos = Object.fromEntries((st.available ?? []).map((i) => [i.id, i]));
   const ids = (st.available ?? []).map((i) => i.id);
-  host.sync(ids, st.tools, infos).then(() => {
+  host.sync(ids, st.tools, infos, st.stands).then(() => {
     if (panel.id) showPanelItem(panel.id);
   });
 
@@ -814,7 +836,7 @@ function renderBgPanel() {
 
 function openBgPanel() {
   closePanel();
-  closeTplPanel();
+  vorlagen.close();
   closeSchulePanel();
   const el = $("bgPanel");
   el.hidden = false;
@@ -915,7 +937,7 @@ $("schoolBtn").addEventListener("click", () => {
 function openSchulePanel() {
   closePanel();
   closeBgPanel();
-  closeTplPanel();
+  vorlagen.close();
   const el = $("schulePanel");
   el.hidden = false;
   $("schuleAdresse").value = lastState?.tools?.schulapps?.status?.address || "";
@@ -952,231 +974,18 @@ $("schuleForm").addEventListener("submit", (e) => {
   conn?.action("schulapps", "address", { address: $("schuleAdresse").value });
 });
 
-// ---- Unterrichtsvorlagen ----
-// Den Aufbau einer Tafel (Werkzeuge, Anordnung, Hintergrund, Einstellungen)
-// unter einem Namen speichern und später laden. Nichts von Schülern.
-
-function fmtDate(ms) {
-  return new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
-}
-
-function toolSummary(t) {
-  return t.toolNames.length ? t.toolNames.join(", ") : "keine Werkzeuge auf der Tafel";
-}
-
-// Auswahl beim Anlegen einer neuen Tafel.
-async function loadStartTemplates() {
-  const { vorlagen } = await api("/api/vorlagen");
-  const sel = $("startTemplate");
-  const before = sel.value;
-  sel.replaceChildren(
-    h("option", { value: "" }, "ohne Vorlage (leere Tafel)"),
-    ...vorlagen.map((t) => h("option", { value: String(t.id) }, t.name)),
-  );
-  if (vorlagen.some((t) => String(t.id) === before)) sel.value = before;
-  $("startTemplateRow").hidden = vorlagen.length === 0;
-}
-
-let tplArmed = null; // { id, art, timer }: zweiter Klick bestätigt Laden/Löschen
-function disarmTpl() {
-  if (tplArmed) clearTimeout(tplArmed.timer);
-  tplArmed = null;
-}
-function armed(id, art) {
-  return tplArmed?.id === id && tplArmed.art === art;
-}
-function arm(id, art) {
-  disarmTpl();
-  tplArmed = { id, art, timer: setTimeout(() => { disarmTpl(); renderTplList(); }, 4000) };
-  renderTplList();
-}
-
-let tplCache = [];
-let tplRename = 0; // ID der Vorlage, die gerade umbenannt wird
-async function loadTplList() {
-  const { vorlagen } = await api("/api/vorlagen");
-  tplCache = vorlagen;
-  renderTplList();
-}
-
-function renderTplList() {
-  const boardHasTools = (lastState?.room.shown || []).length > 0;
-  $("tplList").replaceChildren(
-    ...(tplCache.length
-      ? tplCache.map((t) => {
-          if (tplRename === t.id) {
-            const input = h("input", { value: t.name, maxlength: "60", "aria-label": "Neuer Name" });
-            const form = h("form", { class: "row tpl-rename", onsubmit: async (e) => {
-              e.preventDefault();
-              try {
-                await api(`/api/vorlagen/${t.id}/name`, { method: "PUT", body: JSON.stringify({ name: input.value }) });
-                tplRename = 0;
-                await loadTplList();
-              } catch (err) {
-                $("tplError").textContent = err.message;
-              }
-            } },
-              input,
-              h("button", { class: "small primary", type: "submit" }, "OK"),
-              h("button", { class: "small ghost", type: "button", onclick: () => { tplRename = 0; renderTplList(); } }, "Abbrechen"),
-            );
-            queueMicrotask(() => { input.focus(); input.select(); });
-            return h("li", {}, form);
-          }
-          const loadArmed = armed(t.id, "laden");
-          const delArmed = armed(t.id, "loeschen");
-          return h("li", { class: "tpl-item" },
-            h("div", { class: "tpl-info" },
-              h("strong", {}, t.name),
-              h("span", { class: "small-text muted" }, `${toolSummary(t)} · ${fmtDate(t.updated)}`),
-            ),
-            h("div", { class: "tpl-actions" },
-              h("button", {
-                class: `small primary${loadArmed ? " armed" : ""}`, type: "button",
-                title: "Aufbau dieser Vorlage auf die Tafel bringen",
-                onclick: () => (boardHasTools && !loadArmed ? arm(t.id, "laden") : applyTemplate(t)),
-              }, loadArmed ? "Tafel ersetzen?" : "Laden"),
-              h("button", { class: "small ghost", type: "button", title: "Umbenennen",
-                onclick: () => { disarmTpl(); tplRename = t.id; renderTplList(); } }, "Umbenennen"),
-              h("button", { class: "small ghost", type: "button", title: "Als Datei herunterladen, z. B. für einen anderen Server",
-                onclick: () => downloadTemplate(t) }, "Datei"),
-              h("button", { class: `small danger${delArmed ? " armed" : ""}`, type: "button",
-                onclick: () => (delArmed ? deleteTemplate(t) : arm(t.id, "loeschen")) },
-                delArmed ? "Wirklich löschen?" : "Löschen"),
-            ),
-          );
-        })
-      : [h("li", { class: "muted small-text" }, "Noch keine Vorlage gespeichert.")]),
-  );
-}
-
-async function applyTemplate(t) {
-  disarmTpl();
-  $("tplError").textContent = "";
-  try {
-    const { hinweise } = await api(`/api/vorlagen/${t.id}/laden`, {
-      method: "POST", body: JSON.stringify({ room: sessionStorage.getItem(ROOM_KEY) || "" }),
-    });
-    closeTplPanel();
-    alertToast(hinweise.length ? `„${t.name}“ geladen, aber: ${hinweise.join("; ")}` : `Vorlage „${t.name}“ geladen.`);
-  } catch (err) {
-    $("tplError").textContent = err.message;
-    renderTplList();
-  }
-}
-
-async function deleteTemplate(t) {
-  disarmTpl();
-  try {
-    await api(`/api/vorlagen/${t.id}`, { method: "DELETE" });
-  } catch (err) {
-    $("tplError").textContent = err.message;
-  }
-  loadTplList().catch(() => {});
-}
-
-async function downloadTemplate(t) {
-  $("tplError").textContent = "";
-  try {
-    const res = await fetch(`/api/vorlagen/${t.id}/datei`, {
-      headers: { Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}` },
-    });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Herunterladen fehlgeschlagen");
-    const url = URL.createObjectURL(await res.blob());
-    const a = h("a", { href: url, download: `${t.name.replace(/[\\/:*?"<>|]/g, "-")}.dlb-vorlage.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  } catch (err) {
-    $("tplError").textContent = err.message;
-  }
-}
-
-async function saveTemplate(replace) {
-  $("tplError").textContent = "";
-  try {
-    const t = await api("/api/vorlagen", {
-      method: "POST",
-      body: JSON.stringify({ room: sessionStorage.getItem(ROOM_KEY) || "", name: $("tplName").value, replace }),
-    });
-    $("tplReplaceRow").hidden = true;
-    $("tplName").value = "";
-    alertToast(`Vorlage „${t.name}“ gespeichert.`);
-    await loadTplList();
-  } catch (err) {
-    if (/schon eine Vorlage/.test(err.message)) {
-      $("tplReplaceRow").hidden = false;
-      $("tplReplace").focus();
-    } else {
-      $("tplError").textContent = err.message;
-    }
-  }
-}
-$("tplSave").addEventListener("submit", (e) => {
-  e.preventDefault();
-  saveTemplate(false);
-});
-$("tplReplace").addEventListener("click", () => saveTemplate(true));
-$("tplName").addEventListener("input", () => ($("tplReplaceRow").hidden = true));
-
-$("tplFile").addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  e.target.value = "";
-  if (!file) return;
-  $("tplError").textContent = "";
-  try {
-    const res = await fetch("/api/vorlagen/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}` },
-      body: file,
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || "Einlesen fehlgeschlagen");
-    alertToast(`Vorlage „${body.name}“ übernommen.`);
-    await loadTplList();
-  } catch (err) {
-    $("tplError").textContent = err.message;
-  }
-});
-
-function openTplPanel() {
-  closePanel();
-  closeBgPanel();
-  closeSchulePanel();
-  const el = $("tplPanel");
-  el.hidden = false;
-  $("tplButton").setAttribute("aria-expanded", "true");
-  $("tplError").textContent = "";
-  $("tplReplaceRow").hidden = true;
-  tplRename = 0;
-  renderTplList();
-  loadTplList().catch((err) => ($("tplError").textContent = err.message));
-  const a = $("tplButton").getBoundingClientRect();
-  const vw = document.documentElement.clientWidth;
-  if (window.matchMedia("(max-width: 700px)").matches) {
-    el.style.left = "";
-    el.style.top = "";
-    return;
-  }
-  el.style.left = `${Math.round(Math.min(Math.max(8, a.left), vw - el.offsetWidth - 8))}px`;
-  el.style.top = `${Math.round(Math.min(a.bottom + 8, window.innerHeight - el.offsetHeight - 8))}px`;
-}
-
-function closeTplPanel() {
-  $("tplPanel").hidden = true;
-  $("tplButton").setAttribute("aria-expanded", "false");
-  disarmTpl();
-}
-$("tplButton").addEventListener("click", () => ($("tplPanel").hidden ? openTplPanel() : closeTplPanel()));
-document.addEventListener("pointerdown", (e) => {
-  if (!$("tplPanel").hidden && !e.target.closest("#tplPanel, #tplButton")) closeTplPanel();
-}, true);
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("tplPanel").hidden) {
-    closeTplPanel();
-    $("tplButton").focus();
-  }
+// ---- Unterrichtsvorlagen und Unterrichtsverlauf (js/vorlagen.js) ----
+const vorlagen = vorlagenBereich({
+  api,
+  token: () => sessionStorage.getItem(TOKEN_KEY) || "",
+  room: () => sessionStorage.getItem(ROOM_KEY) || "",
+  action: (name, data) => conn?.action("", name, data),
+  toast: (...a) => alertToast(...a),
+  beforeOpen: () => {
+    closePanel();
+    closeBgPanel();
+    closeSchulePanel();
+  },
 });
 
 // ---- Bereich „Klasse“ (Schülerliste): nur auf Klick, schwebt über der Bühne ----
@@ -1227,12 +1036,16 @@ document.addEventListener("keydown", (e) => {
 localStorage.removeItem("dlb-schuelerliste-eingeklappt");
 
 let toastTimer;
-function alertToast(msg) {
+// knopf: { text, onclick } bietet dazu eine Aktion an, z. B. „Rückgängig“.
+function alertToast(msg, knopf) {
   const el = $("error");
-  el.textContent = msg;
+  el.replaceChildren(msg);
+  if (knopf) {
+    el.append(h("button", { type: "button", class: "small", onclick: () => ((el.hidden = true), knopf.onclick()) }, knopf.text));
+  }
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), 4000);
+  toastTimer = setTimeout(() => (el.hidden = true), knopf ? 10000 : 4000);
 }
 
 // ---- Start ----
@@ -1243,6 +1056,6 @@ function start() {
   show("rooms");
   loadRooms().catch(() => {});
   loadDisplays().catch(() => {});
-  loadStartTemplates().catch(() => {});
+  vorlagen.loadStart().catch(() => {});
 }
 start();

@@ -1,0 +1,48 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Abschlussrunde",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "abstimmung",
+      "wortwolke"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "abstimmung": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 1.0
+      },
+      "wortwolke": {
+        "x": 0.5,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 1.0
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "abstimmung": {
+        "question": "Wie gut hast du es verstanden?",
+        "options": [
+          "Gut",
+          "Teilweise",
+          "Ich habe noch Fragen"
+        ]
+      },
+      "wortwolke": {
+        "prompt": "Das nehme ich mit",
+        "limit": 3
+      }
+    }
+  }
+}

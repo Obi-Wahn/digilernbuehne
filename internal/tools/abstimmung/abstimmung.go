@@ -56,8 +56,8 @@ type instance struct {
 
 	students int // Zahl der verbundenen Schüler (nur die Zahl, keine Namen)
 
-	// Vorbereitete Frage aus einer Unterrichtsvorlage: Sie steht nur im
-	// Formular der Lehrkraft, gestartet wird erst im Unterricht.
+	// Vorbereitete Frage aus einer Unterrichtsvorlage oder gerade eingetippt:
+	// Sie steht nur im Formular der Lehrkraft, gestartet wird erst im Unterricht.
 	draftQuestion string
 	draftOptions  []string
 }
@@ -127,6 +127,18 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		in.question, in.options = q, opts
 		in.clearVotes()
 		in.open, in.reveal = true, false
+	case "draft":
+		// Kommt beim Tippen, deshalb ohne Fehlermeldung. Was zu lang ist,
+		// meldet „start“.
+		if len([]rune(p.Question)) > maxQuestionLen || len(p.Options) > 4*maxOptions {
+			return nil
+		}
+		for _, o := range p.Options {
+			if len([]rune(o)) > 4*maxOptionLen {
+				return nil
+			}
+		}
+		in.draftQuestion, in.draftOptions = p.Question, p.Options
 	case "close":
 		if len(in.options) == 0 {
 			return nil
@@ -201,8 +213,8 @@ func (in *instance) View(a tools.Actor) any {
 	case tools.RoleTeacher:
 		v["counts"] = counts
 		v["students"] = in.students
-		if len(in.draftOptions) > 0 {
-			v["draft"] = map[string]any{"question": in.draftQuestion, "options": in.draftOptions}
+		if in.draftQuestion != "" || len(in.draftOptions) > 0 {
+			v["draft"] = map[string]any{"question": in.draftQuestion, "options": append([]string{}, in.draftOptions...)}
 		}
 	case tools.RoleStudent:
 		mine := -1

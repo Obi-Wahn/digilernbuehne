@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"time"
 
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
@@ -44,29 +43,36 @@ func (r *Room) Template() (Template, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ended {
-		return Template{}, errors.New("diese Tafel ist beendet")
+		return Template{}, errEnded
 	}
+	return templateOf(r.tools, r.shown, r.forStudents, &r.layout, &r.bg)
+}
+
+func (b *background) template() TemplateBackground {
+	return TemplateBackground{Color: b.color, Pattern: b.pattern, Motif: b.motif, Scheme: b.scheme}
+}
+
+// templateOf macht aus dem Stand einer Tafel oder Phase eine Vorlage.
+func templateOf(instances map[string]tools.Instance, shown, forStudents []string, l *layout, bg *background) (Template, error) {
 	t := Template{
 		Version:     TemplateVersion,
-		Shown:       slices.Clone(r.shown),
-		ForStudents: slices.Clone(r.forStudents),
-		Grid:        r.layout.grid,
+		Shown:       slices.Clone(shown),
+		ForStudents: slices.Clone(forStudents),
+		Grid:        l.grid,
 		Rects:       map[string]Rect{},
-		Colors:      maps.Clone(r.layout.colors),
-		Background: TemplateBackground{
-			Color: r.bg.color, Pattern: r.bg.pattern, Motif: r.bg.motif, Scheme: r.bg.scheme,
-		},
-		Tools: map[string]json.RawMessage{},
+		Colors:      maps.Clone(l.colors),
+		Background:  bg.template(),
+		Tools:       map[string]json.RawMessage{},
 	}
 	if t.Shown == nil {
 		t.Shown = []string{}
 	}
-	for _, id := range r.shown {
-		if rc, ok := r.layout.rects[id]; ok {
+	for _, id := range shown {
+		if rc, ok := l.rects[id]; ok {
 			t.Rects[id] = rc
 		}
 	}
-	for id, in := range r.tools {
+	for id, in := range instances {
 		tp, ok := in.(tools.Templater)
 		if !ok {
 			continue
@@ -90,21 +96,35 @@ func (r *Room) Template() (Template, error) {
 // Einstellungen aus t (oder ihrem Standard). Werkzeuge ohne Vorlage (z. B.
 // Bilder, Mitteilungen, Meldungen, Gruppen) behalten ihren Stand, damit nichts
 // verloren geht, was die Lehrkraft gerade erst hochgeladen hat. Die
-// verbundenen Geräte bleiben verbunden.
+// verbundenen Geräte bleiben verbunden. Der bisherige Stand lässt sich mit der
+// Raum-Aktion „restore“ zurückholen.
 //
 // Was nicht passt (unbekanntes Werkzeug, ungültige Angabe aus einer
 // fremden Datei), wird übersprungen und in hints gemeldet.
 func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
-	if t.Version < 1 || t.Version > TemplateVersion {
-		return nil, errors.New("diese Vorlage stammt aus einer neueren Version der DigiLernbühne")
+	if err := t.Check(); err != nil {
+		return nil, err
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ended {
-		return nil, errors.New("diese Tafel ist beendet")
+		return nil, errEnded
 	}
-	r.lastActive = time.Now()
+	if r.flow != nil {
+		return nil, errors.New("auf dieser Tafel läuft ein Verlauf, bitte die Vorlage als Phase hinzufügen")
+	}
+	r.touchLocked()
+	s, hints := r.newStandLocked(t)
+	r.rememberLocked()
+	r.activateLocked(s)
+	r.broadcastLocked()
+	return hints, nil
+}
+
+// newStandLocked baut aus der Vorlage t einen frischen Stand.
+func (r *Room) newStandLocked(t Template) (s *stand, hints []string) {
 	t = renameTools(t)
+	s = &stand{id: r.nextID(), tools: map[string]tools.Instance{}}
 
 	// Werkzeuge
 	for _, info := range r.reg.Infos() {
@@ -126,7 +146,7 @@ func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
 				}
 			}
 		}
-		r.tools[info.ID] = in
+		s.tools[info.ID] = in
 	}
 	for id := range t.Tools {
 		if _, ok := r.reg.Get(id); !ok {
@@ -142,12 +162,10 @@ func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
 	if err := bg.setScheme(t.Background.Scheme); err != nil {
 		hints = append(hints, "Farbschema: "+err.Error())
 	}
-	bg.version = r.bg.version + 1
-	r.bg = bg
+	s.bg = bg
 
-	// Anordnung. Seitenverhältnis und Größe der Tafel bleiben.
+	// Anordnung. Seitenverhältnis und Größe der Tafel setzt activateLocked.
 	l := newLayout()
-	l.aspect, l.screen = r.layout.aspect, r.layout.screen
 	if err := l.setGrid(t.Grid); err != nil {
 		hints = append(hints, "Raster: "+err.Error())
 	}
@@ -176,10 +194,8 @@ func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
 			forStudents = append(forStudents, id)
 		}
 	}
-	r.layout, r.shown, r.forStudents = l, shown, forStudents
-
-	r.broadcastLocked()
-	return hints, nil
+	s.layout, s.shown, s.forStudents = l, shown, forStudents
+	return s, hints
 }
 
 // renamedTools führt alte Werkzeug-IDs auf ihre Nachfolger, damit ältere

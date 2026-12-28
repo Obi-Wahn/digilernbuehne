@@ -17,8 +17,9 @@ func (in *instance) Template() any {
 	if len(in.options) > 0 {
 		return vorlage{in.question, in.options}
 	}
-	if len(in.draftOptions) > 0 {
-		return vorlage{in.draftQuestion, in.draftOptions}
+	// Ein halb getippter Entwurf ohne zwei Antworten ergibt keine Vorlage.
+	if opts, err := CleanOptions(in.draftOptions); err == nil {
+		return vorlage{in.draftQuestion, opts}
 	}
 	return nil
 }

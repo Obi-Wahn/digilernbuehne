@@ -1,0 +1,71 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Test oder Klassenarbeit",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "timer",
+      "uhr",
+      "arbeitsform"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.5417,
+        "h": 1.0
+      },
+      "timer": {
+        "x": 0.5417,
+        "y": 0.0,
+        "w": 0.4583,
+        "h": 0.5833
+      },
+      "uhr": {
+        "x": 0.5417,
+        "y": 0.5833,
+        "w": 0.25,
+        "h": 0.4167
+      },
+      "arbeitsform": {
+        "x": 0.7917,
+        "y": 0.5833,
+        "w": 0.2083,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Hinweise",
+        "text": "Name und Datum auf jedes Blatt.\nLies zuerst alle Aufgaben.\nErlaubte Hilfsmittel: …\nBei Fragen leise melden.\nAm Ende alles noch einmal durchsehen.",
+        "students": true,
+        "size": "l",
+        "style": "punkte",
+        "walk": false
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 2700,
+        "style": "kreis",
+        "sound": true
+      },
+      "uhr": {
+        "analog": true
+      },
+      "arbeitsform": {
+        "form": "still",
+        "light": "rot"
+      }
+    }
+  }
+}

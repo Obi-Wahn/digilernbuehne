@@ -1,0 +1,69 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Stationenlernen",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "gruppen",
+      "timer",
+      "links"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "gruppen": {
+        "x": 0.5,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "timer": {
+        "x": 0.0,
+        "y": 0.5833,
+        "w": 0.375,
+        "h": 0.4167
+      },
+      "links": {
+        "x": 0.375,
+        "y": 0.5833,
+        "w": 0.625,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Stationen",
+        "text": "Station 1: …\nStation 2: …\nStation 3: …\nStation 4: …",
+        "students": true,
+        "size": "l",
+        "style": "punkte",
+        "walk": false
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 600,
+        "style": "kreis",
+        "sound": true
+      },
+      "links": {
+        "links": [],
+        "style": "liste",
+        "focus": -1
+      }
+    }
+  }
+}

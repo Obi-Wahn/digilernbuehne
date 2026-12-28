@@ -283,5 +283,9 @@ export function mount(el, role, ctx) {
       position.textContent = n ? `Schritt ${v.current + 1} von ${n}` : "";
       renderSteps(list, v, go);
     },
+    // Beim Wechsel der Phase geht Getipptes nicht verloren.
+    destroy() {
+      if (dirty) send();
+    },
   };
 }
