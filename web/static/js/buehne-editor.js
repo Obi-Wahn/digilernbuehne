@@ -194,18 +194,24 @@ export class StageEditor {
 
   makeItem(id) {
     const handle = h("div", { class: "stage-resize", title: "Größe ändern" });
+    let pressed = false; // hat der Druck auf dem sichtbaren ✕ begonnen?
     const remove = h("button", {
       type: "button",
       class: "stage-remove",
       title: "Von der Tafel nehmen",
       onclick: (e) => {
         e.stopPropagation();
+        // Das ✕ erscheint erst beim Antippen der Kachel; dieses erste
+        // Antippen darf es nicht gleich auslösen (detail 0 = Tastatur).
+        if (e.detail > 0 && !pressed) return;
+        pressed = false;
         this.send("hide", { tool: id });
       },
     }, "✕");
     const el = h("div", { class: "stage-item", "data-tool": id, tabindex: "0", role: "button" }, h("span", { class: "stage-label" }), remove, handle);
     el.addEventListener("pointerdown", (e) => {
-      if (e.target === remove) return;
+      pressed = e.target === remove;
+      if (pressed) return;
       this.startDrag(e, id, e.target === handle ? "resize" : "move", el);
     });
     el.addEventListener("dblclick", () => this.toggleFull(id));

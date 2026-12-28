@@ -363,7 +363,8 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .klasse-name { flex: 1 1 5rem; min-width: 5rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .klasse-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .25rem; align-items: center; margin-left: auto; }
 .klasse-gruppe { font-size: .75rem; font-weight: 700; padding: .05rem .4rem; border-radius: 6px; background: var(--g); color: #fff; }
-.klasse-mail { white-space: nowrap; font-size: .78rem; }
+.klasse-mail { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; font-size: .78rem; }
+.klasse-mail .symbol { width: 1.2rem; height: 1.2rem; flex: none; }
 /* Schmale Fenster: der Bereich nimmt die ganze Breite statt links abgeschnitten zu werden. */
 @media (max-width: 40rem) {
   .students-panel.klasse { position: fixed; left: .5rem; right: .5rem; top: 4.5rem; width: auto; max-height: calc(100vh - 5.5rem); }
@@ -411,8 +412,12 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 }
 .stage-item:hover, .stage-item:focus-visible, .stage-item.dragging { border-color: var(--accent); background: rgba(31, 111, 235, .12); outline: none; }
 .stage-item.dragging { cursor: grabbing; }
+/* Name und ✕ erst beim Zeigen, Antippen oder per Tastatur: dauerhaft lägen
+   sie auf dem Inhalt der Kachel. Der Name steht unten, weil oben meist die
+   Überschrift steht. */
+.stage-item:not(:hover, :focus-within, .selected, .dragging) > :is(.stage-label, .stage-remove) { visibility: hidden; }
 .stage-label {
-  position: absolute; left: 4px; top: 4px; max-width: calc(100% - 40px);
+  position: absolute; left: 4px; bottom: 4px; max-width: calc(100% - 40px);
   font-size: .75rem; line-height: 1.2; padding: .1rem .4rem; border-radius: 6px;
   background: rgba(15, 23, 32, .8); color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }

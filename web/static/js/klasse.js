@@ -10,6 +10,7 @@
 //   - Zufallsauswahl: Namen ziehen, „dran“ am Namen.
 //   - Gruppen: Gruppennummer am Namen.
 import { h } from "/js/client.js";
+import { symbol } from "/js/symbole.js";
 import { groupColor } from "/tools/gruppen.js";
 
 const MAX = 300;
@@ -82,7 +83,7 @@ export function klasse(el, tools) {
     return true;
   }
 
-  const rows = new Map(); // clientId -> {li, name, badges, mail, form, input}
+  const rows = new Map(); // clientId -> {li, name, badges, mail, mailText, form, input}
   let offen = null; // clientId, an den gerade geschrieben wird
 
   function row(s) {
@@ -90,7 +91,8 @@ export function klasse(el, tools) {
     if (r) return r;
     const name = h("span", { class: "klasse-name" });
     const badges = h("span", { class: "klasse-badges" });
-    const mail = h("button", { type: "button", class: "small ghost klasse-mail" });
+    const mailText = h("span");
+    const mail = h("button", { type: "button", class: "small ghost klasse-mail" }, symbol("brief"), mailText);
     const input = h("input", { type: "text", maxlength: String(MAX), "aria-label": `Mitteilung an ${s.name}` });
     const form = h("form", { class: "klasse-schreiben einzeln", hidden: true },
       input, h("button", { class: "primary small", type: "submit" }, "Senden"));
@@ -116,7 +118,7 @@ export function klasse(el, tools) {
         mail.focus();
       }
     });
-    r = { li, name, badges, mail, form, input };
+    r = { li, name, badges, mail, mailText, form, input };
     rows.set(s.clientId, r);
     return r;
   }
@@ -184,7 +186,7 @@ export function klasse(el, tools) {
       }
       r.badges.replaceChildren(...parts);
       const priv = msgs.find((x) => x.to === s.clientId);
-      r.mail.textContent = priv ? (priv.readBy.length ? "✉ gelesen" : "✉ ungelesen") : "✉ schreiben";
+      r.mailText.textContent = priv ? (priv.readBy.length ? "gelesen" : "ungelesen") : "schreiben";
       r.mail.title = `${s.name} eine Mitteilung schreiben`;
       r.mail.setAttribute("aria-expanded", String(offen === s.clientId));
       r.form.hidden = offen !== s.clientId;
