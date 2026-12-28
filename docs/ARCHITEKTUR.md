@@ -35,6 +35,7 @@
 | `internal/store` | SQLite mit einfachen Migrationen |
 | `web/static` | Seiten, CSS, gemeinsame JS-Helfer |
 | `web/static/tools/<id>.js` | Browser-Teil eines Werkzeugs |
+| `browsertests` | Browser-Tests mit Playwright (nur hier npm, nicht Teil des Programms) |
 
 ## Räume und Rollen
 
