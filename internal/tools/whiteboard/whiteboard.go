@@ -383,10 +383,11 @@ func (in *instance) addPoints(pg *page, p payload) (map[string]any, error) {
 	if p.From < 0 || p.From > have {
 		return nil, errors.New("ungültige Punkte")
 	}
-	pts := p.Pts[(have-p.From)*3:]
-	if len(pts) == 0 {
-		return nil, nil
+	known := (have - p.From) * 3
+	if known >= len(p.Pts) {
+		return nil, nil // alles schon bekannt, z. B. verspätet geschickt
 	}
+	pts := p.Pts[known:]
 	if have+len(pts)/3 > maxStrokePoints || in.points+len(pts)/3 > maxPoints {
 		return nil, errFull
 	}

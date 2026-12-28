@@ -9,6 +9,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"runtime"
 
 	_ "modernc.org/sqlite" // reiner Go-Treiber, kein cgo: läuft auch auf dem Pi
 )
@@ -36,8 +40,18 @@ var migrations = []string{
 	)`,
 }
 
-// Open öffnet (oder erstellt) die Datenbank unter path.
+// Open öffnet (oder erstellt) die Datenbank unter path. Nur der Benutzer,
+// unter dem der Server läuft, darf die Dateien lesen und schreiben.
 func Open(path string) (*Store, error) {
+	// SQLite legt neue Dateien für alle lesbar an, deshalb entsteht die leere
+	// Datei hier. Die Begleitdateien (-wal, -shm) übernehmen ihre Rechte.
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+	if err == nil {
+		err = f.Close()
+	}
+	if err != nil && !errors.Is(err, fs.ErrExist) {
+		return nil, fmt.Errorf("Datenbank anlegen: %w", err)
+	}
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
 	if err != nil {
 		return nil, err
@@ -48,7 +62,31 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("Datenbank vorbereiten: %w", err)
 	}
+	protect(path)
 	return s, nil
+}
+
+// protect nimmt anderen Benutzern des Rechners den Zugriff auf eine schon
+// vorhandene Datenbank, z. B. aus einer älteren Version. Gelingt das nicht
+// (etwa weil die Datei einem anderen Benutzer gehört), läuft der Server mit
+// einer Warnung weiter. Windows kennt diese Rechte nicht, dort gelten die
+// des Ordners.
+func protect(path string) {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		fi, err := os.Stat(p)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err == nil && fi.Mode().Perm()&0o077 != 0 {
+			err = os.Chmod(p, 0o600)
+		}
+		if err != nil {
+			log.Printf("Warnung: Zugriffsrechte der Datenbank nicht eingeschränkt: %v", err)
+		}
+	}
 }
 
 func (s *Store) migrate() error {

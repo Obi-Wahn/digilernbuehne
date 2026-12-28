@@ -211,7 +211,9 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
 
 - Es werden keine externen Ressourcen geladen. Die Content-Security-Policy erlaubt nur den eigenen Server.
 - Der QR-Code wird auf dem Server erzeugt.
-- SQLite enthält derzeit nur den PIN-Hash und die Adresse der Zentrale. Schülerdaten liegen ausschließlich im RAM.
+- SQLite enthält den PIN-Hash, die Adresse der Zentrale und die Unterrichtsvorlagen (Aufbau der Tafel ohne Schülerdaten, für alle Lehrkräfte mit der PIN sichtbar). Schülerdaten liegen ausschließlich im RAM.
+- Die Datenbankdateien darf unter Linux und macOS nur der Benutzer lesen, unter dem der Server läuft (`0600`, `store.Open` stellt das bei jedem Start sicher). Unter Windows gelten die Rechte des Ordners.
+- Nach dem Verlassen der Tafel bleibt im RAM, was Mehrfach-Eingaben verhindert: bei der Abstimmung die zufällige Kennung der Geräte, die schon abgestimmt haben (ohne ihre Antwort), bei der Wortwolke Prüfwerte (SHA-256) aus Kennung und Wort. Beides verschwindet mit einer neuen Runde oder mit „Tafel beenden“.
 - Gespeichert wird später nur, was die Lehrkraft ausdrücklich will (z. B. Sitzpläne), und nach Möglichkeit mit Kürzeln.
 
 ## Nächste Schritte

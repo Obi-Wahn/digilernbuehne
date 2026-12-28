@@ -61,6 +61,26 @@ func TestDrawAndPoints(t *testing.T) {
 	}
 }
 
+// Eine verspätete Nachricht kann vor dem Ende des Strichs aufhören. Früher
+// brach daran die Verbindung der Lehrkraft ab.
+func TestPointsOnlyKnown(t *testing.T) {
+	in := Tool{}.New().(*instance)
+	stream(t, in, teacher, "begin", `{"id":"a","kind":"stift","color":"rot","size":40,"pts":[10,20,50,30,40,60,50,60,70]}`)
+	for _, d := range []string{
+		`{"id":"a","from":0,"pts":[10,20,50]}`,
+		`{"id":"a","from":1,"pts":[30,40,60,50,60,70]}`,
+		`{"id":"a","from":0,"pts":[]}`,
+		`{"id":"a","from":0}`,
+	} {
+		if out := stream(t, in, teacher, "points", d); out.All != nil {
+			t.Errorf("%s: weitergereicht: %v", d, out.All)
+		}
+	}
+	if n := in.cur().strokes[0].count(); n != 3 || in.points != 3 {
+		t.Fatalf("Punkte %d, gezählt %d", n, in.points)
+	}
+}
+
 func TestInvalidStrokes(t *testing.T) {
 	in := Tool{}.New().(*instance)
 	for _, d := range []string{
