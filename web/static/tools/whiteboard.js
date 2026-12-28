@@ -969,8 +969,6 @@ const ICONS = {
   leereSeite: ["M19 11V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h6", "M14 3v5h5", "M18 14.5v7M14.5 18h7"],
   einfuegen: ["M19 20V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1z", "M14 3v5h5", "M5 18l4-4.5 3.5 3.5 2-2 4.5 4", "M9 8.5v.01"],
   schueler: ["M3 4h18v13H3z", "M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "M8 17a4 4 0 0 1 8 0", "M8 21h8"],
-  // Papierkorb.
-  loeschen: ["M4 6.5h16", "M9 6.5V4h6v2.5", "M6 6.5l1 14h10l1-14", "M10 10.5v6M14 10.5v6"],
   // Zahnrad: acht Zacken und ein Loch in der Mitte.
   zurueck: ["M14.5 6l-6 6 6 6"],
   weiter: ["M9.5 6l6 6-6 6"],
