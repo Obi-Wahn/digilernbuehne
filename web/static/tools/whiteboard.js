@@ -978,9 +978,10 @@ const ICONS = {
   zu: ["M6 6l12 12", "M18 6L6 18"],
   speichern: ["M12 4v11", "M7.5 10.5L12 15l4.5-4.5", "M4.5 16.5v2.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-2.5"],
   tafel: ["M3 5h18v12H3z", "M7 9l-2 2 2 2", "M17 9l2 2-2 2", "M9 21h6M12 17v4"],
-  // Blatt mit Plus, Blatt mit Bild, Bildschirm mit Person.
+  // Blatt mit Plus, Rahmen mit Bild, Blatt mit Kreuz, Bildschirm mit Person.
   leereSeite: ["M19 11V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h6", "M14 3v5h5", "M18 14.5v7M14.5 18h7"],
-  einfuegen: ["M19 20V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1z", "M14 3v5h5", "M5 18l4-4.5 3.5 3.5 2-2 4.5 4", "M9 8.5v.01"],
+  einfuegen: ["M3 5h18v14H3z", "M3 16.5l5-5 4.5 4.5 3-3 5.5 5", "M15 9.2a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0"],
+  seiteLoeschen: ["M19 11V8l-5-5H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h6", "M14 3v5h5", "M15.5 15.5l5 5M20.5 15.5l-5 5"],
   schueler: ["M3 4h18v13H3z", "M12 7a2 2 0 1 0 0 4a2 2 0 1 0 0-4z", "M8 17a4 4 0 0 1 8 0", "M8 21h8"],
   // Zahnrad: acht Zacken und ein Loch in der Mitte.
   zurueck: ["M14.5 6l-6 6 6 6"],
@@ -1070,24 +1071,32 @@ function teacherView(el, ctx) {
   const pageNr = h("span", { class: "wb-seitenzahl", "aria-live": "polite" });
   const pageNav = h("div", { class: "wb-gruppe wb-seiten", hidden: true }, prevBtn, pageNr, nextBtn);
   // Schnellknöpfe, nur beim Groß-Zeichnen: was man mitten im Schreiben
-  // braucht, ohne das Menü zu öffnen. Dort stehen sie zusätzlich.
-  const quickBtn = (sym, label, title, onclick) =>
-    h("button", { type: "button", class: "wb-knopf", title, "aria-label": label, onclick }, icon(ICONS[sym]), h("span", { class: "wb-schnell-text" }, label));
-  const quickFill = quickBtn("tafel", "Tafel füllen", "", () => ctx.toggleFull?.());
-  quickFill.classList.add("wb-schnell-fuellen");
-  const quickPage = quickBtn("leereSeite", "Leere Seite", "Leere Seite hinter dieser einfügen", () => ctx.action("addPage"));
-  const quickImport = quickBtn("einfuegen", "PDF oder Bild", "PDF oder Bild einfügen", () => {
+  // braucht, ohne das Menü zu öffnen. Dort stehen sie zusätzlich. Jeder
+  // trägt eine kurze Beschriftung unter dem Symbol: Auf Tablets gibt es
+  // keine Tooltips, und die Symbole allein werden leicht verwechselt.
+  const quickBtn = (sym, label, short, title, onclick) =>
+    h("button", { type: "button", class: "wb-knopf wb-beschriftet", title, "aria-label": label, onclick }, icon(ICONS[sym]), h("span", { class: "wb-schnell-text" }, short));
+  const quickFill = quickBtn("tafel", "Tafel füllen", "Tafel füllen", "", () => ctx.toggleFull?.());
+  const quickPage = quickBtn("leereSeite", "Neue Seite", "Neue Seite", "Leere Seite hinter dieser einfügen", () => ctx.action("addPage"));
+  const quickRemove = quickBtn("seiteLoeschen", "Seite löschen", "Seite löschen", "Diese Seite löschen", removePage);
+  quickRemove.classList.add("danger");
+  // Alles zu Seiten steht beim Blättern, getrennt vom Einfügen.
+  const quickPages = h("div", { class: "wb-gruppe wb-schnell" }, quickPage, quickRemove);
+  const quickImport = quickBtn("einfuegen", "PDF oder Bild", "PDF/Bild", "PDF oder Bild einfügen", () => {
     closeAfterImport = true;
     fileInput.click();
   });
-  const quickStudents = quickBtn("schueler", "Bei Schülern groß", "Bei allen Schülern groß zeigen", () => ctx.action("big", { on: !view?.big }));
-  const quick = h("div", { class: "wb-gruppe wb-schnell" }, quickFill, quickPage, quickImport, quickStudents);
+  const quickStudents = quickBtn("schueler", "Bei Schülern groß", "Schüler groß", "Bei allen Schülern groß zeigen", () => ctx.action("big", { on: !view?.big }));
+  const quick = h("div", { class: "wb-gruppe wb-schnell" }, quickImport, quickFill, quickStudents);
+  // Steht neben „Rückgängig“, weil ein Tipp darauf alles zurückholt.
+  const quickClear = quickBtn("loeschen", "Alles löschen", "Alles löschen", "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", () => act("clear"));
+  quickClear.classList.add("danger", "wb-schnell-loeschen");
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu),
     colorGroup,
     sizeGroup,
-    h("div", { class: "wb-gruppe" }, undo, redo),
-    pageNav,
+    h("div", { class: "wb-gruppe" }, undo, redo, quickClear),
+    h("div", { class: "wb-gruppe" }, pageNav, quickPages),
     h("div", { class: "wb-gruppe wb-rechts" }, quick, menuBtn, bigBtn),
   );
 
@@ -1112,7 +1121,7 @@ function teacherView(el, ctx) {
   const fileInput = h("input", { type: "file", accept: [...IMAGE_TYPES, "application/pdf", ".pdf"].join(","), multiple: true, hidden: true });
   const importBtn = h("button", { type: "button", class: "small primary", title: "Seiten eines PDFs (z. B. aus GoodNotes exportiert) oder Bilder einfügen: frei verschiebbar oder als feste Seite zum Beschriften", onclick: () => ((closeAfterImport = false), fileInput.click()) }, "PDF oder Bild einfügen");
   const addPageBtn = h("button", { type: "button", class: "small", title: "Leere Seite hinter dieser einfügen", onclick: () => ctx.action("addPage") }, "Leere Seite");
-  const removePageBtn = h("button", { type: "button", class: "small danger", onclick: removePage }, "Seite entfernen");
+  const removePageBtn = h("button", { type: "button", class: "small danger", onclick: removePage }, "Seite löschen");
   const pdfName = h("p", { class: "small-text wb-pdf-name" });
   const pdfPages = h("input", { class: "wb-pdf-seiten", placeholder: "alle", "aria-label": "Seiten, z. B. 1-3, 5" });
   const asPicture = h("button", { type: "button", class: "small primary", title: "Liegt auf dieser Seite. Mit „Markieren“ lässt es sich verschieben, in der Größe ändern und löschen.", onclick: () => insertPicked(true) }, "Frei verschiebbar");
@@ -1333,7 +1342,7 @@ function teacherView(el, ctx) {
   // --- Groß zeichnen: Fläche füllt den Bildschirm ---
   let big = false;
   const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard groß" });
-  const doneBtn = h("button", { type: "button", class: "wb-knopf primary", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", {}, "Fertig"));
+  const doneBtn = h("button", { type: "button", class: "wb-knopf primary wb-fertig", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", { class: "wb-fertig-text" }, "Fertig"));
   function layoutBig() {
     const barH = bar.getBoundingClientRect().height + 16;
     const aw = window.innerWidth - 16;
@@ -1808,10 +1817,17 @@ function teacherView(el, ctx) {
   }
 
   // Entfernen braucht einen zweiten Tipp (lässt sich nicht rückgängig machen).
+  // Eine ganz leere Seite geht sofort weg, da ist nichts zu verlieren.
   let removeArmed = 0;
+  let armedPage = "";
   function removePage() {
-    if (!removeArmed) {
-      removePageBtn.textContent = "Wirklich entfernen?";
+    const empty = view?.count > 1 && !view.bg && !surface.byId.size;
+    if (!removeArmed && !empty) {
+      armedPage = surface.page;
+      quickRemove.classList.add("armed");
+      quickRemove.querySelector(".wb-schnell-text").textContent = "Wirklich?";
+      quickRemove.setAttribute("aria-label", "Seite wirklich löschen?");
+      removePageBtn.textContent = "Wirklich löschen?";
       removeArmed = setTimeout(disarmRemove, 3000);
       return;
     }
@@ -1821,7 +1837,10 @@ function teacherView(el, ctx) {
   function disarmRemove() {
     clearTimeout(removeArmed);
     removeArmed = 0;
-    removePageBtn.textContent = view?.count > 1 || view?.bg ? "Seite entfernen" : "Seite leeren";
+    quickRemove.classList.remove("armed");
+    quickRemove.querySelector(".wb-schnell-text").textContent = "Seite löschen";
+    quickRemove.setAttribute("aria-label", "Seite löschen");
+    removePageBtn.textContent = view?.count > 1 || view?.bg ? "Seite löschen" : "Seite leeren";
   }
 
   function say(msg, error = false) {
@@ -2063,7 +2082,9 @@ function teacherView(el, ctx) {
       nextBtn.disabled = (v.index || 0) >= count - 1;
       addPageBtn.disabled = quickPage.disabled = count >= (v.maxPages || 30);
       colorGroup.classList.toggle("wb-auf-seite", !!v.bg);
-      if (!removeArmed) disarmRemove();
+      quickRemove.hidden = count < 2 && !v.bg;
+      // Nach dem Umblättern gilt die Rückfrage nicht mehr.
+      if (!removeArmed || v.page !== armedPage) disarmRemove();
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
       requestAnimationFrame(fitShape);
     },
