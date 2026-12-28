@@ -18,7 +18,8 @@
 // o. ä. exportiert), auf der die Lehrkraft weiterschreibt. PDFs wandelt die
 // Lehrkraft-Ansicht vorher mit PDF.js in Seitenbilder um (wie beim Bild).
 // Der Hintergrund liegt oben links und ist Width Einheiten breit, damit
-// Striche und Seite auf allen Geräten zueinander passen.
+// Striche und Seite auf allen Geräten zueinander passen. Alternativ liegen
+// Bilder und PDF-Seiten verschiebbar auf der Seite (siehe bilder.go).
 //
 // Alles liegt nur im Arbeitsspeicher. Schüler zeichnen nicht mit und
 // hinterlassen keine Daten. Metadaten der Bilder werden beim Hochladen
@@ -55,7 +56,7 @@ const (
 	maxPages = 30
 	// maxImage ist die größte Hintergrund-Datei in Bytes.
 	maxImage = 10 << 20
-	// maxImages begrenzt den Speicher aller Hintergründe.
+	// maxImages begrenzt den Speicher aller Hintergründe und Bilder.
 	maxImages = 60 << 20
 )
 
@@ -125,6 +126,12 @@ type Stroke struct {
 	// Breite bleibt gleich (Druck des ersten Punkts). Ein späterer Punkt mit
 	// Druck 0 setzt neu an, ohne Linie vom Punkt davor.
 	Straight bool `json:"straight,omitempty"`
+
+	// Nur bei verschiebbaren Bildern (Art „bild“, siehe bilder.go): Name der
+	// Datei zum Abruf, die Datei selbst und Höhe/Breite.
+	Image string `json:"image,omitempty"`
+	pic   *picture
+	ratio float64
 }
 
 func (s *Stroke) count() int { return len(s.Pts) / 3 }
@@ -152,10 +159,11 @@ type entry struct {
 	moves []move
 }
 
-// move verschiebt einen Strich; die Lage ist die seines ersten Punkts.
+// move verschiebt einen Strich; die Lage ist die seines ersten Punkts, bei
+// Bildern dazu die Breite (sonst 0).
 type move struct {
 	id       string
-	from, to [2]int
+	from, to [3]int
 }
 
 // position ist die Lage eines Strichs in einer Nachricht.
@@ -163,6 +171,10 @@ type position struct {
 	ID string `json:"id"`
 	X  int    `json:"x"`
 	Y  int    `json:"y"`
+	// Nur bei Bildern: Breite (0 = bleibt) und Höhe. Die Höhe folgt immer
+	// der Breite; Angaben vom Browser zählen nicht.
+	W int `json:"w,omitempty"`
+	H int `json:"h,omitempty"`
 }
 
 // background ist der Hintergrund einer Seite.
@@ -194,10 +206,11 @@ type instance struct {
 	current int // Stelle der gezeigten Seite
 	points  int // Punkte aller Striche auf allen Seiten
 	paper   string
-	surface string  // Grundfarbe der Fläche (siehe surfaces)
-	aspect  float64 // Breite/Höhe der Kachel, damit schmale Schülergeräte die Form kennen
-	big     bool    // auf Schülergeräten bildschirmfüllend zeigen
-	save    bool    // Schüler dürfen das Whiteboard als Bild speichern
+	surface string   // Grundfarbe der Fläche (siehe surfaces)
+	aspect  float64  // Breite/Höhe der Kachel, damit schmale Schülergeräte die Form kennen
+	big     bool     // auf Schülergeräten bildschirmfüllend zeigen
+	save    bool     // Schüler dürfen das Whiteboard als Bild speichern
+	pending *picture // hochgeladen, aber noch nicht auf einer Seite
 }
 
 type payload struct {
@@ -221,6 +234,8 @@ type payload struct {
 	Items []position `json:"items"`
 	Group string     `json:"group"`
 	Live  bool       `json:"live"`
+
+	Ref string `json:"ref"` // Kennung eines hochgeladenen Bildes
 }
 
 func parse(data json.RawMessage) (payload, error) {
@@ -239,7 +254,7 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 	case "sync":
 		// Alle dürfen den aktuellen Stand holen, die das Werkzeug sehen.
 		return tools.Live{Sender: in.all()}, true, nil
-	case "begin", "points", "shape", "end", "erase", "move", "undo", "redo", "clear":
+	case "begin", "points", "shape", "end", "image", "erase", "move", "undo", "redo", "clear":
 	default:
 		return tools.Live{}, false, nil
 	}
@@ -266,6 +281,8 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 		if idPattern.MatchString(p.ID) {
 			out = map[string]any{"op": "end", "id": p.ID}
 		}
+	case "image":
+		out, err = in.place(pg, p)
 	case "erase":
 		out = in.erase(pg, p.IDs)
 	case "move":
@@ -353,6 +370,9 @@ func (in *instance) addPoints(pg *page, p payload) (map[string]any, error) {
 		return nil, err
 	}
 	s := pg.strokes[i]
+	if s.pic != nil {
+		return nil, errors.New("ungültige Punkte")
+	}
 	have := s.count()
 	if p.From < 0 || p.From > have {
 		return nil, errors.New("ungültige Punkte")
@@ -384,6 +404,9 @@ func (in *instance) shape(pg *page, p payload) (map[string]any, error) {
 		return nil, err
 	}
 	s := pg.strokes[i]
+	if s.pic != nil {
+		return nil, errors.New("ungültige Form")
+	}
 	if len(p.Pts)/3 > maxStrokePoints || in.points-s.count()+len(p.Pts)/3 > maxPoints {
 		return nil, errFull
 	}
@@ -438,12 +461,24 @@ func (in *instance) erase(pg *page, list []string) map[string]any {
 	return map[string]any{"op": "remove", "ids": ids(gone)}
 }
 
-// position liefert die Lage des Strichs (seinen ersten Punkt).
-func (s *Stroke) position() [2]int { return [2]int{s.Pts[0], s.Pts[1]} }
+// position liefert die Lage des Strichs: seinen ersten Punkt und bei Bildern
+// die Breite.
+func (s *Stroke) position() [3]int { return [3]int{s.Pts[0], s.Pts[1], s.width()} }
+
+// place ist die Lage des Strichs für eine Nachricht.
+func (s *Stroke) place() position {
+	p := position{ID: s.ID, X: s.Pts[0], Y: s.Pts[1], W: s.width()}
+	if p.W > 0 {
+		p.H = s.Pts[4] - s.Pts[1]
+	}
+	return p
+}
 
 // moveTo verschiebt den Strich so, dass sein erster Punkt bei to liegt. Er
 // bleibt dabei ganz innerhalb der erlaubten Koordinaten und behält seine Form.
-func (s *Stroke) moveTo(to [2]int) {
+// Bilder bekommen dabei die Breite to[2].
+func (s *Stroke) moveTo(to [3]int) {
+	s.resize(to[2])
 	for axis := range 2 {
 		lo, hi := s.Pts[axis], s.Pts[axis]
 		for i := axis; i < len(s.Pts); i += 3 {
@@ -493,7 +528,7 @@ func (in *instance) move(pg *page, p payload) map[string]any {
 			e = &pg.undo[len(pg.undo)-1]
 		}
 		from := s.position()
-		s.moveTo([2]int{it.X, it.Y})
+		s.moveTo([3]int{it.X, it.Y, it.W})
 		to := s.position()
 		if i, ok := known[s.ID]; ok {
 			e.moves[i].to = to
@@ -501,7 +536,7 @@ func (in *instance) move(pg *page, p payload) map[string]any {
 			known[s.ID] = len(e.moves)
 			e.moves = append(e.moves, move{s.ID, from, to})
 		}
-		out = append(out, position{s.ID, to[0], to[1]})
+		out = append(out, s.place())
 	}
 	if len(out) == 0 {
 		return nil
@@ -531,8 +566,7 @@ func (in *instance) stepMove(pg *page, e entry, back bool) map[string]any {
 		} else {
 			s.moveTo(m.to)
 		}
-		at := s.position()
-		out = append(out, position{s.ID, at[0], at[1]})
+		out = append(out, s.place())
 	}
 	if len(out) == 0 {
 		return nil
@@ -627,10 +661,11 @@ func (in *instance) imageBytes() int {
 			n += len(pg.bg.data)
 		}
 	}
+	in.pictures(func(p *picture) { n += len(p.data) })
 	return n
 }
 
-// Size liefert den Speicher aller Hintergründe (für die Speichergrenzen).
+// Size liefert den Speicher aller Hintergründe und Bilder (für die Speichergrenzen).
 func (in *instance) Size() int { return in.imageBytes() }
 
 // empty meldet eine Seite ohne Hintergrund und ohne Striche.
@@ -638,13 +673,17 @@ func (pg *page) empty() bool { return pg.bg == nil && len(pg.strokes) == 0 }
 
 // Upload legt ein Bild (z. B. eine PDF-Seite) als neue Seite mit
 // Hintergrund hinten an und zeigt sie. Ist das Whiteboard noch ganz leer,
-// ersetzt es die leere Seite.
+// ersetzt es die leere Seite. Verschiebbare Bilder (KindElement) nimmt
+// uploadPicture an.
 func (in *instance) Upload(u tools.Upload) error {
-	if u.Kind != tools.KindDefault {
+	if u.Kind != tools.KindDefault && u.Kind != tools.KindElement {
 		return errors.New("das Whiteboard nimmt nur Bilder an")
 	}
 	if len(u.Data) > maxImage {
 		return fmt.Errorf("das Bild ist zu groß (höchstens %d MB)", maxImage>>20)
+	}
+	if u.Kind == tools.KindElement {
+		return in.uploadPicture(u)
 	}
 	onlyEmpty := len(in.pages) == 1 && in.pages[0].empty()
 	if !onlyEmpty && len(in.pages) >= maxPages {
@@ -653,6 +692,9 @@ func (in *instance) Upload(u tools.Upload) error {
 	clean, mime, err := bilddatei.Clean(u.Data)
 	if err != nil {
 		return err
+	}
+	if in.imageBytes()+len(clean) > maxImages {
+		in.Trim()
 	}
 	if in.imageBytes()+len(clean) > maxImages {
 		return fmt.Errorf("zusammen sind höchstens %d MB Seitenbilder möglich, bitte erst eine Seite entfernen", maxImages>>20)
@@ -669,14 +711,20 @@ func (in *instance) Upload(u tools.Upload) error {
 	return nil
 }
 
-// File liefert den Hintergrund einer Seite anhand seiner ID.
+// File liefert den Hintergrund einer Seite oder ein Bild anhand seiner ID.
 func (in *instance) File(name string) (tools.File, bool) {
 	for _, pg := range in.pages {
 		if pg.bg != nil && pg.bg.id == name {
 			return tools.File{Data: pg.bg.data, Mime: pg.bg.mime}, true
 		}
 	}
-	return tools.File{}, false
+	var f tools.File
+	in.pictures(func(p *picture) {
+		if p.id == name {
+			f = tools.File{Data: p.data, Mime: p.mime}
+		}
+	})
+	return f, f.Data != nil
 }
 
 // removePage nimmt eine Seite heraus. Die letzte Seite wird stattdessen
@@ -786,6 +834,7 @@ func (in *instance) View(a tools.Actor) any {
 		}
 		v["pages"] = list
 		v["maxPages"] = maxPages
+		v["maxPictures"] = maxPictures
 	}
 	return v
 }

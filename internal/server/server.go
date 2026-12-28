@@ -378,7 +378,7 @@ func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	up := tools.Upload{Data: data, Name: q.Get("name"), Kind: q.Get("art")}
-	if up.Kind != tools.KindDefault && up.Kind != tools.KindDownload {
+	if up.Kind != tools.KindDefault && up.Kind != tools.KindDownload && up.Kind != tools.KindElement {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unbekannte Art der Datei"})
 		return
 	}

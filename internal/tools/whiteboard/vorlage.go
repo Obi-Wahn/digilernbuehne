@@ -19,11 +19,16 @@ type vorlage struct {
 // Template liefert Papier und Striche der gezeigten Seite (nur Zeichnungen
 // der Lehrkraft; Schüler zeichnen hier nicht). Seiten mit Hintergrund (z. B.
 // aus einem PDF) kommen nicht in die Vorlage, weil Vorlagen keine Bilder
-// speichern; Striche ohne ihre Seite ergäben keinen Sinn.
+// speichern; Striche ohne ihre Seite ergäben keinen Sinn. Aus demselben
+// Grund fehlen verschiebbare Bilder, die Striche daneben bleiben aber.
 func (in *instance) Template() any {
 	v := vorlage{Paper: in.paper, Surface: in.surface, Big: in.big, NoSave: !in.save}
 	if pg := in.cur(); pg.bg == nil {
-		v.Strokes = pg.strokes
+		for _, s := range pg.strokes {
+			if s.pic == nil {
+				v.Strokes = append(v.Strokes, s)
+			}
+		}
 	}
 	return v
 }

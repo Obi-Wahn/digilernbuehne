@@ -9,6 +9,8 @@ import { joined } from "/js/formen.js";
 const SHARE = 0.5;
 // Abstand der Proben entlang eines Strichs, in Einheiten.
 const STEP = 100;
+// Bilder: so viele Proben je Richtung, um die umkreiste Fläche zu schätzen.
+const GRID = 8;
 
 /**
  * Striche, die überwiegend in der Schlinge liegen. loop sind Punkte [x, y];
@@ -41,6 +43,15 @@ function share(s, inside) {
   if (pts.length < 3) return 0;
   let all = 0;
   let hit = 0;
+  if (s.kind === "bild") {
+    // Bei Bildern zählt die Fläche, nicht der Weg zwischen den zwei Ecken.
+    for (let i = 0; i < GRID * GRID; i++) {
+      const u = ((i % GRID) + 0.5) / GRID;
+      const v = (Math.floor(i / GRID) + 0.5) / GRID;
+      if (inside(pts[0] + u * (pts[3] - pts[0]), pts[1] + v * (pts[4] - pts[1]))) hit++;
+    }
+    return hit / (GRID * GRID);
+  }
   for (let i = 1; i < pts.length / 3; i++) {
     if (s.straight && !joined(pts, i)) continue;
     const x0 = pts[i * 3 - 3];

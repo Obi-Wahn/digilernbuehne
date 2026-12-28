@@ -101,6 +101,9 @@ func (in *instance) Upload(u tools.Upload) error {
 		_, err := in.files.Add(u.Name, u.Data)
 		return err
 	}
+	if u.Kind != tools.KindDefault {
+		return errors.New("unbekannte Art der Datei")
+	}
 	data := u.Data
 	if len(data) > MaxImage {
 		return fmt.Errorf("das Bild ist zu groß (höchstens %d MB)", MaxImage>>20)
