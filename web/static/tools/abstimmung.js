@@ -12,6 +12,9 @@ const VORLAGEN = [
   ["Schulnoten", ["1", "2", "3", "4", "5", "6"]],
 ];
 
+// Beispiel für Feedback zur Stunde (anders als die Vorlagen mit Frage).
+const FEEDBACK = { question: "Wie gut hast du es verstanden?", answers: ["Gut", "Teilweise", "Ich habe noch Fragen"].join("\n") };
+
 const LETTERS = "ABCDEFGH";
 
 function percent(n, total) {
@@ -127,6 +130,39 @@ function teacherView(el, ctx) {
       h("button", { type: "button", class: "small ghost", onclick: () => { answers.value = opts.join("\n"); problem.hidden = true; merke(); } }, label)),
   );
 
+  // Hinweis auf Feedback zur Stunde. Ein Klick trägt nur ein, er startet nichts.
+  // Stand schon etwas anderes im Formular, lässt es sich zurückholen.
+  let replaced = null;
+  const undoBtn = h("button", { type: "button", class: "small ghost", hidden: true, onclick: () => {
+    if (replaced) [question.value, answers.value] = replaced;
+    forget();
+    problem.hidden = true;
+    question.focus();
+    merke();
+  } }, "Vorherige Eingabe zurückholen");
+  function forget() {
+    replaced = null;
+    undoBtn.hidden = true;
+  }
+  const feedback = h("div", { class: "abst-tipp" },
+    h("p", { class: "small-text" }, h("strong", {}, "Tipp: "), "Damit kannst du dir am Ende auch anonymes Feedback zur Stunde holen."),
+    h("div", { class: "row" },
+      h("button", { type: "button", class: "small", onclick: () => {
+        if (question.value === FEEDBACK.question && answers.value === FEEDBACK.answers) return;
+        const before = [question.value, answers.value];
+        question.value = FEEDBACK.question;
+        answers.value = FEEDBACK.answers;
+        problem.hidden = true;
+        if (before.some((s) => s.trim())) {
+          replaced = before;
+          undoBtn.hidden = false;
+        }
+        merke();
+      } }, "Feedback-Frage eintragen"),
+      undoBtn,
+    ),
+  );
+
   // Eingetipptes als Entwurf merken, damit es beim Wechsel der Phase und beim
   // Speichern als Vorlage dabei ist. Läuft schon eine Abstimmung, gilt deren Frage.
   let draftTimer = 0;
@@ -161,6 +197,7 @@ function teacherView(el, ctx) {
     problem.hidden = true;
     confirmRestart.checked = false;
     confirmRestartRow.hidden = true;
+    forget();
     ctx.action("start", { question: question.value, options: opts });
   }
   const confirmRestart = h("input", { type: "checkbox" });
@@ -190,6 +227,7 @@ function teacherView(el, ctx) {
       h("form", { class: "abst-form", onsubmit: start },
         question, answers, templates, problem, confirmRestartRow,
         h("div", { class: "row" }, startBtn),
+        feedback,
       ),
     ),
     bedienen,

@@ -1112,6 +1112,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .abst-form p, .abst-form label { margin: 0; }
 .abst-form textarea { width: 100%; resize: vertical; }
 .abst-vorlagen { gap: .3rem; align-items: center; }
+.abst-tipp { display: grid; gap: .4rem; margin-top: .3rem; padding: .6rem .7rem; border-radius: .6rem; background: var(--soft); }
 .abst-live { margin-top: .9rem; padding-top: .75rem; border-top: 1px solid var(--line); display: grid; gap: .6rem; }
 .abst-lk-status { margin: 0; font-weight: 600; }
 .abst-lk-status.laeuft::before {
