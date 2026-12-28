@@ -173,3 +173,24 @@ func TestToolViewsAndRefresh(t *testing.T) {
 		t.Errorf("nach Abschalten: %+v %+v", apps, st)
 	}
 }
+
+func TestCheck(t *testing.T) {
+	q := NewQuelle(nil)
+	if st, _ := q.Check(); st.Loading || len(q.wake) != 0 {
+		t.Fatal("ohne Adresse wird nichts abgerufen")
+	}
+	q.address = "http://zentrale.example:8000"
+	q.set(q.address, []App{{ID: "a"}}, Status{OK: true})
+	if st, n := q.Check(); !st.OK || n != 1 || len(q.wake) != 0 {
+		t.Fatalf("frisches Ergebnis: %+v, %d Apps", st, n)
+	}
+	// Veraltet: neu abrufen, aber nicht bei jeder Nachfrage.
+	q.checked = time.Now().Add(-time.Hour)
+	if st, _ := q.Check(); !st.Loading || st.OK || len(q.wake) != 1 {
+		t.Fatalf("veraltetes Ergebnis: %+v", st)
+	}
+	<-q.wake
+	if st, _ := q.Check(); !st.Loading || len(q.wake) != 0 {
+		t.Fatalf("Abruf läuft schon: %+v", st)
+	}
+}

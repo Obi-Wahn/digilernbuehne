@@ -1621,3 +1621,25 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .schule-status { margin: .35rem 0 0; }
 .schule-status.fehler { color: var(--help); }
 .timer-lehrkraft .ab[data-ab="darstellung"] .ab-body { justify-items: start; text-align: left; }
+/* Serverstatus */
+.status-panel { width: min(25rem, calc(100vw - 16px)); }
+.status-lage {
+  display: flex; gap: .6rem; align-items: center; margin: .6rem 0 .5rem; padding: .6rem .75rem;
+  border-radius: 8px; font-weight: 600; background: var(--soft);
+}
+.status-lage[data-art="ok"] { background: var(--ok-soft); }
+.status-lage[data-art="warnung"] { background: var(--note-bg); color: var(--note-fg); }
+.status-lage .symbol { width: 1.35rem; height: 1.35rem; flex: none; color: var(--gruen); }
+.status-lage[data-art="warnung"] .symbol { color: var(--gelb); }
+.status-liste { list-style: none; margin: 0; padding: 0; }
+.status-liste li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
+.status-liste p { margin: .2rem 0 0; }
+.status-liste p.status-warnung { color: var(--gelb); }
+.status-kopf { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.status-kopf strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.status-kopf small { font-weight: 400; color: var(--muted); font-size: .85rem; }
+.status-balken { height: .5rem; margin: .4rem 0 .1rem; border-radius: 9px; background: var(--soft-2); overflow: hidden; }
+.status-balken i { display: block; height: 100%; border-radius: 9px; background: var(--accent); }
+.status-balken.knapp i { background: var(--gelb); }
+.status-fuss { margin: .6rem 0 0; }
+@media (max-width: 700px) { .bg-panel.status-panel { width: auto; } }

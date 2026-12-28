@@ -95,7 +95,7 @@ Aktionen:
 {"type":"action","tool":"","action":"show","data":{"tool":"timer"}}   // Raum-Aktion, nur Lehrkraft
 ```
 
-Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbindet sich der Client nicht neu. Nimmt der Server wegen Überlastung keine Verbindung an, kommt ein Fehler ohne `fatal`, und der Client versucht es mit wachsendem Abstand wieder. Änderungen durch einzelne Geräte (beitreten, gehen, abstimmen) schickt der Raum bei großem Andrang gebündelt an alle (`announceLocked`). Die Höchstwerte stehen in `internal/server/last.go` und `internal/room/grenzen.go` und sind in [BETRIEB.md](BETRIEB.md) beschrieben.
+Fehler kommen als `{"type":"error","message":"…"}`. Bei `"fatal":true` verbindet sich der Client nicht neu. Nimmt der Server wegen Überlastung keine Verbindung an, kommt ein Fehler ohne `fatal`, und der Client versucht es mit wachsendem Abstand wieder. Änderungen durch einzelne Geräte (beitreten, gehen, abstimmen) schickt der Raum bei großem Andrang gebündelt an alle (`announceLocked`). Die Höchstwerte stehen in `internal/server/last.go` und `internal/room/grenzen.go` und sind in [BETRIEB.md](BETRIEB.md) beschrieben. Wie weit sie ausgeschöpft sind, liefert `GET /api/status` (nur mit Token, nur Zahlen) für das Fenster „Serverstatus“ (`web/static/js/serverstatus.js`).
 
 ### Bühne: Werkzeuge frei anordnen
 
@@ -164,7 +164,7 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; ein Tipp öffnet die App in einem neuen Tab, eingebettet wird nichts. Der Server der DigiLernbühne holt die Liste selbst von der öffentlichen Schnittstelle der Zentrale (`GET <Zentrale>/api/startseite`, dieselbe wie ihre Startseite für die Klasse). So braucht die Zentrale keine Änderung und der Browser keine Ausnahme in der CSP. Es kommen nur Apps an, die die Zentrale für Schüler freigegeben hat und die laufen.
 
 - Die Adresse der Zentrale trägt die Lehrkraft unter „Tafel ▾ → Einstellungen der Schule“ ein (die Seite schickt sie über die laufende Tafel an das Werkzeug, Aktion `address`); sie liegt als Einstellung `zentrale_adresse` in SQLite und gilt für alle Räume. Ohne Protokoll gilt `http://`, ohne Port 8000. Leer schaltet den Abruf ab.
-- Eine gemeinsame `schulapps.Quelle` fragt alle 20 Sekunden nach, aber nur, solange ein Raum mit verbundenen Geräten das Werkzeug benutzt, und sofort beim Öffnen oder nach „Neu laden“. Ändert sich die Liste, schickt `Hub.RefreshTool` allen betroffenen Räumen ihren Zustand neu.
+- Eine gemeinsame `schulapps.Quelle` fragt alle 20 Sekunden nach, aber nur, solange ein Raum mit verbundenen Geräten das Werkzeug benutzt, und sofort beim Öffnen oder nach „Neu laden“. Ändert sich die Liste, schickt `Hub.RefreshTool` allen betroffenen Räumen ihren Zustand neu. Der Serverstatus stößt einen Abruf an, wenn der letzte älter als 20 Sekunden ist (`Quelle.Check`).
 - An die Zentrale geht nur die Anfrage selbst, keine Raum- oder Schülerdaten. Antworten sind auf 1 MB und 60 Apps begrenzt, Adressen nur `http`/`https`.
 - Ist die Zentrale als `localhost` eingetragen, gelten für die Apps die Schulnetz-Adresse, die die Zentrale meldet, ersatzweise im Browser der Rechnername, unter dem die DigiLernbühne geöffnet wurde.
 - Pro Raum kann die Lehrkraft einzelne Apps ausblenden und „nur Symbole“ wählen (nur RAM).

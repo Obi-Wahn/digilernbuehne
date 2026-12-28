@@ -102,6 +102,8 @@ type connLimiter struct {
 	mu    sync.Mutex
 	total int
 	ips   map[string]*ipConns
+	// roles zählt die angemeldeten Verbindungen je Rolle (nur Statusanzeige).
+	roles map[tools.Role]int
 	// lastLog bremst die Hinweise im Protokoll.
 	lastLog time.Time
 }
@@ -115,7 +117,7 @@ func newConnLimiter(max int) *connLimiter {
 	if max <= 0 {
 		max = DefaultMaxConns
 	}
-	return &connLimiter{max: max, now: time.Now, ips: map[string]*ipConns{}}
+	return &connLimiter{max: max, now: time.Now, ips: map[string]*ipConns{}, roles: map[tools.Role]int{}}
 }
 
 type admission int
@@ -147,7 +149,7 @@ func (l *connLimiter) open(ip string) admission {
 		l.logLocked(now, "zu viele neue Verbindungen in kurzer Zeit von einer Adresse")
 		return connFast
 	}
-	if l.total >= l.max+reservedConns || c.open >= max(1, l.max/2) {
+	if l.total >= l.max+reservedConns || c.open >= l.perAddress() {
 		l.logLocked(now, "Höchstzahl der Verbindungen erreicht")
 		return connFull
 	}
@@ -163,6 +165,30 @@ func (l *connLimiter) close(ip string) {
 	if c := l.ips[ip]; c != nil {
 		c.open--
 	}
+}
+
+// perAddress ist die Höchstzahl der Verbindungen von einer Adresse.
+func (l *connLimiter) perAddress() int { return max(1, l.max/2) }
+
+// count zählt eine angemeldete Verbindung der Rolle role um n weiter.
+func (l *connLimiter) count(role tools.Role, n int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.roles[role] += n
+}
+
+// usage liefert die Zahlen für die Statusanzeige, ohne Adressen zu nennen.
+func (l *connLimiter) usage() deviceStatus {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	d := deviceStatus{
+		Count: l.total, Max: l.max, MaxAddress: l.perAddress(),
+		Students: l.roles[tools.RoleStudent], Displays: l.roles[tools.RoleBoard], Teachers: l.roles[tools.RoleTeacher],
+	}
+	for _, c := range l.ips {
+		d.FullestAddress = max(d.FullestAddress, c.open)
+	}
+	return d
 }
 
 // studentsFull meldet, dass nur noch die Plätze für Lehrkraft und Tafel frei

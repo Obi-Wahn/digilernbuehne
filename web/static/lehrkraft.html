@@ -40,7 +40,8 @@
       <button type="submit">Öffnen</button>
       <button id="refreshRooms" type="button" class="ghost">Aktualisieren</button>
     </form>
-    <p class="row"><button id="logout1" class="ghost small" type="button">Abmelden</button></p>
+    <p class="row"><button id="statusStart" class="ghost small" type="button" aria-controls="statusPanel">Serverstatus</button>
+      <button id="logout1" class="ghost small" type="button">Abmelden</button></p>
   </section>
 
   <section id="control" hidden>
@@ -76,6 +77,7 @@
         <div id="boardMenu" class="menu-panel" role="menu" hidden>
           <button id="switchRoom" type="button" role="menuitem" title="Zurück zur Auswahl. Diese Tafel läuft weiter.">Andere Tafel öffnen</button>
           <button id="schoolBtn" type="button" role="menuitem" aria-controls="schulePanel">Einstellungen der Schule …</button>
+          <button id="statusBtn" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
           <hr>
           <button id="endBoard" class="danger" type="button" role="menuitem">Tafel beenden</button>
           <hr>
@@ -220,6 +222,15 @@
     <h3>Speicher und PIN</h3>
     <p class="muted small-text">Speichergrenzen für Bilder und Dateien und die PIN der Lehrkraft werden beim Start des Servers festgelegt
       (siehe Anleitung: <code>-speicher-tafel</code>, <code>-speicher-gesamt</code>, <code>-pin</code>).</p>
+  </section>
+  <section id="statusPanel" class="bg-panel status-panel" role="dialog" aria-labelledby="statusTitle" hidden>
+    <div class="panel-head">
+      <h2 id="statusTitle">Serverstatus</h2>
+      <button id="statusClose" class="ghost icon-btn" type="button" aria-label="Schließen" title="Schließen (Esc)">✕</button>
+    </div>
+    <p id="statusLage" class="status-lage" role="status"></p>
+    <ul id="statusListe" class="status-liste"></ul>
+    <p class="muted small-text status-fuss">Nur Zahlen, keine Namen. Aktualisiert sich, solange das Fenster offen ist.</p>
   </section>
   <section id="tplPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="tplTitle" hidden>
     <h2 id="tplTitle">Unterrichtsvorlagen</h2>

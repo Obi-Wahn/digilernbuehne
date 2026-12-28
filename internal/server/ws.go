@@ -210,6 +210,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	s.conns.count(actor.Role, 1)
+	defer s.conns.count(actor.Role, -1)
+
 	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{}), ending: make(chan struct{})}
 	ctx, cancelConn := context.WithCancel(ctx)
 	defer cancelConn()
