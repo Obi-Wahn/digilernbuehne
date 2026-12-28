@@ -8,7 +8,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
 | `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
 | `tests/verbindung.spec.js` | Netzausfall bei Schülern, Tafel und Lehrkraft |
-| `tests/verlauf.spec.js` | Unterrichtsverlauf: Phasen wechseln, Stand behalten, speichern; Vorlage laden und zurückholen |
+| `tests/verlauf.spec.js` | Unterrichtsverlauf: Phasen wechseln, Stand behalten, Vorschau, speichern; Vorlage laden und zurückholen |
 
 Jeder Test schlägt außerdem fehl, wenn auf einer Seite ein JavaScript-Fehler auftritt oder eine Seite etwas aus dem Internet laden will.
 

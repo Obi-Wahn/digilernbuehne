@@ -26,6 +26,7 @@ const stage = new StageEditor(
     grid: $("stageGrid"),
     items: $("stageItems"),
     empty: $("stageEmpty"),
+    previewNote: $("stagePreview"),
     gridOn: $("gridOn"),
     gridSize: $("gridSize"),
     arrange: $("arrange"),
@@ -981,6 +982,7 @@ const vorlagen = vorlagenBereich({
   room: () => sessionStorage.getItem(ROOM_KEY) || "",
   action: (name, data) => conn?.action("", name, data),
   toast: (...a) => alertToast(...a),
+  zeigeVorschau: (p) => stage.setVorschau(p),
   beforeOpen: () => {
     closePanel();
     closeBgPanel();

@@ -137,3 +137,39 @@ test("Vorlage laden und die vorherige Tafel zurückholen", async ({ server, gera
   await expect(lehrkraft.locator("#stageItems [data-tool=whiteboard]")).toHaveCount(0);
   await expect((await werkzeugOeffnen(lehrkraft, "wortwolke")).getByLabel("Frage oder Impuls")).toHaveValue("Was schwimmt?");
 });
+
+test("Phase beim Planen ansehen, ohne die Tafel umzuschalten", async ({ server, geraet }) => {
+  const lehrkraft = await geraet({ viewport: { width: 1440, height: 900 } });
+  await anmelden(lehrkraft, server.adresse);
+  await lehrkraft.locator("#startTemplate").selectOption({ label: "Beispielstunde" });
+  await lehrkraft.locator("#newBoard").click();
+  await expect(phase(lehrkraft, "Einstieg")).toHaveAttribute("aria-current", "step");
+  const tafel = await geraet();
+  await tafelOeffnen(tafel, server.adresse, await lehrkraft.locator("#roomCode").textContent());
+  const buehne = lehrkraft.locator("#stageContent");
+
+  await lehrkraft.getByRole("button", { name: "Verlauf planen" }).click();
+  const fenster = lehrkraft.getByRole("dialog", { name: "Unterrichtsverlauf planen" });
+  const zeile = fenster.locator("#flowPhases > li").filter({ hasText: "Stillarbeit" }).first();
+  await expect(zeile.locator(".phase-werkzeug")).toHaveText(["Aufgabe", "Arbeitsform und Ampel", "Timer", "Meldungen"]);
+  await zeile.getByRole("button", { name: /Stillarbeit/ }).first().click();
+  await expect(buehne.locator(".aufgabe-title")).toHaveText("Arbeite allein");
+  await expect(lehrkraft.locator("#stagePreview")).toHaveText("Vorschau: 2. Stillarbeit");
+  await expect(fenster).toBeVisible();
+  // Die Bühne liegt ganz neben dem Fenster, die Tafel zeigt weiter den Einstieg.
+  const rechts = await lehrkraft.locator("#stage").evaluate((el) => el.getBoundingClientRect().right);
+  expect(rechts).toBeLessThan((await fenster.boundingBox()).x);
+  await expect(tafel.locator(".aufgabe-title")).toHaveText("Was weißt du schon über …?");
+
+  // Fenster zu: Die Bühne zeigt wieder die Tafel.
+  await lehrkraft.keyboard.press("Escape");
+  await expect(lehrkraft.locator("#stagePreview")).toBeHidden();
+  await expect(buehne.locator(".aufgabe-title")).toHaveText("Was weißt du schon über …?");
+
+  // Erst „Auf die Tafel“ schaltet wirklich um.
+  await lehrkraft.locator("#flowButton").click();
+  await zeile.getByRole("button", { name: /Stillarbeit/ }).first().click();
+  await zeile.getByRole("button", { name: "Auf die Tafel" }).click();
+  await expect(tafel.locator(".aufgabe-title")).toHaveText("Arbeite allein");
+  await expect(lehrkraft.locator("#stagePreview")).toBeHidden();
+});
