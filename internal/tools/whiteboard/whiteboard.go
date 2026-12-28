@@ -236,6 +236,10 @@ type payload struct {
 	Live  bool       `json:"live"`
 
 	Ref string `json:"ref"` // Kennung eines hochgeladenen Bildes
+
+	// Laserpointer: Strich fertig, Laser sofort aus (siehe laser.go).
+	End bool `json:"end"`
+	Off bool `json:"off"`
 }
 
 func parse(data json.RawMessage) (payload, error) {
@@ -254,7 +258,7 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 	case "sync":
 		// Alle dürfen den aktuellen Stand holen, die das Werkzeug sehen.
 		return tools.Live{Sender: in.all()}, true, nil
-	case "begin", "points", "shape", "end", "image", "erase", "move", "undo", "redo", "clear":
+	case "begin", "points", "shape", "end", "image", "erase", "move", "undo", "redo", "clear", "laser":
 	default:
 		return tools.Live{}, false, nil
 	}
@@ -293,6 +297,8 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 		out = in.step(pg, &pg.redo, &pg.undo, false)
 	case "clear":
 		out = in.clear(pg)
+	case "laser":
+		out, err = laser(p)
 	}
 	if err != nil {
 		return tools.Live{}, true, err
