@@ -1,0 +1,13 @@
+{
+  "name": "digilernbuehne-browsertests",
+  "description": "Browser-Tests der DigiLernbühne. Gehört nicht zum ausgelieferten Programm.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
