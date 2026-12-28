@@ -229,10 +229,15 @@ function studentView(el, ctx) {
 
 function teacherView(el, ctx) {
   const prompt = h("input", { maxlength: "150", placeholder: "Frage oder Impuls, z. B. Was fällt dir zu Wasser ein?", "aria-label": "Frage oder Impuls" });
-  let promptTimer;
+  let promptTimer = 0;
+  const sendPrompt = () => {
+    clearTimeout(promptTimer);
+    promptTimer = 0;
+    ctx.action("prompt", { text: prompt.value });
+  };
   prompt.addEventListener("input", () => {
     clearTimeout(promptTimer);
-    promptTimer = setTimeout(() => ctx.action("prompt", { text: prompt.value }), 400);
+    promptTimer = setTimeout(sendPrompt, 400);
   });
   const limit = h("select", { "aria-label": "Wörter pro Gerät", onchange: () => ctx.action("limit", { limit: Number(limit.value) }) },
     ...[1, 3, 5, 10, 0].map((n) => h("option", { value: String(n) }, n ? String(n) : "beliebig viele")));
@@ -298,6 +303,9 @@ function teacherView(el, ctx) {
       rejectedBox.hidden = !r.length;
       rejectedHead.textContent = `Abgelehnt (${r.length})`;
       rejected.replaceChildren(...r.map((w) => item(w, [btn("↺", "ghost", `„${w.text}“ doch freigeben`, "approve", w.key)])));
+    },
+    destroy() {
+      if (promptTimer) sendPrompt();
     },
   };
 }

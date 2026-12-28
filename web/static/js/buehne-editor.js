@@ -93,7 +93,7 @@ export class StageEditor {
     if (p && (performance.now() > p.until || sameRect(layout.rects[p.id], p.rect))) this.pending = null;
     const skip = () => this.drag?.id ?? this.pending?.id;
     applyLayout(this.preview, this.shown, layout, skip());
-    this.preview.sync(this.shown, st.boardTools ?? {}).then(() => {
+    this.preview.sync(this.shown, st.boardTools ?? {}, {}, st.stands).then(() => {
       applyLayout(this.preview, this.shown, this.layout, skip());
     });
     this.renderItems();

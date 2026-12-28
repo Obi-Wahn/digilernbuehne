@@ -126,10 +126,13 @@ export function connect(makeHello, handlers) {
   open();
 
   return {
-    /** Schickt eine Aktion an ein Werkzeug (tool) oder an den Raum (tool = ""). */
-    action(tool, action, data) {
+    /**
+     * Schickt eine Aktion an ein Werkzeug (tool) oder an den Raum (tool = "").
+     * stand nennt die Phase, für die sie gilt (siehe ToolHost), sonst die gezeigte.
+     */
+    action(tool, action, data, stand) {
       if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ type: "action", tool, action, data }));
+        ws.send(JSON.stringify({ type: "action", tool, action, data, stand }));
       }
     },
     close() {
@@ -191,10 +194,12 @@ export class ToolHost {
    * target(id) kann für einzelne Werkzeuge einen anderen Behälter liefern
    * (z. B. die Bühne auf Schülergeräten); sonst kommt alles in container.
    * ctx(id) kann den Werkzeugen weitere Funktionen mitgeben (z. B. Hochladen
-   * bei der Lehrkraft).
+   * bei der Lehrkraft). onRemove(el) läuft, bevor ein Werkzeug verschwindet.
    */
-  constructor(container, role, conn, { wrap, target, ctx } = {}) {
+  constructor(container, role, conn, { wrap, target, ctx, onRemove } = {}) {
     this.ctxExtra = ctx || (() => ({}));
+    this.onRemove = onRemove || (() => {});
+    this.stands = {};
     this.container = container;
     this.target = target || (() => container);
     this.role = role;
@@ -210,10 +215,16 @@ export class ToolHost {
     this.mounted.get(id)?.api?.live?.(data);
   }
 
-  /** ids: Reihenfolge der anzuzeigenden Werkzeuge, views: Zustände je ID. */
-  async sync(ids, views, infos = {}) {
+  /**
+   * ids: Reihenfolge der anzuzeigenden Werkzeuge, views: Zustände je ID.
+   * stands: Stand je Werkzeug. Wechselt er (andere Phase, andere Vorlage),
+   * wird das Werkzeug neu eingebunden, damit nichts vom vorigen stehen
+   * bleibt. Was es danach noch schickt, gilt weiter seinem alten Stand.
+   */
+  async sync(ids, views, infos = {}, stands = {}) {
     this.currentIds = ids;
     this.latest = views;
+    this.stands = stands;
     this.removeHidden();
     for (const id of ids) {
       const view = views[id];
@@ -228,12 +239,13 @@ export class ToolHost {
         const mod = await loadTool(id);
         const body = h("div", { class: "tool-body" });
         const el = this.wrap(id, body, infos[id]);
+        const stand = this.stands[id];
         const ctx = {
-          action: (action, data) => this.conn.action(id, action, data),
-          ...this.ctxExtra(id),
+          action: (action, data) => this.conn.action(id, action, data, stand),
+          ...this.ctxExtra(id, stand),
         };
         const api = mod.mount(body, this.role, ctx);
-        this.mounted.set(id, { el, api });
+        this.mounted.set(id, { el, api, stand });
         api?.update?.(this.latest[id]);
       } catch (e) {
         console.error(`Werkzeug ${id} konnte nicht geladen werden`, e);
@@ -262,7 +274,8 @@ export class ToolHost {
 
   removeHidden() {
     for (const [id, m] of this.mounted) {
-      if (!this.currentIds.includes(id)) {
+      if (!this.currentIds.includes(id) || m.stand !== this.stands[id]) {
+        this.onRemove(m.el);
         m.el.remove();
         m.api?.destroy?.();
         this.mounted.delete(id);

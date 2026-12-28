@@ -1,0 +1,61 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Ich – Du – Wir",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "arbeitsform",
+      "timer"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.625,
+        "h": 1.0
+      },
+      "arbeitsform": {
+        "x": 0.625,
+        "y": 0.0,
+        "w": 0.375,
+        "h": 0.5
+      },
+      "timer": {
+        "x": 0.625,
+        "y": 0.5,
+        "w": 0.375,
+        "h": 0.5
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Ich – Du – Wir",
+        "text": "Ich: Denke allein nach und mache dir Notizen.\nDu: Vergleiche mit deiner Partnerin oder deinem Partner.\nWir: Wir sammeln die Ergebnisse gemeinsam.",
+        "students": true,
+        "size": "l",
+        "style": "nummern",
+        "walk": true
+      },
+      "arbeitsform": {
+        "form": "still",
+        "light": "rot"
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 300,
+        "style": "kreis",
+        "sound": true
+      }
+    }
+  }
+}

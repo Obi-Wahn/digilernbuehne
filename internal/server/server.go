@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,13 +139,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/rooms/{code}/hintergrund", s.handleBackground)
 	s.mux.HandleFunc("POST /api/rooms/{code}/werkzeuge/{tool}", s.handleToolUpload)
 	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
-	s.mux.HandleFunc("GET /api/vorlagen", s.handleTemplates)
-	s.mux.HandleFunc("POST /api/vorlagen", s.handleSaveTemplate)
-	s.mux.HandleFunc("POST /api/vorlagen/import", s.handleImportTemplate)
-	s.mux.HandleFunc("POST /api/vorlagen/{id}/laden", s.handleApplyTemplate)
-	s.mux.HandleFunc("PUT /api/vorlagen/{id}/name", s.handleRenameTemplate)
-	s.mux.HandleFunc("DELETE /api/vorlagen/{id}", s.handleDeleteTemplate)
-	s.mux.HandleFunc("GET /api/vorlagen/{id}/datei", s.handleExportTemplate)
+	s.collectionRoutes()
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
@@ -267,7 +262,8 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 
 // handleCreateRoom legt für die Lehrkraft eine neue Tafel (einen Raum) an.
 // Die Tafel-Ansicht öffnet sie anschließend per Link oder Raumcode. Mit
-// {"vorlage": id} startet die Tafel mit einer Unterrichtsvorlage.
+// {"vorlage": id} startet die Tafel mit einer Unterrichtsvorlage, mit
+// {"verlauf": id} mit einem Unterrichtsverlauf.
 func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.Valid(bearer(r)) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
@@ -275,19 +271,19 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	var p struct {
 		Vorlage int64 `json:"vorlage"`
+		Verlauf int64 `json:"verlauf"`
 	}
 	if body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024)); err != nil || (len(body) > 0 && json.Unmarshal(body, &p) != nil) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
 		return
 	}
-	var tmpl *room.Template
-	if p.Vorlage > 0 {
-		_, t, err := s.loadTemplate(p.Vorlage)
-		if err != nil {
-			templateError(w, err)
-			return
-		}
-		tmpl = &t
+	var sh *shelf
+	var id int64
+	switch {
+	case p.Verlauf != 0:
+		sh, id = flows, p.Verlauf
+	case p.Vorlage != 0:
+		sh, id = templates, p.Vorlage
 	}
 	rm := s.hub.Create()
 	if rm == nil {
@@ -299,8 +295,13 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		"boardUrl": s.boardURL(r, rm.Code),
 		"joinUrl":  s.joinURL(r, rm.Code),
 	}
-	if tmpl != nil {
-		hints, err := rm.ApplyTemplate(*tmpl)
+	if sh != nil {
+		hints, loadErr, err := s.apply(sh, id, rm)
+		if loadErr != nil {
+			s.hub.End(rm.Code)
+			sh.fail(w, loadErr)
+			return
+		}
 		if err != nil {
 			hints = []string{err.Error()}
 		}
@@ -357,7 +358,8 @@ func (s *Server) handleBackground(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	data, mime, ok := rm.BackgroundImage()
+	version, _ := strconv.Atoi(r.URL.Query().Get("v"))
+	data, mime, ok := rm.BackgroundImage(version)
 	if !ok {
 		http.NotFound(w, r)
 		return
@@ -391,7 +393,8 @@ func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unbekannte Art der Datei"})
 		return
 	}
-	if err := s.hub.Upload(rm, r.PathValue("tool"), up); err != nil {
+	stand, _ := strconv.ParseInt(q.Get("stand"), 10, 64)
+	if err := s.hub.Upload(rm, r.PathValue("tool"), stand, up); err != nil {
 		writeJSON(w, uploadStatus(err), map[string]string{"error": err.Error()})
 		return
 	}

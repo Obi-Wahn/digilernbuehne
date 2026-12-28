@@ -1,0 +1,43 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Tafelanschrieb",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "whiteboard",
+      "uhr"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "whiteboard": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.8333,
+        "h": 1.0
+      },
+      "uhr": {
+        "x": 0.8333,
+        "y": 0.0,
+        "w": 0.1667,
+        "h": 0.3333
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "whiteboard": {
+        "paper": "",
+        "big": false
+      },
+      "uhr": {
+        "analog": false
+      }
+    }
+  }
+}

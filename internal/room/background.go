@@ -129,16 +129,19 @@ func (r *Room) SetBackgroundImage(data []byte) error {
 	}
 	r.bg.image = clean
 	r.bg.mime = mime
-	r.bg.version++
+	r.bgVersion++
+	r.bg.version = r.bgVersion
 	r.broadcastLocked(tools.RoleBoard, tools.RoleTeacher)
 	return nil
 }
 
 // BackgroundImage liefert das eigene Hintergrundbild, falls eines gesetzt ist.
-func (r *Room) BackgroundImage() (data []byte, mime string, ok bool) {
+// version muss zum gezeigten Bild passen (0 = egal), sonst würde ein Gerät
+// beim Phasenwechsel das neue Bild unter der Adresse des alten aufheben.
+func (r *Room) BackgroundImage(version int) (data []byte, mime string, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.bg.image == nil {
+	if r.bg.image == nil || (version != 0 && version != r.bg.version) {
 		return nil, "", false
 	}
 	return r.bg.image, r.bg.mime, true

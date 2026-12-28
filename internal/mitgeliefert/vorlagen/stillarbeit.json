@@ -1,0 +1,68 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Stillarbeit",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "arbeitsform",
+      "timer",
+      "meldungen"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.625,
+        "h": 1.0
+      },
+      "arbeitsform": {
+        "x": 0.625,
+        "y": 0.0,
+        "w": 0.375,
+        "h": 0.3333
+      },
+      "timer": {
+        "x": 0.625,
+        "y": 0.3333,
+        "w": 0.375,
+        "h": 0.4167
+      },
+      "meldungen": {
+        "x": 0.625,
+        "y": 0.75,
+        "w": 0.375,
+        "h": 0.25
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Arbeite allein",
+        "text": "Lies die Aufgabe in Ruhe durch.\nBearbeite sie allein.\nKontrolliere dein Ergebnis.\nMelde auf deinem Gerät, wenn du fertig bist oder Hilfe brauchst.",
+        "students": true,
+        "size": "m",
+        "style": "nummern",
+        "walk": false
+      },
+      "arbeitsform": {
+        "form": "still",
+        "light": "rot"
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 900,
+        "style": "kreis",
+        "sound": true
+      }
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Stundeneinstieg",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "wortwolke",
+      "timer"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.4167,
+        "h": 0.5
+      },
+      "wortwolke": {
+        "x": 0.4167,
+        "y": 0.0,
+        "w": 0.5833,
+        "h": 1.0
+      },
+      "timer": {
+        "x": 0.0,
+        "y": 0.5,
+        "w": 0.4167,
+        "h": 0.5
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Was weißt du schon über …?",
+        "text": "Schicke bis zu drei Wörter von deinem Gerät.",
+        "students": true,
+        "size": "l",
+        "style": "frei",
+        "walk": false
+      },
+      "wortwolke": {
+        "prompt": "Was fällt dir dazu ein?",
+        "limit": 3
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 300,
+        "style": "kreis",
+        "sound": true
+      }
+    }
+  }
+}

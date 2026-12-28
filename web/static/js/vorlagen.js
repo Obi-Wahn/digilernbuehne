@@ -1,0 +1,369 @@
+// Unterrichtsvorlagen und Unterrichtsverlauf der Lehrkraft-Ansicht.
+//
+// Eine Vorlage ist der gespeicherte Aufbau einer Tafel. Ein Verlauf reiht
+// Vorlagen als Phasen aneinander; auf der laufenden Tafel behält jede Phase
+// ihren Stand. Beides enthält nichts von Schülern. Mitgelieferte Einträge
+// (mitgeliefert: true) lassen sich laden, aber nicht ändern.
+import { h } from "/js/client.js";
+
+const $ = (id) => document.getElementById(id);
+const SCHMAL = window.matchMedia("(max-width: 700px)");
+
+function fmtDate(ms) {
+  return new Date(ms).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+/** Knopf, der erst beim zweiten Klick innerhalb von 4 Sekunden auslöst. */
+function sicherKnopf(text, frage, fn, attrs = {}) {
+  let timer = 0;
+  const reset = () => {
+    clearTimeout(timer);
+    timer = 0;
+    btn.textContent = text;
+    btn.classList.remove("armed");
+  };
+  const btn = h("button", { type: "button", ...attrs, class: `small danger ${attrs.class || ""}`, onclick: () => {
+    if (timer) {
+      reset();
+      fn();
+      return;
+    }
+    btn.textContent = frage;
+    btn.classList.add("armed");
+    timer = setTimeout(reset, 4000);
+  } }, text);
+  return btn;
+}
+
+/** Zeile zum Umbenennen; speichern(name) darf einen Fehler werfen. */
+function umbenennen(name, speichern, fertig) {
+  const input = h("input", { value: name, maxlength: "60", "aria-label": "Neuer Name" });
+  const form = h("form", { class: "row tpl-rename", onsubmit: async (e) => {
+    e.preventDefault();
+    if (await speichern(input.value)) fertig();
+  } },
+    input,
+    h("button", { class: "small primary", type: "submit" }, "OK"),
+    h("button", { class: "small ghost", type: "button", onclick: fertig }, "Abbrechen"),
+  );
+  queueMicrotask(() => { input.focus(); input.select(); });
+  return form;
+}
+
+/**
+ * Bindet die Fenster „Vorlagen“ und „Verlauf“, die Phasenleiste und die
+ * Auswahl beim Anlegen einer Tafel ein.
+ *
+ * api(pfad, optionen) fragt den Server, token() ist die Anmeldung, room() der
+ * Raumcode, action(name, daten) eine Raum-Aktion, toast(text, knopf) zeigt
+ * eine Meldung, beforeOpen() schließt andere Fenster.
+ */
+export function vorlagenBereich({ api, token, room, action, toast, beforeOpen }) {
+  let st = null; // letzter Zustand der Tafel
+  const verlauf = () => st?.room.flow || null;
+
+  // ---- Laden ----
+  const rueckgaengig = { text: "Rückgängig", onclick: () => action("restore") };
+
+  async function laden(pfad, name, text, knopf) {
+    const { hinweise } = await api(pfad, { method: "POST", body: JSON.stringify({ room: room() }) });
+    toast(hinweise.length ? `„${name}“ ${text}, aber: ${hinweise.join("; ")}` : `„${name}“ ${text}.`, knopf);
+  }
+
+  // ---- Gespeicherte Einträge: eine Liste für Vorlagen, eine für Verläufe ----
+  function sammlung({ pfad, wort, liste, fehler, leer, datei, laedt }) {
+    let eintraege = [];
+    let umbenannt = 0;
+
+    const melde = (err) => { fehler.textContent = err?.message || ""; };
+    async function versuche(fn) {
+      melde();
+      try {
+        await fn();
+        return true;
+      } catch (err) {
+        melde(err);
+        return false;
+      }
+    }
+
+    async function hole() {
+      eintraege = (await api(`/api/${pfad}`))[pfad];
+      zeige();
+    }
+
+    function zeile(t) {
+      if (umbenannt === t.id) {
+        return h("li", {}, umbenennen(t.name,
+          (name) => versuche(() => api(`/api/${pfad}/${t.id}/name`, { method: "PUT", body: JSON.stringify({ name }) })),
+          () => { umbenannt = 0; hole().catch(melde); }));
+      }
+      const [knopf, titel, fn] = laedt(t);
+      return h("li", { class: "tpl-item" },
+        h("div", { class: "tpl-info" },
+          h("strong", {}, t.name),
+          h("span", { class: "small-text muted" }, (t.inhalt.join(pfad === "verlaeufe" ? " → " : ", ") || "keine Werkzeuge auf der Tafel") + (t.mitgeliefert ? "" : ` · ${fmtDate(t.updated)}`)),
+        ),
+        h("div", { class: "tpl-actions" },
+          h("button", { class: "small primary", type: "button", title: titel, onclick: () => versuche(() => fn(t)) }, knopf),
+          t.mitgeliefert ? null : h("button", { class: "small ghost", type: "button", onclick: () => { umbenannt = t.id; zeige(); } }, "Umbenennen"),
+          h("button", { class: "small ghost", type: "button", title: "Als Datei herunterladen, z. B. für einen anderen Server",
+            onclick: () => versuche(() => herunterladen(t)) }, "Datei"),
+          t.mitgeliefert ? null : sicherKnopf("Löschen", "Wirklich löschen?", () =>
+            versuche(() => api(`/api/${pfad}/${t.id}`, { method: "DELETE" })).then(() => hole().catch(melde))),
+        ),
+      );
+    }
+
+    function zeige() {
+      const eigene = eintraege.filter((t) => !t.mitgeliefert);
+      const mit = eintraege.filter((t) => t.mitgeliefert);
+      liste.replaceChildren(
+        h("li", { class: "tpl-gruppe" }, "Eigene"),
+        ...(eigene.length ? eigene.map(zeile) : [h("li", { class: "muted small-text" }, leer)]),
+        ...(mit.length ? [h("li", { class: "tpl-gruppe" }, "Mitgeliefert"), ...mit.map(zeile)] : []),
+      );
+    }
+
+    async function herunterladen(t) {
+      const res = await fetch(`/api/${pfad}/${t.id}/datei`, { headers: { Authorization: `Bearer ${token()}` } });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Herunterladen fehlgeschlagen");
+      const url = URL.createObjectURL(await res.blob());
+      const a = h("a", { href: url, download: `${t.name.replace(/[\\/:*?"<>|]/g, "-")}.dlb-${wort.toLowerCase()}.json` });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
+    datei.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      versuche(async () => {
+        const t = await api(`/api/${pfad}/import`, { method: "POST", body: file });
+        toast(`${wort} „${t.name}“ übernommen.`);
+        await hole();
+      });
+    });
+
+    return { hole, zeige, versuche, start: () => { umbenannt = 0; melde(); zeige(); }, eintraege: () => eintraege };
+  }
+
+  /** Formular „unter einem Namen speichern“ mit Rückfrage bei gleichem Namen. */
+  function speichern({ pfad, wort, form, input, row, knopf, liste }) {
+    const sichere = (replace) => liste.versuche(async () => {
+      try {
+        const t = await api(`/api/${pfad}`, { method: "POST", body: JSON.stringify({ room: room(), name: input.value, replace }) });
+        row.hidden = true;
+        if (pfad === "vorlagen") input.value = "";
+        toast(`${wort} „${t.name}“ gespeichert.`);
+        await liste.hole();
+      } catch (err) {
+        if (!/es gibt schon ein/.test(err.message)) throw err;
+        row.hidden = false;
+        knopf.focus();
+      }
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      sichere(false);
+    });
+    knopf.addEventListener("click", () => sichere(true));
+    input.addEventListener("input", () => (row.hidden = true));
+  }
+
+  const vorlagen = sammlung({
+    pfad: "vorlagen", wort: "Vorlage", liste: $("tplList"), fehler: $("tplError"), datei: $("tplFile"),
+    leer: "Noch keine eigene Vorlage gespeichert.",
+    laedt: () => verlauf()
+      ? ["Als Phase", "Hinten an den Verlauf dieser Tafel anhängen", (t) => laden(`/api/vorlagen/${t.id}/phase`, t.name, "als Phase angehängt")]
+      : ["Laden", "Aufbau dieser Vorlage auf die Tafel bringen", async (t) => {
+          const knopf = nichtLeer() ? rueckgaengig : null;
+          await laden(`/api/vorlagen/${t.id}/laden`, t.name, "geladen", knopf);
+          fenster.tpl.zu();
+        }],
+  });
+  const verlaeufe = sammlung({
+    pfad: "verlaeufe", wort: "Verlauf", liste: $("flowList"), fehler: $("flowError"), datei: $("flowFile"),
+    leer: "Noch kein eigener Verlauf gespeichert.",
+    laedt: () => ["Starten", "Diesen Verlauf auf der Tafel beginnen", async (t) => {
+      const knopf = nichtLeer() ? rueckgaengig : null;
+      await laden(`/api/verlaeufe/${t.id}/laden`, t.name, "gestartet", knopf);
+      fenster.flow.zu();
+    }],
+  });
+  const nichtLeer = () => !!verlauf() || (st?.room.shown || []).length > 0;
+
+  speichern({ pfad: "vorlagen", wort: "Vorlage", form: $("tplSave"), input: $("tplName"), row: $("tplReplaceRow"), knopf: $("tplReplace"), liste: vorlagen });
+  speichern({ pfad: "verlaeufe", wort: "Verlauf", form: $("flowSave"), input: $("flowName"), row: $("flowReplaceRow"), knopf: $("flowReplace"), liste: verlaeufe });
+
+  // ---- Phasen im Fenster „Verlauf“ ----
+  let phaseUmbenannt = 0;
+
+  $("flowAdd").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const id = $("flowAddSelect").value;
+    if (!id) return action("phaseNew");
+    const t = vorlagen.eintraege().find((v) => String(v.id) === id);
+    verlaeufe.versuche(() => laden(`/api/vorlagen/${id}/phase`, t?.name || "Vorlage", "als Phase angehängt"));
+  });
+  $("flowEnd").replaceWith(sicherKnopf("Verlauf beenden", "Andere Phasen verwerfen?", () => action("flowEnd"),
+    { id: "flowEnd", title: "Die gezeigte Phase bleibt als normale Tafel stehen, die anderen werden verworfen" }));
+  for (const id of ["tplRestore", "flowRestore"]) $(id).addEventListener("click", () => action("restore"));
+
+  function zeigePhasen() {
+    const f = verlauf();
+    $("flowRunning").hidden = $("flowKeep").hidden = !f;
+    $("flowIntro").hidden = !!f;
+    $("flowAddLabel").textContent = f ? "Phase anhängen" : "Neuen Verlauf beginnen";
+    if (!f) return void $("flowPhases").replaceChildren();
+    $("flowPhases").replaceChildren(...f.phases.map((p, i) => {
+      if (phaseUmbenannt === p.id) {
+        return h("li", {}, umbenennen(p.name, async (name) => (action("phaseRename", { id: p.id, name }), true), () => { phaseUmbenannt = 0; zeigePhasen(); }));
+      }
+      const cur = p.id === f.current;
+      return h("li", { class: `tpl-item phase-zeile${cur ? " jetzt" : ""}` },
+        h("div", { class: "tpl-info" }, h("strong", {}, `${i + 1}. ${p.name}`), cur ? h("span", { class: "small-text muted" }, "gerade auf der Tafel") : null),
+        h("div", { class: "tpl-actions" },
+          h("button", { class: "small ghost", type: "button", disabled: i === 0, title: "Nach vorn", "aria-label": `${p.name} nach vorn`, onclick: () => action("phaseMove", { id: p.id, dir: -1 }) }, "↑"),
+          h("button", { class: "small ghost", type: "button", disabled: i === f.phases.length - 1, title: "Nach hinten", "aria-label": `${p.name} nach hinten`, onclick: () => action("phaseMove", { id: p.id, dir: 1 }) }, "↓"),
+          h("button", { class: "small ghost", type: "button", onclick: () => { phaseUmbenannt = p.id; zeigePhasen(); } }, "Umbenennen"),
+          f.phases.length > 1 ? sicherKnopf("Entfernen", "Mit Stand löschen?", () => action("phaseRemove", { id: p.id })) : null,
+        ),
+      );
+    }));
+  }
+
+  // ---- Phasenleiste über der Bühne ----
+  function nachbar(dir) {
+    const f = verlauf();
+    if (!f) return null;
+    return f.phases[f.phases.findIndex((p) => p.id === f.current) + dir] || null;
+  }
+  const geheZu = (p) => p && action("phase", { id: p.id });
+  $("phasePrev").addEventListener("click", () => geheZu(nachbar(-1)));
+  $("phaseNext").addEventListener("click", () => geheZu(nachbar(1)));
+
+  function zeigeLeiste() {
+    const f = verlauf();
+    $("phaseBar").hidden = !f;
+    if (!f) return;
+    const hatteFokus = $("phaseList").contains(document.activeElement);
+    $("phaseList").replaceChildren(...f.phases.map((p, i) => {
+      const cur = p.id === f.current;
+      return h("li", {},
+        h("button", { type: "button", class: `phase-knopf${cur ? " jetzt" : p.opened ? " offen" : ""}`, "aria-current": cur ? "step" : null,
+          title: cur ? "Gerade auf der Tafel" : p.opened ? "War schon dran, der Stand ist noch da" : "War noch nicht dran",
+          onclick: () => geheZu(p) },
+          h("span", { class: "phase-nr" }, String(i + 1)), h("span", { class: "phase-name" }, p.name)));
+    }));
+    $("phasePrev").disabled = !nachbar(-1);
+    $("phaseNext").disabled = !nachbar(1);
+    const jetzt = $("phaseList").querySelector(".jetzt");
+    if (hatteFokus) jetzt?.focus({ preventScroll: true });
+    // Nur die Leiste scrollen, nicht die Seite.
+    const list = $("phaseList");
+    if (jetzt) list.scrollLeft = jetzt.offsetLeft - (list.clientWidth - jetzt.offsetWidth) / 2;
+  }
+
+  // ---- Fenster ----
+  function fensterFuer(el, btn, oeffne) {
+    const f = {
+      offen: () => !el.hidden,
+      zu() {
+        el.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      },
+      auf() {
+        beforeOpen();
+        for (const other of Object.values(fenster)) other.zu();
+        el.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        oeffne();
+        f.lege();
+      },
+      // Unter den Knopf legen, ohne aus dem Bildschirm zu ragen. Auf schmalen
+      // Bildschirmen liegt es unten am Rand (nur CSS).
+      lege() {
+        el.style.left = el.style.top = "";
+        if (SCHMAL.matches) return;
+        const a = btn.getBoundingClientRect();
+        const vw = document.documentElement.clientWidth;
+        el.style.left = `${Math.round(Math.min(Math.max(8, a.left), vw - el.offsetWidth - 8))}px`;
+        el.style.top = `${Math.round(Math.max(8, Math.min(a.bottom + 8, window.innerHeight - el.offsetHeight - 8)))}px`;
+      },
+    };
+    btn.addEventListener("click", () => (f.offen() ? f.zu() : f.auf()));
+    document.addEventListener("pointerdown", (e) => {
+      if (f.offen() && !el.contains(e.target) && !btn.contains(e.target)) f.zu();
+    }, true);
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !f.offen()) return;
+      f.zu();
+      btn.focus();
+    });
+    return f;
+  }
+  const fenster = {};
+  fenster.tpl = fensterFuer($("tplPanel"), $("tplButton"), () => {
+    $("tplReplaceRow").hidden = true;
+    vorlagen.start();
+    vorlagen.hole().then(fenster.tpl.lege, (err) => ($("tplError").textContent = err.message));
+  });
+  fenster.flow = fensterFuer($("flowPanel"), $("flowButton"), () => {
+    $("flowReplaceRow").hidden = true;
+    $("flowName").value = verlauf()?.name || "";
+    phaseUmbenannt = 0;
+    zeigePhasen();
+    verlaeufe.start();
+    Promise.all([vorlagen.hole().then(fuelleAuswahl), verlaeufe.hole()])
+      .then(fenster.flow.lege, (err) => ($("flowError").textContent = err.message));
+  });
+
+  const optionen = (list, vor = "") => [["Eigene", false], ["Mitgeliefert", true]].flatMap(([titel, mit]) => {
+    const teil = list.filter((t) => !!t.mitgeliefert === mit);
+    return teil.length ? [h("optgroup", { label: vor ? `${vor} (${titel.toLowerCase()})` : titel }, ...teil.map((t) => h("option", { value: vor ? `${vor === "Verläufe" ? "verlauf" : "vorlage"}:${t.id}` : String(t.id) }, t.name)))] : [];
+  });
+  function setzeOptionen(sel, ...kinder) {
+    const vorher = sel.value;
+    sel.replaceChildren(...kinder);
+    if ([...sel.options].some((o) => o.value === vorher)) sel.value = vorher;
+  }
+  function fuelleAuswahl() {
+    setzeOptionen($("flowAddSelect"), ...optionen(vorlagen.eintraege()), h("option", { value: "" }, "Leere Phase"));
+  }
+
+  let gezeigt = "";
+  return {
+    /** Neuer Zustand der Tafel (null = keine Tafel offen). */
+    update(state) {
+      st = state;
+      $("tplRestore").hidden = $("flowRestore").hidden = !st?.room.canRestore;
+      const key = JSON.stringify(verlauf());
+      if (key === gezeigt) return;
+      const lief = gezeigt && gezeigt !== "null";
+      gezeigt = key;
+      zeigeLeiste();
+      zeigePhasen();
+      // „Laden“ heißt im Verlauf „Als Phase“ und umgekehrt.
+      if (!!lief !== !!verlauf()) vorlagen.zeige();
+    },
+    close() {
+      for (const f of Object.values(fenster)) f.zu();
+    },
+    /** Auswahl beim Anlegen einer neuen Tafel füllen. */
+    async loadStart() {
+      const [a, b] = await Promise.all([api("/api/vorlagen"), api("/api/verlaeufe")]);
+      setzeOptionen($("startTemplate"),
+        h("option", { value: "" }, "leere Tafel"),
+        ...optionen(b.verlaeufe, "Verläufe"), ...optionen(a.vorlagen, "Vorlagen"));
+      $("startTemplateRow").hidden = false;
+    },
+    /** Womit die neue Tafel beginnen soll: {}, {vorlage: id} oder {verlauf: id}. */
+    startWahl() {
+      const [art, id] = $("startTemplate").value.split(":");
+      return id ? { [art]: Number(id) } : {};
+    },
+  };
+}

@@ -78,7 +78,7 @@ const conn = connect(
       schemeButton.hidden = st.room.background?.scheme !== "auto";
       const layout = st.room.layout;
       applyLayout(host, shown, layout);
-      host.sync(shown, st.tools).then(() => applyLayout(host, shown, layout));
+      host.sync(shown, st.tools, {}, st.stands).then(() => applyLayout(host, shown, layout));
     },
     onStatus(s) {
       $("status").textContent = s === "verbunden" ? "" : s === "verbinde" ? "Verbinde …" : "Verbindung getrennt";

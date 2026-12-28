@@ -267,3 +267,7 @@ func (in *instance) View(tools.Actor) any {
 }
 
 func (in *instance) Leave(string) {}
+
+// Rest hält Countdown und Stoppuhr an, wenn die Lehrkraft die Phase verlässt.
+// „Bis Uhrzeit“ läuft weiter, weil die Uhrzeit feststeht.
+func (in *instance) Rest() { in.pause() }

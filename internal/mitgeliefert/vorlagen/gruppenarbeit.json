@@ -1,0 +1,75 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Gruppenarbeit",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "gruppen",
+      "timer",
+      "arbeitsform",
+      "meldungen"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0.0,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "gruppen": {
+        "x": 0.5,
+        "y": 0.0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "timer": {
+        "x": 0.0,
+        "y": 0.5833,
+        "w": 0.3333,
+        "h": 0.4167
+      },
+      "arbeitsform": {
+        "x": 0.3333,
+        "y": 0.5833,
+        "w": 0.3333,
+        "h": 0.4167
+      },
+      "meldungen": {
+        "x": 0.6667,
+        "y": 0.5833,
+        "w": 0.3333,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Arbeitet in eurer Gruppe",
+        "text": "Verteilt die Rollen.\nLöst die Aufgabe gemeinsam.\nHaltet das Ergebnis fest.\nBereitet die Vorstellung vor.",
+        "students": true,
+        "size": "l",
+        "style": "nummern",
+        "walk": false
+      },
+      "arbeitsform": {
+        "form": "gruppe",
+        "light": "gelb"
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 1200,
+        "style": "kreis",
+        "sound": true
+      }
+    }
+  }
+}
