@@ -1610,7 +1610,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .menu-panel hr { border: 0; border-top: 1px solid var(--line); margin: .25rem 0; }
 .buehne-gruppe { display: flex; align-items: center; gap: .4rem; padding-left: .9rem; border-left: 1px solid var(--line); }
 .buehne-gruppe-name { font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-@media (max-width: 900px) { .buehne-gruppe-name { display: none; } .buehne-gruppe { padding-left: .5rem; } }
+@media (max-width: 900px) { .buehne-gruppe-name { display: none; } .buehne-gruppe { flex-wrap: wrap; padding-left: .5rem; } }
 
 /* Farben & Hintergrund: Reiter. */
 @media (min-width: 701px) { #bgPanel { width: min(24rem, calc(100vw - 16px)); } }

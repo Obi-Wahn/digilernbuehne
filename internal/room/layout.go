@@ -74,6 +74,8 @@ type layout struct {
 	over map[string]bool
 	// made sind die Anordnungen vor jedem Zusammenrücken, die neueste zuletzt.
 	made []made
+	// cleared ist die Anordnung vor dem letzten Leeren oder nil (leeren.go).
+	cleared *cleared
 }
 
 func newLayout() layout {

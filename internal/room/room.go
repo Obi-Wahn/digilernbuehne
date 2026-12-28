@@ -359,6 +359,16 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 	case "arrange":
 		r.layout.arrange(r.shown, r.sizeOf)
 		return true, nil
+	case "clear":
+		// Alle Werkzeuge von der Tafel nehmen; ihre Inhalte bleiben.
+		r.layout.clear(r.shown)
+		r.shown = nil
+	case "unclear":
+		shown, err := r.layout.unclear(r.shown, r.sizeOf)
+		if err != nil {
+			return false, err
+		}
+		r.shown = shown
 	case "background":
 		if err := r.bg.set(p.Color, p.Pattern, p.Motif); err != nil {
 			return false, err

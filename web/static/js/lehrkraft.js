@@ -31,9 +31,17 @@ const stage = new StageEditor(
     gridOn: $("gridOn"),
     gridSize: $("gridSize"),
     arrange: $("arrange"),
+    clear: $("clearBoard"),
   },
   () => conn,
-  { onSelect: (id) => openPanel(id), onPlace: () => placePanel() },
+  {
+    onSelect: (id) => openPanel(id),
+    onPlace: () => placePanel(),
+    onClear: () => {
+      closePanel();
+      alertToast("Tafel geleert. Die Inhalte der Werkzeuge bleiben erhalten.", { text: "Rückgängig", onclick: () => stage.send("unclear") });
+    },
+  },
 );
 
 // Werkzeuge, die auch ohne Tafel etwas tun (Gruppen bilden, Meldungen lesen,
