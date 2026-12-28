@@ -145,6 +145,13 @@ func TestFlowsAPI(t *testing.T) {
 			t.Fatalf("Phase anhängen: %d", st)
 		}
 	}
+	// Vorschau einer Phase nur mit Anmeldung.
+	if st := apiCall(t, ts, "", http.MethodGet, "/api/rooms/"+code+"/phasen/1", "", nil); st != http.StatusUnauthorized {
+		t.Fatalf("Vorschau ohne Token: %d", st)
+	}
+	if st := apiCall(t, ts, token, http.MethodGet, "/api/rooms/"+code+"/phasen/999", "", nil); st != http.StatusNotFound {
+		t.Fatalf("Vorschau unbekannt: %d", st)
+	}
 	var saved struct {
 		ID     int64
 		Inhalt []string

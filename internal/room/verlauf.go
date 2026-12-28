@@ -522,15 +522,94 @@ type PhaseView struct {
 	Name string `json:"name"`
 	// Opened: Die Phase war schon offen und hat einen Stand.
 	Opened bool `json:"opened"`
+	// Tools sind die Werkzeuge auf der Tafel dieser Phase.
+	Tools []string `json:"tools"`
 }
 
-func (f *flow) view() *FlowView {
+// PhasePreview ist die Tafel einer ruhenden Phase, wie die Tafel sie zeigen
+// würde. Nur die Lehrkraft bekommt sie, zum Vorbereiten.
+type PhasePreview struct {
+	Shown      []string         `json:"shown"`
+	Layout     *LayoutView      `json:"layout"`
+	Background *BackgroundView  `json:"background"`
+	BoardTools map[string]any   `json:"boardTools"`
+	Stands     map[string]int64 `json:"stands"`
+}
+
+// PreviewPhase zeigt die Phase id, ohne zu ihr zu wechseln. Eine noch nie
+// geöffnete Phase bleibt dabei ungeöffnet.
+func (r *Room) PreviewPhase(id int64) (*PhasePreview, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ended {
+		return nil, errEnded
+	}
+	if r.flow == nil {
+		return nil, errNoPhase
+	}
+	i := r.flow.index(id)
+	if i < 0 {
+		return nil, errNoPhase
+	}
+	p := r.flow.phases[i]
+	s := p.stand
+	switch {
+	case i == r.flow.cur:
+		s = &stand{id: r.standID, tools: r.tools, shown: r.shown, layout: r.layout, bg: r.bg}
+	case s == nil:
+		s, _ = r.newStandLocked(*p.tmpl)
+	}
+	l := s.layout
+	l.aspect, l.screen = r.layout.aspect, r.layout.screen
+	out := &PhasePreview{
+		Shown:      append([]string{}, s.shown...),
+		Layout:     l.view(s.shown),
+		Background: s.bg.view(r.Code),
+		BoardTools: map[string]any{},
+		Stands:     map[string]int64{},
+	}
+	for _, id := range s.shown {
+		in, err := s.tools[id], error(nil)
+		if r.reg.PerPhase(id) {
+			out.Stands[id] = s.id
+			if in == nil {
+				t, _ := r.reg.Get(id)
+				in = t.New()
+			}
+		} else if in, err = r.instanceLocked(id); err != nil {
+			continue
+		}
+		if v := in.View(tools.Actor{Role: tools.RoleBoard}); v != nil {
+			out.BoardTools[id] = v
+		}
+	}
+	return out, nil
+}
+
+// flowViewLocked beschreibt den laufenden Verlauf (nil ohne Verlauf).
+func (r *Room) flowViewLocked() *FlowView {
+	f := r.flow
 	if f == nil {
 		return nil
 	}
 	v := &FlowView{Name: f.name, Current: f.phases[f.cur].id}
-	for _, p := range f.phases {
-		v.Phases = append(v.Phases, PhaseView{p.id, p.name, p.tmpl == nil})
+	for i, p := range f.phases {
+		var shown []string
+		switch {
+		case i == f.cur:
+			shown = r.shown
+		case p.stand != nil:
+			shown = p.stand.shown
+		default:
+			shown = renameTools(*p.tmpl).Shown
+		}
+		known := []string{}
+		for _, id := range shown {
+			if _, ok := r.reg.Get(id); ok {
+				known = append(known, id)
+			}
+		}
+		v.Phases = append(v.Phases, PhaseView{p.id, p.name, p.tmpl == nil, known})
 	}
 	return v
 }

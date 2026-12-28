@@ -138,6 +138,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("DELETE /api/rooms/{code}", s.handleEndRoom)
 	s.mux.HandleFunc("POST /api/rooms/{code}/hintergrund", s.handleUploadBackground)
 	s.mux.HandleFunc("GET /api/rooms/{code}/hintergrund", s.handleBackground)
+	s.mux.HandleFunc("GET /api/rooms/{code}/phasen/{id}", s.handlePhasePreview)
 	s.mux.HandleFunc("POST /api/rooms/{code}/werkzeuge/{tool}", s.handleToolUpload)
 	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
 	s.collectionRoutes()
@@ -371,7 +372,7 @@ func (s *Server) handleBackground(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	version, _ := strconv.Atoi(r.URL.Query().Get("v"))
+	version, _ := strconv.ParseInt(r.URL.Query().Get("v"), 10, 64)
 	data, mime, ok := rm.BackgroundImage(version)
 	if !ok {
 		http.NotFound(w, r)

@@ -120,7 +120,7 @@
               <button id="tplButton" class="small" type="button" aria-expanded="false" aria-controls="tplPanel"
                 title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlagen</button>
               <button id="flowButton" class="small" type="button" aria-expanded="false" aria-controls="flowPanel"
-                title="Vorlagen als Phasen einer Stunde aneinanderreihen">Verlauf</button>
+                title="Vorlagen als Phasen einer Stunde aneinanderreihen">Verlauf planen</button>
             </div>
           </header>
           <nav id="phaseBar" class="phase-bar" aria-label="Phasen des Unterrichtsverlaufs" hidden>
@@ -134,6 +134,7 @@
             <div id="stageContent" class="stage-content page-board"></div>
             <div id="stageGrid" class="stage-grid" hidden></div>
             <div id="stageItems" class="stage-items"></div>
+            <p id="stagePreview" class="stage-vorschau" role="status" hidden></p>
             <div id="dropGhost" class="drop-ghost" hidden></div>
             <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug aus der Leiste links auf die Bühne oder tippe es an.</p>
           </div>
@@ -247,12 +248,13 @@
     <p id="tplError" class="error small-text" role="alert"></p>
   </section>
   <section id="flowPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="flowTitle" hidden>
-    <h2 id="flowTitle">Unterrichtsverlauf</h2>
+    <h2 id="flowTitle">Unterrichtsverlauf planen</h2>
     <button id="flowRestore" class="small" type="button" title="Die Tafel vor dem letzten Laden zurückholen, mit ihrem Stand" hidden>↶ Vorherige Tafel zurückholen</button>
     <p id="flowIntro" class="muted small-text">Reihe Vorlagen als Phasen einer Stunde aneinander. Im Unterricht wechselst du mit
       „Weiter“ und „Zurück“, und jede Phase behält ihren Stand. Liegt schon etwas auf der Tafel, wird das die erste Phase.</p>
     <div id="flowRunning" hidden>
       <p class="bg-label">Phasen dieser Tafel</p>
+      <p class="muted small-text phasen-hinweis">Tippe eine Phase an, um sie auf der Bühne anzusehen. Die Tafel der Klasse bleibt, wie sie ist.</p>
       <ol id="flowPhases" class="tpl-list"></ol>
     </div>
     <form id="flowAdd" class="tpl-save">

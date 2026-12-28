@@ -5,6 +5,7 @@
 // ihren Stand. Beides enthält nichts von Schülern. Mitgelieferte Einträge
 // (mitgeliefert: true) lassen sich laden, aber nicht ändern.
 import { h } from "/js/client.js";
+import { symbol } from "/js/symbole.js";
 
 const $ = (id) => document.getElementById(id);
 const SCHMAL = window.matchMedia("(max-width: 700px)");
@@ -56,9 +57,10 @@ function umbenennen(name, speichern, fertig) {
  *
  * api(pfad, optionen) fragt den Server, token() ist die Anmeldung, room() der
  * Raumcode, action(name, daten) eine Raum-Aktion, toast(text, knopf) zeigt
- * eine Meldung, beforeOpen() schließt andere Fenster.
+ * eine Meldung, beforeOpen() schließt andere Fenster. zeigeVorschau(phase)
+ * zeigt eine Phase nur auf der Bühne der Lehrkraft, null wieder die Tafel.
  */
-export function vorlagenBereich({ api, token, room, action, toast, beforeOpen }) {
+export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, zeigeVorschau }) {
   let st = null; // letzter Zustand der Tafel
   const verlauf = () => st?.room.flow || null;
 
@@ -212,27 +214,65 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen })
     { id: "flowEnd", title: "Die gezeigte Phase bleibt als normale Tafel stehen, die anderen werden verworfen" }));
   for (const id of ["tplRestore", "flowRestore"]) $(id).addEventListener("click", () => action("restore"));
 
+  // Ausgewählte Phase, deren Vorschau die Bühne zeigt (0 = die Tafel selbst).
+  let vorschau = 0;
+
+  async function waehle(p) {
+    const f = verlauf();
+    vorschau = !f || p.id === f.current ? 0 : p.id;
+    const id = vorschau;
+    zeigePhasen();
+    if (SCHMAL.matches) $("stage").scrollIntoView({ block: "start" });
+    if (!id) return zeigeVorschau(null);
+    await verlaeufe.versuche(async () => {
+      const bild = await api(`/api/rooms/${encodeURIComponent(room())}/phasen/${id}`);
+      const i = verlauf()?.phases.findIndex((q) => q.id === id) ?? -1;
+      // Inzwischen kann eine andere Phase gewählt oder das Fenster zu sein.
+      if (vorschau === id && i >= 0) zeigeVorschau({ ...bild, titel: `${i + 1}. ${verlauf().phases[i].name}` });
+    });
+  }
+  function vorschauEnde() {
+    vorschau = 0;
+    zeigeVorschau(null);
+  }
+
+  /** Werkzeuge einer Phase mit Symbol und Namen. */
+  function werkzeuge(p) {
+    const namen = Object.fromEntries((st?.available ?? []).map((i) => [i.id, i.name]));
+    return h("span", { class: "phase-werkzeuge" }, ...(p.tools.length
+      ? p.tools.map((id) => h("span", { class: "phase-werkzeug" }, symbol(id), namen[id] || id))
+      : ["noch keine Werkzeuge"]));
+  }
+
   function zeigePhasen() {
     const f = verlauf();
     $("flowRunning").hidden = $("flowKeep").hidden = !f;
     $("flowIntro").hidden = !!f;
     $("flowAddLabel").textContent = f ? "Phase anhängen" : "Neuen Verlauf beginnen";
     if (!f) return void $("flowPhases").replaceChildren();
+    const fokus = document.activeElement?.closest?.("#flowPhases .phase-wahl")?.dataset.phase;
     $("flowPhases").replaceChildren(...f.phases.map((p, i) => {
       if (phaseUmbenannt === p.id) {
         return h("li", {}, umbenennen(p.name, async (name) => (action("phaseRename", { id: p.id, name }), true), () => { phaseUmbenannt = 0; zeigePhasen(); }));
       }
       const cur = p.id === f.current;
-      return h("li", { class: `tpl-item phase-zeile${cur ? " jetzt" : ""}` },
-        h("div", { class: "tpl-info" }, h("strong", {}, `${i + 1}. ${p.name}`), cur ? h("span", { class: "small-text muted" }, "gerade auf der Tafel") : null),
+      const zu = vorschau ? p.id === vorschau : cur;
+      return h("li", { class: `tpl-item phase-zeile${cur ? " jetzt" : ""}${zu ? " gewaehlt" : ""}`,
+        onclick: (e) => e.target.closest("button, input") || waehle(p) },
+        h("button", { class: "phase-wahl", type: "button", "data-phase": p.id, "aria-pressed": String(zu), title: "Auf der Bühne ansehen", onclick: () => waehle(p) },
+          h("strong", {}, `${i + 1}. ${p.name}`),
+          cur ? h("span", { class: "small-text muted" }, "gerade auf der Tafel") : null,
+          werkzeuge(p)),
         h("div", { class: "tpl-actions" },
           h("button", { class: "small ghost", type: "button", disabled: i === 0, title: "Nach vorn", "aria-label": `${p.name} nach vorn`, onclick: () => action("phaseMove", { id: p.id, dir: -1 }) }, "↑"),
           h("button", { class: "small ghost", type: "button", disabled: i === f.phases.length - 1, title: "Nach hinten", "aria-label": `${p.name} nach hinten`, onclick: () => action("phaseMove", { id: p.id, dir: 1 }) }, "↓"),
           h("button", { class: "small ghost", type: "button", onclick: () => { phaseUmbenannt = p.id; zeigePhasen(); } }, "Umbenennen"),
           f.phases.length > 1 ? sicherKnopf("Entfernen", "Mit Stand löschen?", () => action("phaseRemove", { id: p.id })) : null,
+          zu && !cur ? h("button", { class: "small primary", type: "button", title: "Die Tafel der Klasse auf diese Phase umschalten", onclick: () => geheZu(p) }, "Auf die Tafel") : null,
         ),
       );
     }));
+    if (fokus) $("flowPhases").querySelector(`[data-phase="${fokus}"]`)?.focus({ preventScroll: true });
   }
 
   // ---- Phasenleiste über der Bühne ----
@@ -268,12 +308,14 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen })
   }
 
   // ---- Fenster ----
-  function fensterFuer(el, btn, oeffne) {
+  function fensterFuer(el, btn, oeffne, { rechts = false, nachLage = () => {} } = {}) {
     const f = {
       offen: () => !el.hidden,
       zu() {
+        const war = !el.hidden;
         el.hidden = true;
         btn.setAttribute("aria-expanded", "false");
+        if (war) nachLage();
       },
       auf() {
         beforeOpen();
@@ -287,11 +329,12 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen })
       // Bildschirmen liegt es unten am Rand (nur CSS).
       lege() {
         el.style.left = el.style.top = "";
-        if (SCHMAL.matches) return;
+        if (SCHMAL.matches) return nachLage();
         const a = btn.getBoundingClientRect();
         const vw = document.documentElement.clientWidth;
-        el.style.left = `${Math.round(Math.min(Math.max(8, a.left), vw - el.offsetWidth - 8))}px`;
+        el.style.left = `${Math.round(rechts ? vw - el.offsetWidth - 8 : Math.min(Math.max(8, a.left), vw - el.offsetWidth - 8))}px`;
         el.style.top = `${Math.round(Math.max(8, Math.min(a.bottom + 8, window.innerHeight - el.offsetHeight - 8)))}px`;
+        nachLage();
       },
     };
     btn.addEventListener("click", () => (f.offen() ? f.zu() : f.auf()));
@@ -319,7 +362,22 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen })
     verlaeufe.start();
     Promise.all([vorlagen.hole().then(fuelleAuswahl), verlaeufe.hole()])
       .then(fenster.flow.lege, (err) => ($("flowError").textContent = err.message));
-  });
+  }, { rechts: true, nachLage: macheBuehneFrei });
+  window.addEventListener("resize", () => fenster.flow.offen() && fenster.flow.lege());
+
+  // Solange das Fenster „Verlauf planen“ rechts offen ist, rückt die Bühne
+  // daneben, damit die gewählte Phase ganz zu sehen ist (wenn Platz ist).
+  function macheBuehneFrei() {
+    const wrap = $("stage").parentElement;
+    wrap.style.paddingRight = wrap.style.paddingBottom = "";
+    if ($("flowPanel").hidden) return vorschauEnde();
+    if (!verlauf()) return;
+    // Auf dem Handy liegt das Fenster unten: Platz zum Hochscrollen der Bühne.
+    if (SCHMAL.matches) return void (wrap.style.paddingBottom = "60vh");
+    const box = wrap.getBoundingClientRect();
+    const weg = box.right - $("flowPanel").getBoundingClientRect().left + 8;
+    if ($("stage").getBoundingClientRect().left + 360 < box.right - weg) wrap.style.paddingRight = `${Math.round(weg)}px`;
+  }
 
   const optionen = (list, vor = "") => [["Eigene", false], ["Mitgeliefert", true]].flatMap(([titel, mit]) => {
     const teil = list.filter((t) => !!t.mitgeliefert === mit);
@@ -345,7 +403,10 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen })
       const lief = gezeigt && gezeigt !== "null";
       gezeigt = key;
       zeigeLeiste();
+      const f = verlauf();
+      if (vorschau && (!f || f.current === vorschau || !f.phases.some((p) => p.id === vorschau))) vorschauEnde();
       zeigePhasen();
+      if (fenster.flow.offen()) fenster.flow.lege();
       // „Laden“ heißt im Verlauf „Als Phase“ und umgekehrt.
       if (!!lief !== !!verlauf()) vorlagen.zeige();
     },
