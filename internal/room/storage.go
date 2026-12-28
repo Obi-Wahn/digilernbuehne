@@ -72,11 +72,25 @@ func (r *Room) storedLocked() int {
 	return n
 }
 
+// trim gibt Dateien frei, die Werkzeuge nur noch für Rückgängig aufheben.
+func (r *Room) trim() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, in := range r.tools {
+		if t, ok := in.(tools.Trimmer); ok {
+			t.Trim()
+		}
+	}
+}
+
 func mb(n int) int { return (n + 1<<20 - 1) >> 20 }
 
 // checkStorageLocked prüft, ob add weitere Bytes in r passen, wenn dabei
 // replaced Bytes wegfallen. Aufrufer hält h.upMu.
 func (h *Hub) checkStorageLocked(r *Room, add, replaced int) error {
+	if r.StoredBytes()-replaced+add > h.roomStorage || h.StoredBytes()-replaced+add > h.totalStorage {
+		r.trim()
+	}
 	if r.StoredBytes()-replaced+add > h.roomStorage {
 		return storageError{fmt.Sprintf(
 			"Für diese Tafel sind zusammen höchstens %d MB an Bildern und Dateien möglich. Bitte erst etwas löschen.",

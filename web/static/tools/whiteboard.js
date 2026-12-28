@@ -31,6 +31,11 @@
 // Mit „Markieren“ wählt die Lehrkraft Striche aus (umkreisen oder antippen,
 // js/auswahl.js) und zieht sie an eine andere Stelle. „move“ nennt dabei immer
 // die neue Lage der Striche; während des Ziehens (live) liegen sie obenauf.
+//
+// Bilder und PDF-Seiten können statt als fester Hintergrund auch frei auf der
+// Seite liegen. Sie sind dann Striche der Art „bild“ mit zwei Punkten (Ecke
+// links oben und rechts unten), liegen immer unter dem Geschriebenen und
+// lassen sich markieren, verschieben und an der Ecke größer ziehen.
 import { h, toolFileUrl } from "/js/client.js";
 import { rahmen, umkreist } from "/js/auswahl.js";
 import { farbschema } from "/js/farbschema.js";
@@ -57,6 +62,8 @@ const SELECTION_PAD = 8; // Abstand des Rahmens beim Markieren in Bildschirmpunk
 // Markieren: höchstens so viele Striche je Nachricht (der Server nimmt 16 KB).
 const MOVE_CHUNK = 250;
 const ERASE_CHUNK = 1000;
+const HANDLE_R = 9; // Griff zum Ändern der Größe: Radius in Bildschirmpunkten
+const MIN_PICTURE = 300; // kleinste Breite und Höhe eines Bildes in Einheiten
 const PAPERS = [["", "Leer"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
 // Grundfarbe der Fläche: wie die Kachel (folgt dem Farbschema) oder immer weiß.
 const SURFACES = [["", "Wie die Kachel"], ["weiss", "Weiß"]];
@@ -65,6 +72,7 @@ const MAX_IMAGE_MB = 10;
 // Schrift auf hellen Seiten (z. B. PDF): „Schwarz oder Weiß“ ist dort immer
 // dunkel, sonst wäre weiße Schrift auf weißem Papier unsichtbar.
 const INK_ON_PAGE = "#1f2328";
+const INK_ON_DARK = "#ffffff"; // … und auf dunklen Bildern hell
 
 /** Breite eines Strichs bei Druck p (0 bis 100). */
 function widthAt(size, p) {
@@ -80,6 +88,8 @@ class Surface {
     box.append(this.canvas);
     this.ctx = this.canvas.getContext("2d");
     this.base = document.createElement("canvas"); // fertige Striche
+    this.under = document.createElement("canvas"); // darunter: Hintergrund und Bilder
+    this.images = new Map(); // Dateien der verschiebbaren Bilder: ID -> { img, dark }
     this.strokes = [];
     this.byId = new Map();
     this.active = new Set(); // Striche, die gerade entstehen
@@ -119,7 +129,7 @@ class Surface {
     this.H = H;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     this.dpr = dpr;
-    for (const c of [this.canvas, this.base]) {
+    for (const c of [this.canvas, this.base, this.under]) {
       c.width = Math.round(W * dpr);
       c.height = Math.round(H * dpr);
     }
@@ -178,6 +188,7 @@ class Surface {
     this.strokes = [];
     this.byId.clear();
     this.active.clear();
+    this.images.clear();
     this.select([]);
     this.recomputeExtent();
     this.updateScale();
@@ -213,6 +224,50 @@ class Surface {
     const bg = this.bg;
     if (!bg?.img) return;
     ctx.drawImage(bg.img, 0, 0, WIDTH, WIDTH / bg.ratio);
+  }
+
+  /** Bilddatei zu einem Bild, lädt sie beim ersten Mal. */
+  image(id) {
+    let it = this.images.get(id);
+    if (it) return it;
+    it = { img: null, dark: null };
+    this.images.set(id, it);
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = () => {
+      if (this.images.get(id) !== it || !img.naturalWidth) return;
+      it.img = img;
+      it.dark = isDark(img);
+      this.invalidate();
+    };
+    img.src = toolFileUrl("whiteboard", id);
+    return it;
+  }
+
+  drawPicture(ctx, s) {
+    const [x, y, , x1, y1] = s.pts;
+    const { img } = this.image(s.image);
+    if (img) return ctx.drawImage(img, x, y, x1 - x, y1 - y);
+    // Noch nicht geladen: heller Platzhalter.
+    ctx.save();
+    ctx.fillStyle = "rgba(128, 128, 128, .25)";
+    ctx.fillRect(x, y, x1 - x, y1 - y);
+    ctx.restore();
+  }
+
+  /**
+   * „Schwarz oder Weiß“ richtet sich auf Bildern nach deren Helligkeit, sonst
+   * wäre weiße Schrift auf einer PDF-Seite unsichtbar. Es zählt, wo der Strich
+   * beginnt, damit er beim Schreiben nicht umspringt.
+   */
+  inkAt(x, y) {
+    for (let i = this.strokes.length - 1; i >= 0; i--) {
+      const s = this.strokes[i];
+      if (!isPicture(s) || !contains(s, x, y)) continue;
+      const { dark } = this.image(s.image);
+      if (dark !== null) return dark ? INK_ON_DARK : INK_ON_PAGE;
+    }
+    return this.palette.fg;
   }
 
   readPalette() {
@@ -253,6 +308,22 @@ class Surface {
   /** Rahmen um die markierten Striche oder null. */
   selectionBox() {
     return this.selected.size ? rahmen(this.strokes.filter((s) => this.selected.has(s.id))) : null;
+  }
+
+  /** Das markierte Bild, wenn genau eines und sonst nichts markiert ist. */
+  selectedPicture() {
+    if (this.selected.size !== 1) return null;
+    const s = this.byId.get([...this.selected][0]);
+    return s && isPicture(s) ? s : null;
+  }
+
+  /** Mitte des Griffs an der Ecke rechts unten, ganz auf der Fläche. */
+  handle() {
+    const s = this.selectedPicture();
+    if (!s) return null;
+    const edge = HANDLE_R + 2;
+    const at = (v, off, size) => (Math.min(v * this.scale + off, size - edge) - off) / this.scale;
+    return [at(s.pts[3], this.offX, this.W), at(s.pts[4], this.offY, this.H)];
   }
 
   /** Gelöschte Striche aus der Auswahl nehmen. */
@@ -372,6 +443,10 @@ class Surface {
       if (!s?.pts.length) continue;
       const dx = it.x - s.pts[0];
       const dy = it.y - s.pts[1];
+      if (it.w && isPicture(s)) {
+        s.pts[3] = s.pts[0] + it.w;
+        s.pts[4] = s.pts[1] + it.h;
+      }
       for (let i = 0; i < s.pts.length; i += 3) {
         s.pts[i] += dx;
         s.pts[i + 1] += dy;
@@ -402,8 +477,19 @@ class Surface {
     this.schedule();
   }
 
+  /** Leert eine Ebene und stellt sie auf Einheiten ein. */
+  cleared(canvas) {
+    const c = canvas.getContext("2d");
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    return this.inUnits(c);
+  }
+
   baseCtx() {
-    const c = this.base.getContext("2d");
+    return this.inUnits(this.base.getContext("2d"));
+  }
+
+  inUnits(c) {
     c.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.offX, this.dpr * this.offY);
     return c;
   }
@@ -416,20 +502,23 @@ class Surface {
       // Die Fläche kann umgezogen sein (z. B. auf die Schülerbühne) oder das
       // Farbschema hat gewechselt.
       this.readPalette();
-      const b = this.base.getContext("2d");
-      b.setTransform(1, 0, 0, 1, 0, 0);
-      b.clearRect(0, 0, this.base.width, this.base.height);
-      const c = this.baseCtx();
-      this.drawBackground(c);
-      for (const s of this.strokes) if (!this.active.has(s.id)) this.drawStroke(c, s);
+      const u = this.cleared(this.under);
+      this.drawBackground(u);
+      const c = this.cleared(this.base);
+      for (const s of this.strokes) if (!this.active.has(s.id)) this.drawStroke(isPicture(s) ? u : c, s);
     }
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.drawImage(this.under, 0, 0);
+    // Bilder, die gerade gezogen werden, bleiben unter dem Geschriebenen.
+    this.inUnits(ctx);
+    for (const s of this.strokes) if (isPicture(s) && this.active.has(s.id)) this.drawPicture(ctx, s);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.base, 0, 0);
     if (this.active.size || this.preview || this.selected.size || this.lasso) {
-      ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.offX, this.dpr * this.offY);
-      for (const s of this.strokes) if (this.active.has(s.id)) this.drawStroke(ctx, s);
+      this.inUnits(ctx);
+      for (const s of this.strokes) if (!isPicture(s) && this.active.has(s.id)) this.drawStroke(ctx, s);
       if (this.preview) this.drawStroke(ctx, this.preview);
       this.drawSelection(ctx);
     }
@@ -438,7 +527,8 @@ class Surface {
   /** Markierte Striche hinterlegen, dazu gestrichelt Rahmen und Schlinge. */
   drawSelection(ctx) {
     const px = 1 / this.scale; // ein Bildschirmpunkt in Einheiten
-    const selected = this.strokes.filter((s) => this.selected.has(s.id));
+    // Bilder bekommen nur den Rahmen, sonst verschwände das Geschriebene darauf.
+    const selected = this.strokes.filter((s) => this.selected.has(s.id) && !isPicture(s));
     for (const s of selected) this.drawStroke(ctx, { ...s, kind: "marker", color: "blau", size: s.size + 10 * px });
     // Darüber noch einmal der Strich selbst, damit er seine Farbe behält
     // (Textmarker nicht, er würde doppelt so dunkel).
@@ -456,6 +546,17 @@ class Surface {
     }
     this.lasso?.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.stroke();
+    const grip = this.handle();
+    if (grip) {
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(grip[0], grip[1], HANDLE_R * px, 0, Math.PI * 2);
+      ctx.fillStyle = this.palette.blau;
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2 * px;
+      ctx.fill();
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -463,7 +564,8 @@ class Surface {
     const pts = s.pts;
     const n = pts.length / 3;
     if (!n) return;
-    const color = (s.kind === "marker" && palette[`marker-${s.color}`]) || palette[s.color] || palette.fg;
+    if (isPicture(s)) return this.drawPicture(ctx, s);
+    const color = (s.kind === "marker" && palette[`marker-${s.color}`]) || (s.color === "fg" ? this.inkAt(pts[0], pts[1]) : palette[s.color]) || palette.fg;
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -520,10 +622,19 @@ class Surface {
     ctx.restore();
   }
 
-  /** Striche, die der Radierer an Punkt (x, y) mit Radius r berührt. */
+  /** Das oberste Bild an Punkt (x, y). */
+  pictureAt(x, y) {
+    return this.strokes.findLast((s) => isPicture(s) && contains(s, x, y))?.id;
+  }
+
+  /**
+   * Striche, die der Radierer an Punkt (x, y) mit Radius r berührt. Bilder
+   * nicht: Wer darauf radiert, meint das Geschriebene.
+   */
   hits(x, y, r) {
     const out = [];
     for (const s of this.strokes) {
+      if (isPicture(s)) continue;
       const pad = r + (s.kind === "marker" ? s.size : widthAt(s.size, 100)) / 2;
       const pts = s.pts;
       for (let i = 0; i < pts.length; i += 3) {
@@ -579,13 +690,57 @@ class Surface {
     const s = Math.min(W / ex, c.height / Math.max(pageH, this.extent.y));
     ctx.setTransform(s, 0, 0, s, Math.max(0, (W - ex * s) / 2), 0);
     this.drawBackground(ctx);
-    for (const st of this.strokes) this.drawStroke(ctx, st);
+    for (const st of this.strokes) if (isPicture(st)) this.drawPicture(ctx, st);
+    for (const st of this.strokes) if (!isPicture(st)) this.drawStroke(ctx, st);
     c.toBlob(cb, "image/png");
   }
 }
 
+const isPicture = (s) => s.kind === "bild";
+
+/** Liegt (x, y) auf dem Bild s? */
+function contains(s, x, y) {
+  return x >= s.pts[0] && x <= s.pts[3] && y >= s.pts[1] && y <= s.pts[4];
+}
+
+/** Ist das Bild überwiegend dunkel? null, wenn es größtenteils durchsichtig ist. */
+function isDark(img) {
+  const n = 16;
+  const c = document.createElement("canvas");
+  c.width = c.height = n;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, n, n);
+  const d = ctx.getImageData(0, 0, n, n).data;
+  let light = 0;
+  let alpha = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    light += (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) * d[i + 3];
+    alpha += d[i + 3];
+  }
+  return alpha < 0.5 * 255 * n * n ? null : light / alpha < 110;
+}
+
+/** Höhe/Breite einer Bilddatei, so wie der Browser sie zeigt (Fotos gedreht). */
+async function pictureRatio(file) {
+  // Als Daten-Adresse, weil die Seite keine blob:-Bilder erlaubt (CSP).
+  const url = await new Promise((done) => {
+    const r = new FileReader();
+    r.onload = () => done(r.result);
+    r.onerror = () => done("");
+    r.readAsDataURL(file);
+  });
+  const img = new Image();
+  img.src = url;
+  try {
+    await img.decode();
+  } catch {
+    throw new Error("Das Bild lässt sich nicht öffnen.");
+  }
+  return img.naturalHeight / img.naturalWidth;
+}
+
 function norm(s) {
-  return { id: s.id, kind: s.kind, color: s.color, size: s.size, straight: !!s.straight, pts: Array.isArray(s.pts) ? s.pts.slice() : [] };
+  return { id: s.id, image: s.image, kind: s.kind, color: s.color, size: s.size || 0, straight: !!s.straight, pts: Array.isArray(s.pts) ? s.pts.slice() : [] };
 }
 
 /** Glatte Linie durch die Mittelpunkte zwischen den Punkten. */
@@ -912,21 +1067,24 @@ function teacherView(el, ctx) {
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
   const savePng = h("button", { type: "button", class: "small", onclick: download }, "Als Bild speichern");
-  const clear = h("button", { type: "button", class: "small danger", title: "Alle Striche dieser Seite löschen", onclick: () => act("clear") }, "Alles löschen");
+  const clear = h("button", { type: "button", class: "small danger", title: "Alle Striche und verschiebbaren Bilder dieser Seite löschen", onclick: () => act("clear") }, "Alles löschen");
   const hint = h("p", { class: "small-text muted wb-hinweis" });
 
   // Seiten: PDF oder Bilder als Hintergrund einfügen, leere Seite, entfernen.
   const fileInput = h("input", { type: "file", accept: [...IMAGE_TYPES, "application/pdf", ".pdf"].join(","), multiple: true, hidden: true });
-  const importBtn = h("button", { type: "button", class: "small primary", title: "Seiten eines PDFs (z. B. aus GoodNotes exportiert) oder Bilder als Hintergrund einfügen, auf dem du weiterschreibst", onclick: () => ((closeAfterImport = false), fileInput.click()) }, "PDF oder Bild einfügen");
+  const importBtn = h("button", { type: "button", class: "small primary", title: "Seiten eines PDFs (z. B. aus GoodNotes exportiert) oder Bilder einfügen: frei verschiebbar oder als feste Seite zum Beschriften", onclick: () => ((closeAfterImport = false), fileInput.click()) }, "PDF oder Bild einfügen");
   const addPageBtn = h("button", { type: "button", class: "small", title: "Leere Seite hinter dieser einfügen", onclick: () => ctx.action("addPage") }, "Leere Seite");
   const removePageBtn = h("button", { type: "button", class: "small danger", onclick: removePage }, "Seite entfernen");
   const pdfName = h("p", { class: "small-text wb-pdf-name" });
   const pdfPages = h("input", { class: "wb-pdf-seiten", placeholder: "alle", "aria-label": "Seiten, z. B. 1-3, 5" });
-  const pdfGo = h("button", { type: "button", class: "small primary" }, "Einfügen");
-  const pdfCancel = h("button", { type: "button", class: "small ghost", onclick: () => (closePdf(), say("")) }, "Abbrechen");
+  const asPicture = h("button", { type: "button", class: "small primary", title: "Liegt auf dieser Seite. Mit „Markieren“ lässt es sich verschieben, in der Größe ändern und löschen.", onclick: () => insertPicked(true) }, "Frei verschiebbar");
+  const asPage = h("button", { type: "button", class: "small", title: "Als eigene Seite, die beim Schreiben nicht verrutscht, z. B. ein Arbeitsblatt", onclick: () => insertPicked(false) }, "Als feste Seite");
+  const pdfCancel = h("button", { type: "button", class: "small ghost", onclick: () => (closePicked(), say("")) }, "Abbrechen");
+  const pdfPagesRow = h("div", { class: "row" }, h("label", { class: "inline" }, "Seiten ", pdfPages));
   const pdfBox = h("div", { class: "wb-pdf", hidden: true },
     pdfName,
-    h("div", { class: "row" }, h("label", { class: "inline" }, "Seiten ", pdfPages), pdfGo, pdfCancel));
+    pdfPagesRow,
+    h("div", { class: "row" }, asPicture, asPage, pdfCancel));
   const pageStatus = h("p", { class: "small-text muted wb-seiten-status", "aria-live": "polite" });
   const teil = (art, titel, ...kinder) =>
     h("div", { class: "wb-menue-teil", "data-ab": art }, h("p", { class: "wb-menue-titel" }, titel), h("div", { class: "ab-body" }, ...kinder));
@@ -1257,16 +1415,37 @@ function teacherView(el, ctx) {
   }
 
   // --- Markieren und verschieben ---
+  /** Liegt der Punkt (Einheiten) auf dem Griff des markierten Bildes? */
+  function onHandle([x, y], touch) {
+    const g = surface.handle();
+    return !!g && Math.hypot(x - g[0], y - g[1]) * surface.scale <= (touch ? 24 : 16);
+  }
   /** Liegt der Punkt (Einheiten) im Rahmen der Auswahl? */
   function inSelection([x, y]) {
     const b = surface.selectionBox();
     const pad = (SELECTION_PAD + 6) / surface.scale; // etwas Rand für Finger
     return !!b && x >= b.x0 - pad && x <= b.x1 + pad && y >= b.y0 - pad && y <= b.y1 + pad;
   }
+  /** Lage eines Strichs für „move“, bei Bildern mit Breite und Höhe. */
+  function place0(s) {
+    const at = { id: s.id, x: s.pts[0], y: s.pts[1] };
+    return isPicture(s) ? { ...at, w: s.pts[3] - s.pts[0], h: s.pts[4] - s.pts[1] } : at;
+  }
   function startSelect(e) {
     const at = point(e);
     const c = { pointerId: e.pointerId, type: e.pointerType, page: surface.page, anchor: [e.clientX, e.clientY], from: at };
-    if (inSelection(at)) {
+    const pic = onHandle(at, e.pointerType !== "mouse") ? surface.selectedPicture() : null;
+    if (pic) {
+      // Größe ändern: Die Ecke links oben bleibt, das Seitenverhältnis auch.
+      const [x, y] = pic.pts;
+      const w = pic.pts[3] - x;
+      const hgt = pic.pts[4] - y;
+      const [, , x1, y1] = area();
+      c.move = {
+        group: newStrokeId(), start: [place0(pic)], begun: false,
+        resize: { x, y, w, h: hgt, max: Math.max(1, Math.min((x1 - x) / w, (y1 - y) / hgt)), min: Math.min(1, MIN_PICTURE / Math.min(w, hgt)) },
+      };
+    } else if (inSelection(at)) {
       const strokes = surface.strokes.filter((s) => surface.selected.has(s.id));
       const b = rahmen(strokes);
       // Nichts über den Rand schieben (dort würde alles verkleinert). Was
@@ -1275,7 +1454,7 @@ function teacherView(el, ctx) {
       const [x0, y0, x1, y1] = area();
       c.move = {
         group: newStrokeId(),
-        start: strokes.map((s) => ({ id: s.id, x: s.pts[0], y: s.pts[1] })),
+        start: strokes.map(place0),
         dx: [Math.min(0, Math.ceil(x0 + pad - b.x0)), Math.max(0, Math.floor(x1 - pad - b.x1))],
         dy: [Math.min(0, Math.ceil(y0 + pad - b.y0)), Math.max(0, Math.floor(y1 - pad - b.y1))],
         begun: false,
@@ -1309,7 +1488,7 @@ function teacherView(el, ctx) {
       deleteBtn.hidden = true;
     }
     const [x, y] = point(last);
-    m.items = shifted(m, x - c.from[0], y - c.from[1]);
+    m.items = m.resize ? resized(m, x - c.from[0], y - c.from[1]) : shifted(m, x - c.from[0], y - c.from[1]);
     surface.apply({ op: "move", page: c.page, items: m.items, group: m.group, live: true, local: true });
     // Je mehr Striche, desto seltener; sehr viele erst beim Loslassen.
     const n = m.items.length;
@@ -1323,7 +1502,14 @@ function teacherView(el, ctx) {
   function shifted(m, dx, dy) {
     const x = Math.min(Math.max(dx, m.dx[0]), m.dx[1]);
     const y = Math.min(Math.max(dy, m.dy[0]), m.dy[1]);
-    return m.start.map((s) => ({ id: s.id, x: s.x + x, y: s.y + y }));
+    return m.start.map((s) => ({ ...s, x: s.x + x, y: s.y + y }));
+  }
+  /** Größe aus dem Weg des Griffs, gemessen entlang der Diagonale des Bildes. */
+  function resized(m, dx, dy) {
+    const r = m.resize;
+    const f = 1 + (dx * r.w + dy * r.h) / (r.w * r.w + r.h * r.h);
+    const k = Math.min(Math.max(f, r.min), r.max);
+    return [{ id: m.start[0].id, x: r.x, y: r.y, w: Math.floor(r.w * k), h: Math.floor(r.h * k) }];
   }
   /** Umkreisen, Antippen oder Ziehen ist zu Ende; cancelled stellt alles zurück. */
   function endSelect(c, cancelled) {
@@ -1343,9 +1529,13 @@ function teacherView(el, ctx) {
     if (lasso) return surface.select(umkreist(lasso, surface.strokes));
     // Angetippt: der oberste Strich dort. Ein Tipp in die Auswahl neben alle
     // Striche lässt sie bestehen.
-    const hit = surface.hits(c.from[0], c.from[1], Math.max(150, 14 / surface.scale)).pop();
+    // Geschriebenes geht vor, sonst zählt das Bild darunter.
+    const hit = surface.hits(c.from[0], c.from[1], Math.max(150, 14 / surface.scale)).pop() || surface.pictureAt(c.from[0], c.from[1]);
     if (hit) {
       if (!surface.selected.has(hit)) surface.select([hit]);
+      // Noch ein Tipp auf das markierte Bild hebt die Markierung auf. Füllt es
+      // die Fläche, gäbe es sonst keine Stelle daneben.
+      else if (!c.move?.resize && surface.selectedPicture()) surface.select([]);
     } else if (!c.move) surface.select([]);
   }
   function eraseSelected() {
@@ -1361,10 +1551,13 @@ function teacherView(el, ctx) {
     if (deleteBtn.hidden) return;
     const size = deleteBtn.offsetWidth || 40;
     const top = b.y0 * surface.scale + surface.offY - SELECTION_PAD - 6 - size;
-    const below = b.y1 * surface.scale + surface.offY + SELECTION_PAD + 6;
+    const grip = surface.selectedPicture() ? HANDLE_R : 0;
+    const below = b.y1 * surface.scale + surface.offY + SELECTION_PAD + 6 + grip;
+    // Großes Bild ohne Platz darüber: in die Ecke des Bildes, nicht auf den Griff.
+    const inside = grip && (b.y1 - b.y0) * surface.scale > 2 * size + 20 ? Math.max(4, b.y0 * surface.scale + surface.offY + 6) : 0;
     const left = b.x1 * surface.scale + surface.offX + SELECTION_PAD - size;
     deleteBtn.style.left = `${Math.min(Math.max(left, 4), surface.W - size - 4)}px`;
-    deleteBtn.style.top = `${top >= 4 ? top : Math.min(below, surface.H - size - 4)}px`;
+    deleteBtn.style.top = `${top >= 4 ? top : inside || Math.min(below, surface.H - size - 4)}px`;
   }
   surface.onSelection = placeDelete;
 
@@ -1508,7 +1701,7 @@ function teacherView(el, ctx) {
     if (prefs.scribble === false || c.shape || s.kind !== "stift" || c.page !== surface.page) return;
     const k = kritzelei(s.pts, c.last - c.start, surface.scale);
     if (!k) return;
-    const ids = ueberkritzelt(k, surface.strokes.filter((o) => o.id !== s.id));
+    const ids = ueberkritzelt(k, surface.strokes.filter((o) => o.id !== s.id && !isPicture(o)));
     if (ids.every((id) => hatching.has(id))) {
       hatching.add(s.id);
       return;
@@ -1601,7 +1794,7 @@ function teacherView(el, ctx) {
   // Ist das Whiteboard noch ganz leer, ersetzt die erste neue Seite die leere.
   function onlyEmpty() {
     const pages = view?.pages || [];
-    return pages.length === 1 && !pages[0].bg && !pages[0].strokes;
+    return pages.length === 1 && !pages[0].bg && !pages[0].strokes && !surface.strokes.length;
   }
   function freePages() {
     return (view?.maxPages || 30) - (view?.count || 1) + (onlyEmpty() ? 1 : 0);
@@ -1614,54 +1807,139 @@ function teacherView(el, ctx) {
     importBtn.disabled = quickImport.disabled = on;
   }
 
-  let pdfDoc = null;
-  function closePdf() {
-    pdfDoc?.close();
-    pdfDoc = null;
+  // Ausgewählte Dateien, bis feststeht, wie sie auf das Whiteboard kommen:
+  // { doc } für ein PDF oder { files } für Bilder, dazu die Stelle beim Ablegen.
+  let picked = null;
+  function closePicked() {
+    picked?.doc?.close();
+    picked = null;
     pdfBox.hidden = true;
     importBusy(false);
   }
-
-  async function preparePdf(f) {
-    say("Öffne das PDF …");
-    importBusy(true);
-    try {
-      pdfDoc = await openPdf(f);
-    } catch (err) {
-      closePdf();
-      return say(err.message, true);
-    }
-    const free = freePages();
-    pdfName.textContent = `${f.name || "PDF"}: ${pdfDoc.pages === 1 ? "1 Seite" : `${pdfDoc.pages} Seiten`}`;
-    pdfPages.value = pdfDoc.pages > free ? `1-${Math.max(1, free)}` : "";
+  function showPicked(p, name) {
+    picked = p;
+    pdfName.textContent = name;
+    pdfPagesRow.hidden = !p.doc;
     pdfBox.hidden = false;
+    importBusy(false);
     pdfBox.scrollIntoView({ block: "nearest" });
-    say(pdfDoc.pages > free ? `Es passen noch ${free} Seiten dazu; wähle die Seiten.` : "Welche Seiten? Leer lassen für alle.");
-    pdfPages.focus();
   }
 
-  pdfGo.addEventListener("click", async () => {
-    if (!pdfDoc) return;
+  async function preparePdf(f, at) {
+    say("Öffne das PDF …");
+    importBusy(true);
+    let doc;
+    try {
+      doc = await openPdf(f);
+    } catch (err) {
+      closePicked();
+      return say(err.message, true);
+    }
+    showPicked({ doc, at }, `${f.name || "PDF"}: ${doc.pages === 1 ? "1 Seite" : `${doc.pages} Seiten`}`);
+    pdfPages.value = "";
+    pdfPagesRow.hidden = doc.pages === 1;
+    say(doc.pages > 1 ? "Welche Seiten? Leer lassen für alle." : "");
+    if (doc.pages > 1) pdfPages.focus();
+  }
+
+  /** So viele verschiebbare Bilder passen noch auf die gezeigte Seite. */
+  function freePictures() {
+    return (view?.maxPictures || 30) - surface.strokes.filter(isPicture).length;
+  }
+
+  /** Fügt die ausgewählten Dateien ein: frei verschiebbar oder als feste Seiten. */
+  async function insertPicked(movable) {
+    if (!picked) return;
+    const { doc, files, at } = picked;
     let pages;
     try {
-      pages = parsePages(pdfPages.value, pdfDoc.pages);
+      pages = doc ? parsePages(pdfPages.value, doc.pages) : files.map((_, i) => i + 1);
     } catch (err) {
       return say(err.message, true);
     }
-    const free = freePages();
-    if (pages.length > free) return say(`Es passen nur noch ${free} Seiten dazu; bitte weniger wählen.`, true);
-    const doc = pdfDoc;
-    pdfDoc = null; // nicht doppelt starten
+    const n = pages.length;
+    const free = movable ? freePictures() : freePages();
+    if (n > free) {
+      const what = movable ? (free === 1 ? "1 Bild" : `${free} Bilder`) : free === 1 ? "1 Seite" : `${free} Seiten`;
+      return say(`Es ${free === 1 ? "passt" : "passen"} nur noch ${what} dazu${doc ? "; bitte weniger wählen" : ""}.`, true);
+    }
+    picked = null; // nicht doppelt starten
     pdfBox.hidden = true;
-    await insertPages(pages.length, async (i) => {
-      const nr = pages[i];
-      say(`Wandle Seite ${nr} um (${i + 1} von ${pages.length}) …`);
-      const blob = await doc.render(nr);
-      return new File([blob], `seite-${nr}.jpg`, { type: "image/jpeg" });
-    });
-    doc.close();
-    closePdf();
-  });
+    const get = async (i) => {
+      if (!doc) {
+        say(n > 1 ? `Lade ${i + 1} von ${n} hoch …` : "Lade hoch …");
+        return files[i];
+      }
+      say(`Wandle Seite ${pages[i]} um (${i + 1} von ${n}) …`);
+      const blob = await doc.render(pages[i]);
+      return new File([blob], `seite-${pages[i]}.jpg`, { type: "image/jpeg" });
+    };
+    if (movable) await insertPictures(n, get, at);
+    else await insertPages(n, get);
+    doc?.close();
+  }
+
+  // Gerade eingefügte Bilder: Sobald sie auf der Fläche liegen, sind sie
+  // markiert und lassen sich gleich verschieben.
+  let awaited = new Set();
+  function markInserted() {
+    if (!awaited.size || current || ![...awaited].every((id) => surface.byId.has(id))) return;
+    arm(null);
+    setPref("tool", "auswahl");
+    surface.select([...awaited]);
+    awaited = new Set();
+  }
+
+  /** Legt n Bilder auf die gezeigte Seite, eines groß, mehrere nebeneinander. */
+  async function insertPictures(n, get, at) {
+    if (!ctx.upload) return say("Hochladen ist hier nicht möglich.", true);
+    const page = surface.page;
+    const ids = [];
+    importBusy(true);
+    try {
+      for (let i = 0; i < n; i++) {
+        const f = await get(i);
+        const ratio = await pictureRatio(f);
+        const id = newStrokeId();
+        await ctx.upload(f, { art: "element", name: id });
+        act("image", { id, ref: id, pts: pictureBox(ratio, i, n, at) }, page);
+        ids.push(id);
+      }
+      say("Mit „Markieren“ kannst du es verschieben und an der Ecke größer oder kleiner ziehen.");
+      setMenu(false);
+    } catch (err) {
+      say(err.message, true);
+    } finally {
+      importBusy(false);
+      if (page === surface.page) {
+        awaited = new Set(ids);
+        markInserted();
+      }
+    }
+  }
+
+  /** Ecken für Bild i von n mit Höhe/Breite ratio; at = Mitte beim Ablegen. */
+  function pictureBox(ratio, i, n, at) {
+    const [x0, y0, x1, y1] = area();
+    // So viele Spalten, dass die Bilder möglichst groß werden.
+    let cols = 1;
+    let best = 0;
+    for (let c = 1; c <= n; c++) {
+      const w = Math.min((x1 - x0) / c, (y1 - y0) / Math.ceil(n / c) / ratio);
+      if (w > best) [cols, best] = [c, w];
+    }
+    const cw = (x1 - x0) / cols;
+    const ch = (y1 - y0) / Math.ceil(n / cols);
+    const fill = n > 1 ? 0.92 : 0.7;
+    // Sehr schmale oder flache Bilder bleiben mindestens 100 Einheiten dick.
+    const w = Math.max(100, Math.min(fill * cw, (fill * ch) / ratio));
+    const hgt = Math.max(100, w * ratio);
+    const cx = n === 1 && at ? at[0] : x0 + ((i % cols) + 0.5) * cw;
+    const cy = n === 1 && at ? at[1] : y0 + (Math.floor(i / cols) + 0.5) * ch;
+    const x = Math.round(Math.max(x0, Math.min(cx - w / 2, x1 - w)));
+    const y = Math.round(Math.max(y0, Math.min(cy - hgt / 2, y1 - hgt)));
+    return [x, y, 0, x + Math.round(w), y + Math.round(hgt), 0];
+  }
 
   /** Lädt n Seitenbilder hoch (get(i) liefert das i-te) und zeigt die erste. */
   async function insertPages(n, get) {
@@ -1687,23 +1965,21 @@ function teacherView(el, ctx) {
     }
   }
 
-  async function importFiles(list) {
+  async function importFiles(list, at) {
     const files = Array.from(list || []);
-    if (!files.length) return;
+    if (!files.length || importBtn.disabled) return;
+    closePicked();
     const pdf = files.find(isPdf);
     if (pdf) {
       if (files.length > 1) return say("Bitte ein PDF einzeln einfügen.", true);
-      return preparePdf(pdf);
+      return preparePdf(pdf, at);
     }
     for (const f of files) {
       if (f.type && !IMAGE_TYPES.includes(f.type)) return say(`${f.name || "Datei"}: bitte ein PDF oder ein PNG-, JPEG- oder WebP-Bild wählen.`, true);
       if (f.size > MAX_IMAGE_MB * 1024 * 1024) return say(`${f.name || "Bild"} ist zu groß (höchstens ${MAX_IMAGE_MB} MB).`, true);
     }
-    if (files.length > freePages()) return say(`Es passen nur noch ${freePages()} Seiten dazu.`, true);
-    await insertPages(files.length, async (i) => {
-      say(files.length > 1 ? `Lade ${i + 1} von ${files.length} hoch …` : "Lade hoch …");
-      return files[i];
-    });
+    showPicked({ files, at }, files.length > 1 ? `${files.length} Bilder` : files[0].name || "Bild");
+    say("");
   }
   fileInput.addEventListener("change", () => {
     if (closeAfterImport) setMenu(true);
@@ -1719,7 +1995,7 @@ function teacherView(el, ctx) {
     e.preventDefault();
     closeAfterImport = false;
     setMenu(true);
-    importFiles(e.dataTransfer.files);
+    importFiles(e.dataTransfer.files, point(e).slice(0, 2));
   });
 
   const ro = new ResizeObserver(() => requestAnimationFrame(fitShape));
@@ -1753,10 +2029,13 @@ function teacherView(el, ctx) {
       // Nach dem Zustand hat die Vorschau ihre neue Größe.
       requestAnimationFrame(fitShape);
     },
-    live: v0.live,
+    live(m) {
+      v0.live(m);
+      markInserted();
+    },
     destroy() {
       if (big) setBig(false);
-      closePdf();
+      closePicked();
       clearTimeout(removeArmed);
       ro.disconnect();
       barRo.disconnect();

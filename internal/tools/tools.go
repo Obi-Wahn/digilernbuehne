@@ -151,6 +151,8 @@ const (
 	KindDefault = ""
 	// KindDownload ist eine Datei, die Schüler herunterladen können.
 	KindDownload = "download"
+	// KindElement ist ein Bild, das frei auf der Fläche liegt (Whiteboard).
+	KindElement = "element"
 )
 
 // Upload ist eine von der Lehrkraft hochgeladene Datei.
@@ -158,7 +160,7 @@ type Upload struct {
 	Data []byte
 	// Name ist der Dateiname, den die Lehrkraft angegeben hat (kann leer sein).
 	Name string
-	// Kind ist KindDefault oder KindDownload.
+	// Kind ist KindDefault, KindDownload oder KindElement.
 	Kind string
 }
 
@@ -184,6 +186,13 @@ type Uploader interface {
 	// Size liefert, wie viele Bytes die Dateien des Werkzeugs gerade
 	// belegen (für die Speichergrenzen pro Tafel und Server).
 	Size() int
+}
+
+// Trimmer können Uploader zusätzlich implementieren, die gelöschte Dateien
+// noch für Rückgängig aufheben. Reicht der Speicher nicht, ruft der Server
+// Trim auf; danach zählt Size nur noch, was wirklich zu sehen ist.
+type Trimmer interface {
+	Trim()
 }
 
 // Live ist das Ergebnis einer Live-Aktion (siehe Streamer).
