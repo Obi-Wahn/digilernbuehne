@@ -33,7 +33,9 @@ func msgRate(role tools.Role) (perSecond, burst float64) {
 	if role == tools.RoleTeacher {
 		return 200, 600
 	}
-	return 10, 40
+	// Weniger als sendBuffer, damit die Antworten auf einen Schwung immer in
+	// die Warteschlange des Geräts passen.
+	return 10, 20
 }
 
 // bucket ist ein Vorrat, der sich gleichmäßig wieder auffüllt. Er ist nicht
