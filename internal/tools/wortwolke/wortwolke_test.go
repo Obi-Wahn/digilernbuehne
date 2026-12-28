@@ -132,3 +132,20 @@ func TestLimitUndGeschlossen(t *testing.T) {
 		t.Fatal("Leeren löscht Wörter nicht oder ändert Einstellungen")
 	}
 }
+
+func TestKeinDuplikatNachNeuverbinden(t *testing.T) {
+	in := Tool{}.New()
+	do(t, in, student("a"), "submit", `{"text":"Sonne"}`)
+	do(t, in, student("b"), "submit", `{"text":"Sonne"}`)
+	in.Leave("a")
+	if err := in.Handle(student("a"), "submit", json.RawMessage(`{"text":"sonne"}`)); err == nil {
+		t.Fatal("gleiches Wort nach Neuverbinden doppelt angenommen")
+	}
+	if w := in.(*instance).words["sonne"]; w.count != 2 {
+		t.Fatalf("gezählt: %d, erwartet 2", w.count)
+	}
+	// Ein anderes Wort geht weiterhin, und eine neue Runde beginnt leer.
+	do(t, in, student("a"), "submit", `{"text":"Mond"}`)
+	do(t, in, teacher, "clear", "")
+	do(t, in, student("a"), "submit", `{"text":"Sonne"}`)
+}

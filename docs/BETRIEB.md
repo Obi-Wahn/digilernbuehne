@@ -1,6 +1,6 @@
 # Betrieb für die Schul-IT
 
-Die DigiLernbühne ist eine einzige Programmdatei. Sie braucht keine Installation, keine Laufzeitumgebung und kein Internet. Was sie dauerhaft speichert (PIN-Hash und Einstellungen), liegt in einem Datenordner, standardmäßig `daten` neben dem Ort, an dem das Programm gestartet wird.
+Die DigiLernbühne ist eine einzige Programmdatei. Sie braucht keine Installation, keine Laufzeitumgebung und kein Internet. Was sie dauerhaft speichert (PIN-Hash, Einstellungen und Unterrichtsvorlagen), liegt in einem Datenordner, standardmäßig `daten` neben dem Ort, an dem das Programm gestartet wird.
 
 ## Netzwerk
 
@@ -90,7 +90,9 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ## Sichern
 
-Zu sichern ist nur der Datenordner. Er enthält die PIN als bcrypt-Hash und Einstellungen, aber keine Schülerdaten.
+Zu sichern ist nur der Datenordner. Er enthält die PIN als bcrypt-Hash, Einstellungen und Unterrichtsvorlagen, aber keine Schülerdaten.
+
+Unter Linux und macOS darf nur der Benutzer die Datenbank lesen, unter dem der Server läuft. Die Sicherung muss deshalb unter diesem Benutzer oder als Administrator laufen. Einen neuen Datenordner legt das Programm ebenfalls geschützt an, die Rechte eines vorhandenen Ordners ändert es nicht. Unter Windows gelten die Rechte des Ordners: Er sollte dort liegen, wo andere Benutzer des Rechners keinen Zugriff haben.
 
 ## PIN verwalten
 

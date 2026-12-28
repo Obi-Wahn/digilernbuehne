@@ -10,10 +10,13 @@
 // Niemand sieht, wer welches Wort geschickt hat, auch die Lehrkraft nicht.
 // Jedes Gerät sieht nur seine eigenen Wörter. Alles liegt nur im
 // Arbeitsspeicher; verlässt ein Schüler den Raum, wird die Verbindung
-// zwischen Gerät und Wörtern gelöscht.
+// zwischen Gerät und Wörtern gelöscht. Damit Limit und Duplikatprüfung auch
+// nach einem Neuverbinden gelten, bleiben nur Prüfwerte zurück. Aus ihnen
+// lässt sich ohne die Kennung des Geräts nicht ablesen, wer was schickte.
 package wortwolke
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"sort"
@@ -57,7 +60,7 @@ func (Tool) New() tools.Instance { return newInstance() }
 
 func newInstance() *instance {
 	return &instance{
-		words: map[string]*word{}, mine: map[string][]string{}, used: map[string]int{},
+		words: map[string]*word{}, mine: map[string][]string{}, used: map[mark]int{}, sent: map[mark]bool{},
 		limit: defaultLimit, open: true,
 	}
 }
@@ -77,7 +80,22 @@ type instance struct {
 	next   int
 
 	mine map[string][]string // ClientID -> eigene Wörter (Schlüssel), solange verbunden
-	used map[string]int      // ClientID -> Zahl eingeschickter Wörter
+
+	// Diese beiden überdauern das Verlassen des Raums, deshalb ohne ClientID.
+	used map[mark]int  // Prüfwert des Geräts -> Zahl eingeschickter Wörter
+	sent map[mark]bool // Prüfwerte aus Gerät und Wort: schon geschickt
+}
+
+// mark ist ein Prüfwert aus der zufälligen Kennung eines Geräts und
+// wahlweise einem Wort. Kommt das Gerät wieder, entsteht derselbe Wert.
+type mark [sha256.Size]byte
+
+func deviceMark(clientID string) mark { return sha256.Sum256([]byte(clientID)) }
+
+// wordMark trennt mit einem Nullbyte, das weder in Kennungen noch in
+// bereinigten Wörtern vorkommt.
+func wordMark(clientID, key string) mark {
+	return sha256.Sum256([]byte(clientID + "\x00" + key))
 }
 
 // Clean bereinigt ein eingeschicktes Wort und liefert Anzeigetext und
@@ -154,7 +172,7 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 	case "clear":
 		*in = instance{
 			prompt: in.prompt, limit: in.limit, open: in.open,
-			words: map[string]*word{}, mine: map[string][]string{}, used: map[string]int{},
+			words: map[string]*word{}, mine: map[string][]string{}, used: map[mark]int{}, sent: map[mark]bool{},
 		}
 	default:
 		return tools.ErrUnknownAction(action)
@@ -166,17 +184,17 @@ func (in *instance) submit(clientID, raw string) error {
 	if !in.open {
 		return errors.New("Gerade können keine Wörter geschickt werden.")
 	}
-	if in.limit > 0 && in.used[clientID] >= in.limit {
+	device := deviceMark(clientID)
+	if in.limit > 0 && in.used[device] >= in.limit {
 		return errors.New("Du hast schon alle deine Wörter geschickt.")
 	}
 	text, key, err := Clean(raw)
 	if err != nil {
 		return err
 	}
-	for _, k := range in.mine[clientID] {
-		if k == key {
-			return errors.New("Dieses Wort hast du schon geschickt.")
-		}
+	sent := wordMark(clientID, key)
+	if in.sent[sent] {
+		return errors.New("Dieses Wort hast du schon geschickt.")
 	}
 	w := in.words[key]
 	if w == nil {
@@ -188,7 +206,8 @@ func (in *instance) submit(clientID, raw string) error {
 		in.words[key] = w
 	}
 	w.count++
-	in.used[clientID]++
+	in.used[device]++
+	in.sent[sent] = true
 	in.mine[clientID] = append(in.mine[clientID], key)
 	return nil
 }
@@ -232,7 +251,7 @@ func (in *instance) View(a tools.Actor) any {
 		v["rejected"] = items(in.list(Rejected), true)
 	case tools.RoleStudent:
 		v["limit"] = in.limit
-		v["used"] = in.used[a.ClientID]
+		v["used"] = in.used[deviceMark(a.ClientID)]
 		mine := []map[string]any{}
 		for _, k := range in.mine[a.ClientID] {
 			if w := in.words[k]; w != nil {
@@ -246,8 +265,9 @@ func (in *instance) View(a tools.Actor) any {
 	return v
 }
 
-// Leave vergisst, welche Wörter von diesem Gerät kamen. Die Zahl der
-// geschickten Wörter bleibt, damit das Limit auch nach einem Neuverbinden gilt.
+// Leave vergisst, welche Wörter von diesem Gerät kamen. Die Prüfwerte in
+// used und sent bleiben, damit das Limit auch nach einem Neuverbinden gilt
+// und dasselbe Wort nicht doppelt zählt.
 func (in *instance) Leave(clientID string) {
 	delete(in.mine, clientID)
 }
