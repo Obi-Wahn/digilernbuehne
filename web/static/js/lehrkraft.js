@@ -38,7 +38,8 @@ const stage = new StageEditor(
 
 // Werkzeuge, die auch ohne Tafel etwas tun (Gruppen bilden, Meldungen lesen,
 // einen Namen nur für sich ziehen, Nachrichten schicken): Ein Klick in der Werkzeugleiste öffnet nur
-// die Einstellungen. Im Fenster lassen sie sich auch ohne Tafel für die
+// die Einstellungen, damit Namen nicht ungewollt auf der Tafel landen. Ein
+// Doppelklick legt sie wie jedes Werkzeug auf die Tafel. Im Fenster lassen sie sich auch ohne Tafel für die
 // Schülergeräte freigeben.
 const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "zufall"]);
 
@@ -488,7 +489,7 @@ function renderToolbar(st) {
     btn.classList.toggle("open", panel.id === id);
     btn.setAttribute("aria-pressed", String(on));
     btn.title = SETTINGS_ONLY.has(id)
-      ? `${name}: Einstellungen öffnen`
+      ? on ? `${name}: liegt auf der Tafel, Einstellungen öffnen` : `${name}: Klick öffnet die Einstellungen, Doppelklick legt es auf die Tafel`
       : on ? `${name}: liegt auf der Tafel, Einstellungen öffnen` : `${name} auf die Tafel legen`;
   }
 }
@@ -580,11 +581,19 @@ function startToolDrag(e, info, btn) {
   window.addEventListener("pointercancel", cancel);
 }
 
+// Zwei Klicks kurz nacheinander legen jedes Werkzeug auf die Tafel. Selbst
+// gemessen, weil Tablets beim doppelten Antippen nicht immer dblclick melden.
+const DOUBLE_CLICK_MS = 500;
+let lastToolClick = { id: null, at: 0 };
+
 function toolbarClick(id) {
+  const now = performance.now();
+  const double = lastToolClick.id === id && now - lastToolClick.at < DOUBLE_CLICK_MS;
+  lastToolClick = { id, at: now };
   if (isShown(id)) {
     if (stage.shown.at(-1) !== id) conn.action("", "front", { tool: id });
     openPanel(id);
-  } else if (SETTINGS_ONLY.has(id)) {
+  } else if (SETTINGS_ONLY.has(id) && !double) {
     if (panel.id === id) closePanel();
     else openPanel(id, "button");
   } else {

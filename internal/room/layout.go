@@ -69,15 +69,12 @@ type layout struct {
 	aspect float64
 	screen int
 	colors map[string]string // eigene Kachelfarben, bleiben auch beim Ausblenden
-	// over sind ausgeblendete Werkzeuge, die zuletzt über oder unter einem
-	// anderen lagen. Sie dürfen genau so zurückkehren.
-	over map[string]bool
 	// made sind die Anordnungen vor jedem Zusammenrücken, die neueste zuletzt.
 	made []made
 }
 
 func newLayout() layout {
-	return layout{grid: DefaultGrid, rects: map[string]Rect{}, aspect: defaultAspect, colors: map[string]string{}, over: map[string]bool{}}
+	return layout{grid: DefaultGrid, rects: map[string]Rect{}, aspect: defaultAspect, colors: map[string]string{}}
 }
 
 // view liefert die Rechtecke aller angezeigten Werkzeuge.
@@ -97,19 +94,23 @@ func (l *layout) view(shown []string) *LayoutView {
 }
 
 // place gibt einem neu angezeigten Werkzeug einen Platz: an der Stelle at
-// (linke obere Ecke), sonst den alten, sonst einen freien. Ist nichts frei,
-// rücken die anderen Werkzeuge zusammen. others sind die bereits angezeigten
-// Werkzeuge, sizeOf liefert die Standardgrößen.
+// (linke obere Ecke), sonst den alten, sonst einen freien. Ist die Stelle at
+// belegt oder nichts frei, rücken die anderen Werkzeuge zusammen. others sind
+// die bereits angezeigten Werkzeuge, sizeOf liefert die Standardgrößen.
 func (l *layout) place(id string, others []string, sizeOf func(string) [2]float64, at *[2]float64) error {
+	var drop *Rect // belegte Stelle, an die das Werkzeug gezogen wurde
 	if at != nil {
 		if !finite(at[0], at[1]) {
 			return errors.New("ungültige Position")
 		}
 		size := sizeOf(id)
-		return l.set(id, Rect{at[0], at[1], size[0], size[1]})
-	}
-	if r, ok := l.rects[id]; ok {
-		if slices.Contains(others, id) || l.over[id] || !overlapsAny(r, l.rectsOf(others)) {
+		r := l.snap(Rect{at[0], at[1], size[0], size[1]})
+		if slices.Contains(others, id) || !overlapsAny(r, l.rectsOf(others)) {
+			return l.set(id, r)
+		}
+		drop = &r
+	} else if r, ok := l.rects[id]; ok {
+		if slices.Contains(others, id) || !overlapsAny(r, l.rectsOf(others)) {
 			return nil
 		}
 	}
@@ -119,7 +120,7 @@ func (l *layout) place(id string, others []string, sizeOf func(string) [2]float6
 			before[o] = r
 		}
 	}
-	if l.add(id, others, sizeOf) {
+	if l.add(id, others, sizeOf, drop) {
 		l.remember(id, before)
 	}
 	return nil
@@ -149,7 +150,7 @@ func (l *layout) freeSpot(size [2]float64, taken []Rect) (Rect, bool) {
 func (l *layout) arrange(shown []string, sizeOf func(string) [2]float64) {
 	l.made = nil
 	for i, id := range shown {
-		l.add(id, shown[:i], sizeOf)
+		l.add(id, shown[:i], sizeOf, nil)
 	}
 }
 
