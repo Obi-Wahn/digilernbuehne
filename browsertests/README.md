@@ -1,0 +1,34 @@
+# Browser-Tests
+
+Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüler in einem Browser, so wie im Unterricht. Sie laufen automatisch bei jedem Pull Request und auf dem Hauptzweig.
+
+| Datei | Prüft |
+|---|---|
+| `tests/anmelden.spec.js` | PIN, Sperre nach Fehlversuchen, Abmelden, Neuladen |
+| `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
+| `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
+| `tests/verbindung.spec.js` | Netzausfall bei Schülern, Tafel und Lehrkraft |
+
+Jeder Test schlägt außerdem fehl, wenn auf einer Seite ein JavaScript-Fehler auftritt oder eine Seite etwas aus dem Internet laden will.
+
+## Selbst ausführen
+
+Nötig sind Go und Node.js ab Version 20. Zum Bauen und Benutzen der DigiLernbühne braucht man Node.js nicht.
+
+```sh
+cd browsertests
+npm ci                                             # einmalig
+npx playwright install --only-shell chromium       # einmalig, lädt den Testbrowser
+npm test                                           # alle Tests
+npm test -- tests/timer.spec.js                    # nur eine Datei
+```
+
+Das Programm wird dabei aus dem aktuellen Quelltext gebaut. Bei einem Fehler liegen Bildschirmfotos unter `ergebnisse/`, in der CI als Datei `browsertests-bericht` am Lauf.
+
+## Neue Tests
+
+- `hilfen/buehne.js` enthält die Bausteine: `server` (eigener Server je Test, eigener Port, eigener Datenordner), `geraet()` (ein weiteres Gerät) und `leitung` (Verbindung, die sich mit `trenne()` und `verbinde()` unterbrechen lässt).
+- Keine festen Wartezeiten, sondern mit `expect` auf das warten, was auf dem Bildschirm stehen soll.
+- Nur erfundene, neutrale Daten verwenden, bei Namen zum Beispiel Tiere.
+
+Verwendet wird [Playwright](https://playwright.dev) (Apache-2.0), nur für die Tests.

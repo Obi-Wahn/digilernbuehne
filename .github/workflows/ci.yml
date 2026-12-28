@@ -32,6 +32,46 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
 
+  # Bedient die drei Ansichten in einem echten Browser (siehe browsertests/).
+  # Node.js und Playwright braucht nur dieser Job, nicht der Bau.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # actions/checkout kommt mit SHA-256-Repositorys (wie diesem) nicht
+      # zurecht, deshalb wird hier direkt mit git geklont.
+      - name: Checkout
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "$BRANCH" \
+            "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+          git log -1 --format='%H %s'
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: browsertests/package-lock.json
+      - name: Testwerkzeuge holen
+        working-directory: browsertests
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - name: Browser-Tests
+        working-directory: browsertests
+        run: npm test
+      - name: Bericht aufheben
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: browsertests-bericht
+          path: browsertests/ergebnisse/
+          retention-days: 7
+
   build:
     needs: test
     runs-on: ubuntu-latest

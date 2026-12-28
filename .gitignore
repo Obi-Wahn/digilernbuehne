@@ -9,3 +9,6 @@
 *.db-shm
 # PDF.js wird beim Bauen geholt (go generate ./web), nicht eingecheckt
 /web/static/vendor/
+# Browser-Tests: Testwerkzeuge und Berichte
+/browsertests/node_modules/
+/browsertests/ergebnisse/
