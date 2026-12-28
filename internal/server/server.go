@@ -20,6 +20,7 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
+	"github.com/obi-wahn/digilernbuehne/internal/demo"
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
@@ -264,7 +265,8 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 // handleCreateRoom legt für die Lehrkraft eine neue Tafel (einen Raum) an.
 // Die Tafel-Ansicht öffnet sie anschließend per Link oder Raumcode. Mit
 // {"vorlage": id} startet die Tafel mit einer Unterrichtsvorlage, mit
-// {"verlauf": id} mit einem Unterrichtsverlauf.
+// {"verlauf": id} mit einem Unterrichtsverlauf, mit {"demo": true} wird es
+// eine Demo-Tafel mit erfundener Klasse.
 func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	if !s.auth.Valid(bearer(r)) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
@@ -273,6 +275,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	var p struct {
 		Vorlage int64 `json:"vorlage"`
 		Verlauf int64 `json:"verlauf"`
+		Demo    bool  `json:"demo"`
 	}
 	if body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024)); err != nil || (len(body) > 0 && json.Unmarshal(body, &p) != nil) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
@@ -286,7 +289,14 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	case p.Vorlage != 0:
 		sh, id = templates, p.Vorlage
 	}
-	rm := s.hub.Create()
+	var rm *room.Room
+	var demoHints []string
+	if p.Demo {
+		sh = nil
+		rm, demoHints = demo.Start(s.hub)
+	} else {
+		rm = s.hub.Create()
+	}
 	if rm == nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Es laufen schon zu viele Tafeln. Bitte zuerst eine beenden, die nicht mehr gebraucht wird."})
 		return
@@ -295,6 +305,9 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		"code":     rm.Code,
 		"boardUrl": s.boardURL(r, rm.Code),
 		"joinUrl":  s.joinURL(r, rm.Code),
+	}
+	if len(demoHints) > 0 {
+		out["hinweise"] = demoHints
 	}
 	if sh != nil {
 		hints, loadErr, err := s.apply(sh, id, rm)

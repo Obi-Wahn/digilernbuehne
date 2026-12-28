@@ -73,6 +73,7 @@ type Room struct {
 	created       time.Time
 	ended         bool
 	maxStudents   int
+	demo          bool // Demo-Tafel mit erfundener Klasse (internal/demo)
 }
 
 func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *Room {
@@ -108,7 +109,7 @@ func (r *Room) Join(c Client, greeting ...[]byte) error {
 		c.Send(msg)
 	}
 	r.clients[c] = struct{}{}
-	r.lastActive = time.Now()
+	r.usedLocked(c.Actor())
 	r.updateStudentsLocked()
 	r.announceLocked(c)
 	return nil
@@ -120,8 +121,8 @@ func (r *Room) Leave(c Client) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.clients, c)
-	r.lastActive = time.Now()
 	a := c.Actor()
+	r.usedLocked(a)
 	if a.Role == tools.RoleStudent && !r.hasClientLocked(a.ClientID) {
 		for _, in := range r.tools {
 			in.Leave(a.ClientID)
@@ -138,6 +139,23 @@ func (r *Room) Leave(c Client) {
 
 func (r *Room) touchLocked() { r.lastActive = time.Now() }
 
+// usedLocked merkt sich, dass ein echtes Gerät die Tafel benutzt.
+func (r *Room) usedLocked(a tools.Actor) {
+	if !a.Simulated {
+		r.touchLocked()
+	}
+}
+
+// inUseLocked meldet, ob ein echtes Gerät verbunden ist.
+func (r *Room) inUseLocked() bool {
+	for c := range r.clients {
+		if !c.Actor().Simulated {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Room) hasClientLocked(clientID string) bool {
 	for c := range r.clients {
 		if c.Actor().ClientID == clientID {
@@ -152,8 +170,8 @@ func (r *Room) hasClientLocked(clientID string) bool {
 func (r *Room) Handle(c Client, m Message) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.lastActive = time.Now()
 	a := c.Actor()
+	r.usedLocked(a)
 
 	if r.restingActionLocked(c, a, m) {
 		return
@@ -530,7 +548,9 @@ type State struct {
 
 // RoomView enthält die raumweiten Angaben.
 type RoomView struct {
-	Code  string   `json:"code"`
+	Code string `json:"code"`
+	// Demo: Demo-Tafel, Klasse und Inhalte sind erfunden.
+	Demo  bool     `json:"demo,omitempty"`
 	Shown []string `json:"shown"`
 	// ForStudents: auch ohne Tafel für Schüler freigegeben (nur Lehrkraft).
 	// Schüler finden diese Werkzeuge direkt in Shown.
@@ -580,6 +600,7 @@ func (r *Room) stateLocked(a tools.Actor) State {
 		ServerTime: time.Now().UnixMilli(),
 		Room: RoomView{
 			Code:         r.Code,
+			Demo:         r.demo,
 			Shown:        slices.Clone(r.shown),
 			StudentCount: len(students),
 			BoardOnline:  board,
@@ -665,6 +686,7 @@ type Summary struct {
 	StudentCount int    `json:"studentCount"`
 	BoardOnline  bool   `json:"boardOnline"`
 	Created      int64  `json:"created"`
+	Demo         bool   `json:"demo,omitempty"`
 }
 
 func (r *Room) summary() Summary {
@@ -672,13 +694,13 @@ func (r *Room) summary() Summary {
 	defer r.mu.Unlock()
 	// Nur Anwesenheit zählen, ohne den Zustand der Werkzeuge zu berechnen.
 	students, board := r.presenceLocked()
-	return Summary{r.Code, len(students), board, r.created.UnixMilli()}
+	return Summary{r.Code, len(students), board, r.created.UnixMilli(), r.demo}
 }
 
 func (r *Room) idleSince() (time.Time, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.lastActive, len(r.clients) == 0
+	return r.lastActive, !r.inUseLocked()
 }
 
 func mustJSON(v any) []byte {
@@ -723,7 +745,13 @@ const CodeLength = 8
 
 // Create eröffnet einen Raum mit neuem, zufälligem Code. Laufen schon so
 // viele Räume wie erlaubt, liefert es nil.
-func (h *Hub) Create() *Room {
+func (h *Hub) Create() *Room { return h.create(false) }
+
+// CreateDemo ist Create für eine Demo-Tafel. Ihre erfundene Klasse kommt aus
+// internal/demo.
+func (h *Hub) CreateDemo() *Room { return h.create(true) }
+
+func (h *Hub) create(demo bool) *Room {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.rooms) >= h.maxRooms {
@@ -733,6 +761,7 @@ func (h *Hub) Create() *Room {
 		code := randomCode()
 		if _, taken := h.rooms[code]; !taken {
 			r := newRoom(code, h.reg, h.maxStudents, time.Now())
+			r.demo = demo
 			h.rooms[code] = r
 			return r
 		}
@@ -809,6 +838,7 @@ func (h *Hub) Cleanup(maxIdle time.Duration) {
 		last, empty := r.idleSince()
 		if empty && time.Since(last) > maxIdle {
 			delete(h.rooms, code)
+			r.end() // auch die erfundene Klasse einer Demo-Tafel geht
 		}
 	}
 }
@@ -922,7 +952,7 @@ func (h *Hub) UsesTool(tool string) bool {
 	for _, r := range h.roomList() {
 		r.mu.Lock()
 		_, ok := r.tools[tool]
-		used := ok && !r.ended && len(r.clients) > 0
+		used := ok && !r.ended && r.inUseLocked()
 		r.mu.Unlock()
 		if used {
 			return true

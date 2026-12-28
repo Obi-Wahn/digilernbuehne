@@ -37,6 +37,9 @@ type Actor struct {
 	Role     Role
 	ClientID string // stabil pro Gerät/Tab, kein personenbezogenes Merkmal
 	Name     string // bei Schülern: frei gewählter Name oder Kürzel
+	// Simulated: erfundener Schüler einer Demo-Tafel, kein echtes Gerät. Er
+	// belegt keinen Platz und hält die Tafel nicht am Leben.
+	Simulated bool
 }
 
 // Info beschreibt ein Werkzeug für die Werkzeugliste der Lehrkraft.

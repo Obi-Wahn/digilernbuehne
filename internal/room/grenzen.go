@@ -46,14 +46,18 @@ func (h *Hub) SetLimits(students, rooms int) {
 
 // admitLocked prüft, ob a noch Platz hat. Schüler zählen je Geräte-ID, damit
 // ein zweiter Tab oder ein Neuverbinden keinen weiteren Platz belegt.
-// Lehrkräfte sind angemeldet und werden nie abgewiesen.
+// Lehrkräfte sind angemeldet und werden nie abgewiesen. Die erfundene Klasse
+// einer Demo-Tafel belegt keine Plätze.
 func (r *Room) admitLocked(a tools.Actor) error {
+	if a.Simulated {
+		return nil
+	}
 	switch a.Role {
 	case tools.RoleStudent:
 		ids := map[string]struct{}{}
 		same := 0
 		for c := range r.clients {
-			if ca := c.Actor(); ca.Role == tools.RoleStudent {
+			if ca := c.Actor(); ca.Role == tools.RoleStudent && !ca.Simulated {
 				ids[ca.ClientID] = struct{}{}
 				if ca.ClientID == a.ClientID {
 					same++

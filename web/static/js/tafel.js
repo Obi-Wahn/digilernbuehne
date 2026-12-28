@@ -24,6 +24,7 @@ function setStandby(on) {
   standby = on;
   $("standby").hidden = !on;
   $("roomInfo").hidden = on;
+  if (on) $("demoInfo").hidden = true;
   if (on) {
     $("welcome").hidden = true;
     // Wartende Anzeige: Farbschema nach Knopf unten rechts (Standard dunkel).
@@ -73,6 +74,7 @@ const conn = connect(
       $("welcome").hidden = shown.length > 0;
       tick();
       $("students").textContent = st.room.studentCount;
+      $("demoInfo").hidden = !st.room.demo;
       document.body.dataset.count = shown.length;
       applyBackground(document.body, st.room.background);
       schemeButton.hidden = st.room.background?.scheme !== "auto";
