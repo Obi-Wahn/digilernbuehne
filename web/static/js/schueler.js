@@ -73,6 +73,7 @@ function enter(join) {
       onState(st) {
         if (st.room.you?.name) $("you").textContent = st.room.you.name;
         last = st;
+        $("demoPill").hidden = !st.room.demo;
         arrange(st);
       },
       onStatus(s) {

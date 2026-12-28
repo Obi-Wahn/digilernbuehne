@@ -23,6 +23,7 @@ var files embed.FS
 // solange das Programm läuft.
 type Entry struct {
 	ID   int64
+	Key  string // Vorlage: Name der Datei ohne Endung
 	Name string
 	List []string // Vorlage: IDs der Werkzeuge; Verlauf: Namen der Phasen
 	Data []byte   // room.Template bzw. room.Flow als JSON
@@ -77,7 +78,9 @@ func Templates() []Entry {
 	var out []Entry
 	for i, key := range order {
 		name, t := read(key)
-		out = append(out, entry(i, name, t.Shown, t))
+		e := entry(i, name, t.Shown, t)
+		e.Key = key
+		out = append(out, e)
 	}
 	return out
 }

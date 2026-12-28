@@ -28,6 +28,10 @@
     </label>
     <ul id="displayList" class="room-list"></ul>
     <p class="row"><button id="newBoard" type="button">Neue Tafel ohne Anzeige anlegen</button></p>
+    <div class="demo-start">
+      <p class="muted">Zum Ausprobieren und Vorführen: eine Tafel mit ausgefüllten Vorlagen und einer erfundenen Klasse, die mitmacht.</p>
+      <button id="newDemo" type="button">Demo-Tafel starten</button>
+    </div>
     <p id="roomsError" class="error" role="alert"></p>
     <h2>Laufende Tafeln</h2>
     <ul id="roomList" class="room-list"></ul>
@@ -43,6 +47,7 @@
     <header class="topbar">
       <strong>DigiLernbühne</strong>
       <span>Raumcode <strong id="roomCode">–</strong></span>
+      <span id="demoPill" class="pill demo" title="Klasse und Inhalte dieser Tafel sind erfunden" hidden>Demo</span>
       <span id="boardState" class="pill"></span>
       <span id="status" class="status"></span>
       <span class="spacer"></span>
@@ -78,6 +83,11 @@
         </div>
       </div>
     </header>
+    <section id="demoHint" class="board-hint" aria-label="Demo-Tafel" hidden>
+      <span><strong>Demo-Tafel:</strong> Klasse und Inhalte sind erfunden. Die Phasen zeigen die mitgelieferten Vorlagen, die Klasse macht mit.</span>
+      <a id="demoJoin" class="button small" href="#" target="_blank" rel="noopener">Selbst als Schüler mitmachen</a>
+      <button id="demoHintClose" class="ghost icon-btn" type="button" aria-label="Hinweis ausblenden" title="Hinweis ausblenden">✕</button>
+    </section>
     <section id="boardHint" class="board-hint" hidden>
       <strong>Noch keine Tafel verbunden.</strong>
       <span>Auf Anzeige zeigen:</span>

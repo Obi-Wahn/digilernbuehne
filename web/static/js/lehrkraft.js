@@ -94,7 +94,7 @@ async function loadRooms() {
       ? rooms.map((r) =>
           h("li", {},
             h("button", { class: "card link", onclick: () => openRoom(r.code) },
-              h("strong", {}, formatCode(r.code)),
+              h("strong", {}, formatCode(r.code), r.demo ? h("span", { class: "pill demo" }, "Demo") : null),
               h("span", {}, `${r.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden"} · ${r.studentCount} Schüler`),
             ),
           ),
@@ -135,10 +135,11 @@ function sendToDisplay(display, room) {
 }
 
 // Legt eine neue Tafel an und schickt sie auf die Anzeige display (optional).
-async function newBoard(display) {
+// start sagt, womit sie beginnt.
+async function newBoard(display, start = vorlagen.startWahl()) {
   $("roomsError").textContent = "";
   try {
-    const { code, hinweise } = await api("/api/rooms", { method: "POST", body: JSON.stringify(vorlagen.startWahl()) });
+    const { code, hinweise } = await api("/api/rooms", { method: "POST", body: JSON.stringify(start) });
     if (hinweise?.length) alertToast(`Tafel angelegt, aber: ${hinweise.join("; ")}`);
     if (display) {
       try {
@@ -153,6 +154,11 @@ async function newBoard(display) {
   }
 }
 $("newBoard").addEventListener("click", () => newBoard(""));
+$("newDemo").addEventListener("click", async () => {
+  $("newDemo").disabled = true; // Doppelklick: keine zwei Demo-Tafeln
+  await newBoard("", { demo: true });
+  $("newDemo").disabled = false;
+});
 
 // Solange die Liste sichtbar ist, regelmäßig aktualisieren.
 setInterval(() => {
@@ -208,6 +214,13 @@ function disarmEnd() {
 }
 
 // ---- Steuerung ----
+let demoHintClosed = false;
+$("demoHintClose").addEventListener("click", () => {
+  demoHintClosed = true;
+  $("demoHint").hidden = true;
+  placePanel();
+});
+
 function openRoom(code) {
   disarmEnd();
   sessionStorage.setItem(ROOM_KEY, code);
@@ -217,7 +230,8 @@ function openRoom(code) {
   $("toolPanelBody").replaceChildren();
   $("toolbar").replaceChildren();
   stage.reset();
-  $("boardHint").hidden = true;
+  $("boardHint").hidden = $("demoHint").hidden = $("demoPill").hidden = true;
+  demoHintClosed = false;
   lastState = null;
   stand = null;
   vorlagen.update(null);
@@ -231,6 +245,7 @@ function openRoom(code) {
         $("boardUrl").textContent = msg.boardUrl;
         // Auf demselben Gerät reicht die relative Adresse.
         $("openHere").href = `/tafel?raum=${encodeURIComponent(msg.room)}`;
+        $("demoJoin").href = `/schueler?raum=${encodeURIComponent(msg.room)}`;
       },
       onState: render,
       onStatus(s) {
@@ -405,6 +420,8 @@ function render(st) {
   $("roomCode").textContent = formatCode(st.room.code);
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
+  $("demoPill").hidden = !st.room.demo;
+  $("demoHint").hidden = !st.room.demo || demoHintClosed;
   const hintWasHidden = $("boardHint").hidden;
   $("boardHint").hidden = st.room.boardOnline;
   if (hintWasHidden && !st.room.boardOnline) loadDisplays().catch(() => {});

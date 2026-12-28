@@ -86,6 +86,10 @@ Der Knopf mit der Schülerzahl oben rechts öffnet den Bereich „Klasse“. Dor
 - **Unterrichtsverlauf:** Unter „Verlauf“ reiht die Lehrkraft bis zu 12 Vorlagen oder leere Tafeln als Phasen aneinander und speichert sie unter einem Namen. Eine Beispielstunde liegt bei. Starten lässt sich ein Verlauf auf einer laufenden Tafel oder gleich beim Anlegen („Beginnen mit“).
 - **Im Unterricht** steht über der Bühne eine Leiste mit den Phasen. „Weiter“, „Zurück“ oder ein Tipp auf eine Phase wechselt; von selbst wechselt nichts. Jede Phase behält ihren Stand, zum Beispiel Tafelbild, Wortwolke und Abstimmung. Countdown und Stoppuhr halten beim Verlassen der Phase an, „bis Uhrzeit“ läuft weiter. Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen.
 
+## Demo-Tafel
+
+Zum Ausprobieren und Vorführen gibt es auf der Seite „Neue Tafel“ den Knopf „Demo-Tafel starten“. Es braucht dafür keine weiteren Geräte. Alle mitgelieferten Vorlagen erscheinen als ausgefüllte Phasen zum Thema Wasserkreislauf, eine letzte Phase zeigt weitere Werkzeuge wie Bild, Mitteilung, Zufallsauswahl und Würfel. Dazu gehört eine erfundene Klasse mit 24 Schülern: Sie stimmt ab, schickt Wörter, liest Mitteilungen, meldet sich und lässt sich in Gruppen einteilen, auch wenn du eigene Fragen stellst oder andere Vorlagen anhängst. Mit „Selbst als Schüler mitmachen“ siehst du die Schüleransicht. Alle Ansichten tragen den Hinweis „Demo“. Andere Tafeln bleiben unberührt, und mit „Tafel beenden“ ist die Demo wieder weg. Nicht dabei sind die Schul-Apps, weil sie eine Zentrale brauchen.
+
 ## Datenschutz
 
 - Es gibt keine Schülerkonten und keine gespeicherte Namensliste. Die Datenbank auf dem Server enthält nur die PIN (als Hash), Einstellungen wie die Adresse der Schulapp-Zentrale sowie die Unterrichtsvorlagen und Unterrichtsverläufe der Lehrkräfte.

@@ -33,6 +33,7 @@
 | `internal/tools` | Schnittstelle für Werkzeuge und Registry |
 | `internal/tools/<id>` | Server-Teil eines Werkzeugs |
 | `internal/mitgeliefert` | mitgelieferte Unterrichtsvorlagen und Beispielverlauf (JSON, ins Programm eingebettet) |
+| `internal/demo` | Demo-Tafel: ausgefüllte Phasen und eine erfundene Klasse, die mitmacht |
 | `internal/store` | SQLite mit einfachen Migrationen |
 | `web/static` | Seiten, CSS, gemeinsame JS-Helfer |
 | `web/static/tools/<id>.js` | Browser-Teil eines Werkzeugs |
@@ -61,6 +62,14 @@ Ein Verlauf (`internal/room/verlauf.go`) reiht bis zu 12 Phasen aneinander, jede
 - **Aktionen** (nur Lehrkraft, ohne Werkzeug): `phase`, `phaseNew`, `phaseRename`, `phaseMove`, `phaseRemove`, `flowEnd` und `restore`. `restore` tauscht die Tafel mit der, die vor dem letzten Laden einer Vorlage oder eines Verlaufs da war. Wird der Speicher knapp, fällt dieser frühere Stand weg, wenn er Dateien enthält.
 - **Speichern:** Vorlagen und Verläufe liegen in den SQLite-Tabellen `vorlagen` und `verlaeufe`, erreichbar über `/api/vorlagen` und `/api/verlaeufe` (nur mit Token). `POST /api/vorlagen/{id}/phase` hängt eine Vorlage als Phase an, `POST /api/rooms` mit `{"verlauf": id}` beginnt gleich mit einem Verlauf. Gespeichert wird nur der Aufbau.
 - **Mitgeliefert:** Die Einträge aus `internal/mitgeliefert` haben negative IDs, lassen sich laden und herunterladen, aber nicht ändern oder löschen. Die Dateien haben dasselbe Format wie eine heruntergeladene Vorlage.
+
+## Demo-Tafel
+
+`POST /api/rooms` mit `{"demo": true}` legt eine Tafel an, die `internal/demo` füllt. Zustand und Raumliste nennen sie mit `demo`, damit alle Ansichten sie kennzeichnen.
+
+- **Phasen:** eine je mitgelieferter Vorlage und eine mit weiteren Werkzeugen. `inhalt.go` ersetzt einzelne Einstellungen der Vorlagen und spielt danach die passenden Aktionen (Wörter, Stimmen, Gruppen). Eine neue Vorlage erscheint von selbst, ohne Eintrag dort aber unausgefüllt.
+- **Klasse:** Jeder erfundene Schüler ist ein `room.Client` ohne Netzwerk. Er bekommt denselben Zustand wie ein Schülergerät und löst dieselben Aktionen aus, mit zufälliger Pause. Werkzeuge brauchen dafür nichts Eigenes. Soll die Klasse auf ein neues Werkzeug reagieren, kommt das in `klasse.go` dazu (`sicht`, `absicht`).
+- **Keine echten Geräte:** `Actor.Simulated` kennzeichnet sie. Sie zählen nicht bei den Höchstzahlen und halten die Tafel nicht am Leben: Ist zwei Stunden lang kein echtes Gerät verbunden, wird sie samt Klasse verworfen.
 
 ## Protokoll (WebSocket `/ws`)
 

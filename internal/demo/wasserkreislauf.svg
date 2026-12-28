@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" font-family="sans-serif" font-weight="700" font-size="44" text-anchor="middle">
+  <!-- Bild der Demo-Tafel, selbst gezeichnet. wasserkreislauf.png entsteht daraus (1600 × 1000). -->
+  <rect width="1600" height="1000" fill="#cfeaf8"/>
+  <circle cx="190" cy="180" r="85" fill="#ffc93c"/>
+  <g stroke="#ffc93c" stroke-width="16" stroke-linecap="round">
+    <path d="M190 45V20M190 340v-25M55 180H30M350 180h-25M94 84 77 67M303 293l-17-17M94 276l-17 17M303 67l-17 17"/>
+  </g>
+  <!-- Berge und Land -->
+  <path d="M760 760 1060 330l130 170 110-130 300 330v300H700z" fill="#8a9bb0"/>
+  <path d="M1060 330 975 452l45-14 34 34 40-38 44 6zM1300 370l-62 73 38-6 26 26 30-30 28 6z" fill="#fff"/>
+  <path d="M620 790C800 700 980 640 1180 650s300 40 420 20v330H620z" fill="#7cb865"/>
+  <path d="M620 850c220-60 640-90 980-60v210H620z" fill="#a9754a"/>
+  <path d="M1130 480c-30 70 40 110-10 170S960 740 880 770s-160 40-260 50v40c140-10 260-30 340-60s200-70 240-140-40-110-30-170z" fill="#3f9fd8"/>
+  <!-- Meer -->
+  <path d="M0 720c60-26 110-26 170 0s110 26 170 0 110-26 170 0 110 26 170 0c30 60 60 170 60 280H0z" fill="#2f86c6"/>
+  <path d="M40 810q40-20 80 0t80 0M330 860q40-20 80 0t80 0M120 930q40-20 80 0t80 0" fill="none" stroke="#8fc9ec" stroke-width="10" stroke-linecap="round"/>
+  <!-- Wolken -->
+  <g fill="#fff"><circle cx="560" cy="215" r="60"/><circle cx="640" cy="180" r="80"/><circle cx="725" cy="215" r="60"/><rect x="560" y="205" width="165" height="70"/></g>
+  <g fill="#8395a7"><circle cx="1130" cy="175" r="65"/><circle cx="1220" cy="135" r="88"/><circle cx="1315" cy="175" r="65"/><rect x="1130" y="160" width="185" height="80"/></g>
+  <path d="M1100 275l-14 44M1160 275l-14 44M1220 275l-14 44M1280 275l-14 44M1340 275l-14 44M1130 340l-14 44M1190 340l-14 44M1250 320l-14 36M1350 345l-14 44" stroke="#2f86c6" stroke-width="10" stroke-linecap="round"/>
+  <!-- Pfeile -->
+  <g fill="none" stroke="#d9480f" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M250 680C240 580 280 470 370 400M318 402l52-2-6 52"/>
+    <path d="M420 680C410 590 440 480 510 400M460 410l50-10 4 52"/>
+    <path d="M830 200C900 170 960 165 1020 175M984 138l36 37-44 26"/>
+    <path d="M1400 760c10 50 0 100-30 140M1362 852l8 48 46-18"/>
+  </g>
+  <g fill="#1f2d3a">
+    <text x="530" y="580" text-anchor="start">Verdunstung</text>
+    <text x="640" y="350">Wolken</text>
+    <text x="1470" y="310">Regen</text>
+    <text x="1130" y="860" fill="#fff">Versickern</text>
+    <text x="270" y="900" fill="#fff">Meer</text>
+    <text x="1290" y="730">Fluss</text>
+  </g>
+</svg>

@@ -199,6 +199,11 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 }
 .pill { font-size: .85rem; padding: .15rem .6rem; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--help-soft); color: var(--help); }
+.pill.demo { background: var(--accent-soft); color: var(--accent-soft-fg); }
+.pill[hidden] { display: none; }
+.room-list .pill { margin-left: .5rem; font-weight: 400; }
+.demo-start { margin: 1rem 0; padding: .75rem .9rem; border: 1px dashed var(--line); border-radius: var(--radius); }
+.demo-start p { margin: 0 0 .6rem; }
 .status { color: var(--help); font-size: .9rem; }
 .toast {
   position: fixed; z-index: 60; bottom: 1rem; left: 50%; transform: translateX(-50%);
@@ -296,7 +301,10 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 }
 .board-hint .display-buttons { margin: 0; }
 .board-hint button { padding: .2rem .6rem; }
+.board-hint[hidden] { display: none; }
 .board-hint code { font-size: .85rem; }
+#demoHint > span { flex: 1 1 16rem; }
+#demoHint .icon-btn { width: 2rem; height: 2rem; padding: 0; }
 a.button.small { padding: .2rem .6rem; font-size: .9rem; }
 .display-buttons { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .5rem; }
 .card.link.primary-card { border-color: var(--accent); }
