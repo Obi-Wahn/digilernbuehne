@@ -14,9 +14,9 @@ function sameRect(a, b) {
 
 export class StageEditor {
   /**
-   * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange
+   * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange, clear
    * @param {() => object|null} getConn  aktuelle Verbindung
-   * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben
+   * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben, onClear() nach dem Leeren
    */
   constructor(els, getConn, hooks = {}) {
     this.els = els;
@@ -43,6 +43,10 @@ export class StageEditor {
     els.gridOn.addEventListener("change", () => this.sendGrid());
     els.gridSize.addEventListener("change", () => this.sendGrid());
     els.arrange.addEventListener("click", () => this.send("arrange"));
+    els.clear.addEventListener("click", () => {
+      this.send("clear");
+      this.hooks.onClear?.();
+    });
   }
 
   send(action, data) {
@@ -107,6 +111,9 @@ export class StageEditor {
     els.content.style.setProperty("--cols", layout.grid.cols);
     els.content.style.setProperty("--rows", layout.grid.rows);
     els.arrange.disabled = echt.shown.length === 0;
+    // In der Vorschau einer Phase nicht: Sonst wäre die Tafel leer, obwohl
+    // die Lehrkraft gerade eine andere Phase sieht.
+    els.clear.disabled = echt.shown.length === 0 || !!v;
     applyBackground(els.content, st.room.background);
     els.empty.hidden = this.shown.length > 0 || !!v;
 

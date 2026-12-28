@@ -71,6 +71,8 @@ type layout struct {
 	colors map[string]string // eigene Kachelfarben, bleiben auch beim Ausblenden
 	// made sind die Anordnungen vor jedem Zusammenrücken, die neueste zuletzt.
 	made []made
+	// cleared ist die Anordnung vor dem letzten Leeren oder nil (leeren.go).
+	cleared *cleared
 }
 
 func newLayout() layout {

@@ -104,6 +104,7 @@ Die Werkzeuge liegen auf der Tafel frei auf einer Fläche, der Bühne. Position 
 - Die Lehrkraft legt die Werkzeuge frei ab. Ein neu eingeblendetes Werkzeug bekommt seine Standardgröße (`size` in `tools.Info`, Anteile der Bühne) und den ersten freien Platz von oben links, oder die Stelle `at`, an der die Lehrkraft es aus der Werkzeugleiste auf die Bühne gezogen hat. Ausgeblendete Werkzeuge behalten ihren Platz, solange er frei ist.
 - Ist kein Platz mehr frei, rücken die vorhandenen Werkzeuge zusammen (`internal/room/platz.go`): Der Server sucht einen Bereich, dessen Rand kein Werkzeug schneidet (Reihe, Spalte, einzelne Kachel oder ganze Bühne), und schafft darin einen Streifen für das neue. Er nimmt die Anordnung, die am wenigsten verkleinert und verschiebt. Kommt das neue Werkzeug wieder von der Tafel, kehren die anderen zurück, außer die Lehrkraft hat inzwischen etwas von Hand verschoben. Das gilt auch, wenn die Lehrkraft es aus der Werkzeugleiste auf andere zieht (`at`): Dann entsteht der Platz möglichst nah an dieser Stelle. Überdecken kann sich nur, was sie danach auf der Bühne von Hand übereinanderschiebt.
 - „Aufräumen“ (`arrange`) legt alle angezeigten Werkzeuge einmal in Standardgröße ohne Überlappung neben- und untereinander. Reicht der Platz nicht, werden sie kleiner.
+- „Leeren“ (`clear`, `internal/room/leeren.go`) nimmt alle Werkzeuge von der Tafel, wie das ✕ jeder einzelnen Kachel: Inhalte, Plätze und Freigaben für Schülergeräte bleiben. `unclear` nimmt das letzte Leeren zurück. Inzwischen neu gezeigte Werkzeuge bleiben dabei liegen. Im Unterrichtsverlauf gilt beides nur für die gezeigte Phase.
 - Das Raster (grob 12 × 6, mittel 24 × 12, fein 48 × 24) ist ein- und ausschaltbar. Ist es an, rasten Position und Größe auf dem Server ein.
 - Die Reihenfolge in `shown` ist der Stapel: Das zuletzt verschobene Werkzeug liegt oben.
 - Alle Rollen erhalten `room.layout` mit `grid`, `rects`, `aspect` und `screen`. Tafel und Lehrkraft bekommen Layout-Änderungen sofort, Schülergeräte gebündelt nach 250 ms (`scheduleStudentsLocked`), weil beim Ziehen viele Nachrichten kommen. Ab 700 px Breite zeigt die Schüleransicht die Werkzeuge damit wie auf der Tafel, schmaler als eine Spalte in Lesereihenfolge.
@@ -117,6 +118,7 @@ Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schül
 {"type":"action","tool":"","action":"grid","data":{"on":true,"cols":24,"rows":12}}                     // Lehrkraft
 {"type":"action","tool":"","action":"show","data":{"tool":"timer","at":[0.5,0.25]}}                   // Lehrkraft: auf die Bühne gezogen
 {"type":"action","tool":"","action":"arrange"}                                                         // Lehrkraft: aufräumen
+{"type":"action","tool":"","action":"clear"}                                                           // Lehrkraft: Tafel leeren, "unclear" nimmt es zurück
 {"type":"action","tool":"","action":"screen","data":{"w":1576,"h":840}}                                // nur Tafel: Größe der Bühne
 ```
 
