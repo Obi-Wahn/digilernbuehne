@@ -1326,6 +1326,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-zeichnen { display: grid; gap: .5rem; }
 .wb-lk-flaeche { width: 100%; aspect-ratio: var(--wb-aspect, 1.6); border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; }
 .wb-lk-flaeche[data-werkzeug="radierer"] { cursor: cell; }
+.wb-auswahl-loeschen { position: absolute; z-index: 1; background: var(--card); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
+.wb-vollbild .wb-auswahl-loeschen { background: var(--b-tile); }
 .wb-leiste { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
 .wb-gruppe { display: flex; gap: .25rem; align-items: center; }
 .wb-rechts { margin-left: auto; }
@@ -1380,12 +1382,17 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-zeichnen .wb-schnell { display: none; }
 .wb-vollbild .wb-schnell { display: flex; margin-right: .5rem; }
 @media (max-width: 1699px) { .wb-schnell .wb-knopf:not(.wb-schnell-fuellen) .wb-schnell-text { display: none; } }
-@media (max-width: 1359px) {
+@media (max-width: 1419px) {
   .wb-schnell .wb-schnell-text { display: none; }
   /* Enger, damit am Tablet quer auch mit Blättern alles in eine Zeile passt. */
   .wb-vollbild .wb-leiste { column-gap: .35rem; }
   .wb-vollbild .wb-farben { gap: .15rem; }
   .wb-vollbild .wb-seitenzahl { min-width: 2.4rem; }
+}
+@media (max-width: 1239px) {
+  .wb-vollbild .wb-leiste { column-gap: .3rem; }
+  .wb-vollbild .wb-gruppe { gap: .15rem; }
+  .wb-vollbild .wb-leiste .wb-knopf { min-width: 2.35rem; padding-inline: .35rem; }
 }
 
 /* Schüler: Knopf „Groß“ und Vollbild */

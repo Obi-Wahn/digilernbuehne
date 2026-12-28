@@ -27,7 +27,12 @@
 //
 // Kritzelt die Lehrkraft mit dem Stift schnell über Geschriebenes, werden die
 // überkritzelten Striche und die Kritzelei gelöscht (js/kritzeln.js).
+//
+// Mit „Markieren“ wählt die Lehrkraft Striche aus (umkreisen oder antippen,
+// js/auswahl.js) und zieht sie an eine andere Stelle. „move“ nennt dabei immer
+// die neue Lage der Striche; während des Ziehens (live) liegen sie obenauf.
 import { h, toolFileUrl } from "/js/client.js";
+import { rahmen, umkreist } from "/js/auswahl.js";
 import { farbschema } from "/js/farbschema.js";
 import { joined, lineEnds, recognize, straightLine } from "/js/formen.js";
 import { cells, MAX_CELLS, vorlage, VORLAGEN } from "/js/formen-vorlagen.js";
@@ -48,6 +53,10 @@ const MARKER_FACTOR = 3.5;
 // sich dabei höchstens so weit (Bildschirmpunkte) bewegen.
 const HOLD_MS = 500;
 const HOLD_MOVE = 6;
+const SELECTION_PAD = 8; // Abstand des Rahmens beim Markieren in Bildschirmpunkten
+// Markieren: höchstens so viele Striche je Nachricht (der Server nimmt 16 KB).
+const MOVE_CHUNK = 250;
+const ERASE_CHUNK = 1000;
 const PAPERS = [["", "Leer"], ["karo", "Karo"], ["linien", "Linien"], ["punkte", "Punkte"]];
 // Grundfarbe der Fläche: wie die Kachel (folgt dem Farbschema) oder immer weiß.
 const SURFACES = [["", "Wie die Kachel"], ["weiss", "Weiß"]];
@@ -75,7 +84,10 @@ class Surface {
     this.byId = new Map();
     this.active = new Set(); // Striche, die gerade entstehen
     this.preview = null; // Form aus dem Formen-Menü, die noch nicht abgelegt ist
-    this.mine = new Set(); // Formen, die dieses Gerät selbst setzt (Echo vom Server überspringen)
+    this.selected = new Set(); // markierte Striche (nur bei der Lehrkraft)
+    this.lasso = null; // Schlinge, die gerade gezogen wird: [[x, y], …]
+    this.onSelection = null; // meldet, wenn sich Auswahl oder ihre Lage geändert hat
+    this.mine = new Set(); // Formen und Verschiebungen, die dieses Gerät selbst setzt (Echo vom Server überspringen)
     this.drawn = 0; // so viele Striche liegen schon auf der Ebene base
     this.baseDirty = true;
     this.frame = 0;
@@ -136,6 +148,7 @@ class Surface {
       this.offX = offX;
       this.offY = offY;
       this.baseDirty = true;
+      this.onSelection?.();
     }
   }
 
@@ -165,6 +178,7 @@ class Surface {
     this.strokes = [];
     this.byId.clear();
     this.active.clear();
+    this.select([]);
     this.recomputeExtent();
     this.updateScale();
     this.invalidate();
@@ -228,6 +242,26 @@ class Surface {
     this.schedule();
   }
 
+  /** Striche markieren (leer = nichts markiert). */
+  select(ids) {
+    if (!ids.length && !this.selected.size) return;
+    this.selected = new Set(ids);
+    this.onSelection?.();
+    this.schedule();
+  }
+
+  /** Rahmen um die markierten Striche oder null. */
+  selectionBox() {
+    return this.selected.size ? rahmen(this.strokes.filter((s) => this.selected.has(s.id))) : null;
+  }
+
+  /** Gelöschte Striche aus der Auswahl nehmen. */
+  pruneSelection() {
+    if (!this.selected.size) return;
+    this.selected = new Set([...this.selected].filter((id) => this.byId.has(id)));
+    this.onSelection?.();
+  }
+
   invalidate() {
     this.baseDirty = true;
     this.schedule();
@@ -249,6 +283,8 @@ class Surface {
         this.byId = new Map(this.strokes.map((s) => [s.id, s]));
         this.active.clear();
         this.recomputeExtent();
+        this.baseDirty = true;
+        this.pruneSelection();
         break;
       case "begin": {
         if (!m.stroke || this.byId.has(m.stroke.id)) return;
@@ -292,8 +328,14 @@ class Surface {
         }
         this.recomputeExtent();
         this.baseDirty = true;
+        this.pruneSelection();
         break;
       }
+      case "move":
+        // Eigenes Echo: Hier ist das Ziehen schon weiter.
+        if (this.mine.has(m.group) && !m.local) return;
+        this.move(m.items || [], !!m.live);
+        break;
       case "add":
         for (const it of m.items || []) {
           if (!it.stroke || this.byId.has(it.stroke.id)) continue;
@@ -310,12 +352,41 @@ class Surface {
         this.active.clear();
         this.recomputeExtent();
         this.baseDirty = true;
+        this.pruneSelection();
         break;
       default:
         return;
     }
     this.updateScale();
     this.schedule();
+  }
+
+  /**
+   * Striche an eine neue Lage (die ihres ersten Punkts) schieben. Während des
+   * Ziehens (live) liegen sie auf der Ebene der entstehenden Striche, damit
+   * nicht bei jedem Schritt alles neu gezeichnet wird.
+   */
+  move(items, live) {
+    for (const it of items) {
+      const s = this.byId.get(it.id);
+      if (!s?.pts.length) continue;
+      const dx = it.x - s.pts[0];
+      const dy = it.y - s.pts[1];
+      for (let i = 0; i < s.pts.length; i += 3) {
+        s.pts[i] += dx;
+        s.pts[i + 1] += dy;
+      }
+      if (live && !this.active.has(s.id)) {
+        this.active.add(s.id);
+        this.baseDirty = true;
+      } else if (!live) {
+        this.active.delete(s.id);
+        this.baseDirty = true;
+      }
+    }
+    // Den Maßstab erst am Ende anpassen, sonst springt das Bild beim Ziehen.
+    if (!live) this.recomputeExtent();
+    if (items.some((it) => this.selected.has(it.id))) this.onSelection?.();
   }
 
   /** Strich ist fertig: auf die Ebene der fertigen Striche legen. */
@@ -356,11 +427,36 @@ class Surface {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.drawImage(this.base, 0, 0);
-    if (this.active.size || this.preview) {
+    if (this.active.size || this.preview || this.selected.size || this.lasso) {
       ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, this.dpr * this.offX, this.dpr * this.offY);
       for (const s of this.strokes) if (this.active.has(s.id)) this.drawStroke(ctx, s);
       if (this.preview) this.drawStroke(ctx, this.preview);
+      this.drawSelection(ctx);
     }
+  }
+
+  /** Markierte Striche hinterlegen, dazu gestrichelt Rahmen und Schlinge. */
+  drawSelection(ctx) {
+    const px = 1 / this.scale; // ein Bildschirmpunkt in Einheiten
+    const selected = this.strokes.filter((s) => this.selected.has(s.id));
+    for (const s of selected) this.drawStroke(ctx, { ...s, kind: "marker", color: "blau", size: s.size + 10 * px });
+    // Darüber noch einmal der Strich selbst, damit er seine Farbe behält
+    // (Textmarker nicht, er würde doppelt so dunkel).
+    for (const s of selected) if (s.kind !== "marker") this.drawStroke(ctx, s);
+    ctx.save();
+    ctx.strokeStyle = this.palette.fg;
+    ctx.lineWidth = 1.5 * px;
+    ctx.lineJoin = "round";
+    ctx.setLineDash([6 * px, 5 * px]);
+    ctx.beginPath();
+    const b = this.selectionBox();
+    if (b) {
+      const pad = SELECTION_PAD * px;
+      ctx.rect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad);
+    }
+    this.lasso?.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawStroke(ctx, s, palette = this.palette) {
@@ -697,6 +793,9 @@ const ICONS = {
   stift: ["M4 20l1.2-4.6L16.5 4.1a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z", "M14.5 6l3.5 3.5"],
   marker: ["M7 14l7.5-9.5 5 4L12 18z", "M7 14l-1.5 4.5L12 18", "M4 21h8"],
   radierer: ["M8.5 20l-4.6-4.6a1.8 1.8 0 0 1 0-2.6l8.6-8.6a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6L12.5 20z", "M8 9l7 7", "M8.5 20H20"],
+  // Markieren: gestrichelte Schlinge mit Pfeil. Papierkorb für die Auswahl.
+  auswahl: ["M10 17.5c-4-.6-7-3.2-7-6.5C3 7 7 4 12 4s9 3 9 7", "M12 11l9 3.5-4 1.7-1.7 4z"],
+  loeschen: ["M4 7h16", "M9 7V4h6v3", "M6.5 7l1 13h9l1-13", "M10 11v5M14 11v5"],
   // Formen: Kreis, Dreieck und Quadrat.
   formen: ["M7.5 3.5a4 4 0 1 0 0 8a4 4 0 1 0 0-8z", "M17 3.5l4 7.5h-8z", "M8 14.5h8v6.5H8z"],
   koordinaten: ["M3 12h18", "M12 21V3", "M18 9.5l3 2.5-3 2.5", "M9.5 6L12 3l2.5 3", "M7 10.8v2.4M10.8 17h2.4"],
@@ -738,7 +837,8 @@ function teacherView(el, ctx) {
   // --- Werkzeugleiste ---
   const toolBtn = (id, label) =>
     h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => (arm(null), setPref("tool", id)) }, icon(ICONS[id]));
-  const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker"), toolBtn("radierer", "Radierer (löscht ganze Striche)")];
+  const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker"), toolBtn("radierer", "Radierer (löscht ganze Striche)"),
+    toolBtn("auswahl", "Markieren und verschieben: umkreisen oder antippen, dann ziehen")];
   const colorBtns = COLORS.map(([c, label]) =>
     h("button", { type: "button", class: `wb-farbe wb-farbe-${c}`, "data-wb-color": c, title: label, "aria-label": label, onclick: () => setPref("color", c) }));
   const sizeBtns = SIZES.map(([label], i) =>
@@ -867,6 +967,10 @@ function teacherView(el, ctx) {
 
   // Das Menü hängt am Zahnrad und liegt über der Fläche.
   menuBtn.parentNode.append(menu);
+  // Knopf an der Auswahl. Berührungen gehören ihm, nicht der Fläche darunter.
+  const deleteBtn = h("button", { type: "button", class: "wb-knopf wb-auswahl-loeschen", title: "Markiertes löschen (Entf)", "aria-label": "Markiertes löschen", hidden: true, onclick: eraseSelected }, icon(ICONS.loeschen));
+  for (const type of ["pointerdown", "touchstart", "touchmove"]) deleteBtn.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+  box.append(deleteBtn);
   const drawing = h("div", { class: "wb-zeichnen" }, bar, box);
   el.append(drawing);
 
@@ -997,6 +1101,7 @@ function teacherView(el, ctx) {
     shapes.checked = prefs.shapes !== false;
     scribble.checked = prefs.scribble !== false;
     box.dataset.werkzeug = armed ? "form" : prefs.tool;
+    if (armed || prefs.tool !== "auswahl") surface.select([]);
     hint.textContent = prefs.penSeen
       ? "Stift erkannt. Mit „Nur der Stift zeichnet“ kann die Hand auf dem Bildschirm liegen. Die Radiertaste des Stifts radiert."
       : "Zeichnen mit Stift, Finger oder Maus. Mit Apple Pencil oder Surface-Stift zählt die Druckstärke.";
@@ -1065,9 +1170,14 @@ function teacherView(el, ctx) {
   function onKey(e) {
     if (!big && !el.contains(document.activeElement)) return;
     const mod = e.ctrlKey || e.metaKey;
+    const typing = e.target instanceof Element && e.target.matches("input, select, textarea");
     if (e.key === "Escape" && !menu.hidden) setMenu(false);
     else if (e.key === "Escape" && !shapeMenu.hidden) setShapeMenu(false);
     else if (e.key === "Escape" && armed) arm(null);
+    else if (e.key === "Escape" && surface.selected.size) {
+      if (current) abort();
+      surface.select([]);
+    } else if ((e.key === "Delete" || e.key === "Backspace") && surface.selected.size && !typing) eraseSelected();
     else if (big && e.key === "Escape") setBig(false);
     else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) act("undo");
     else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) act("redo");
@@ -1078,7 +1188,7 @@ function teacherView(el, ctx) {
   document.addEventListener("keydown", onKey, true);
 
   // --- Zeichnen ---
-  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}
+  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}, {…, lasso} oder {…, move}
   let lastPen = 0; // Ende des letzten Stiftstrichs (Handballen kurz danach ignorieren)
   const rand = () => Math.random().toString(36).slice(2, 8);
   let counter = 0;
@@ -1092,7 +1202,7 @@ function teacherView(el, ctx) {
   }
 
   function flush() {
-    if (!current || current.erase) return;
+    if (!current?.stroke) return;
     if (current.shape) return sendShape(current);
     clearTimeout(current.timer);
     current.timer = 0;
@@ -1146,6 +1256,118 @@ function teacherView(el, ctx) {
     }
   }
 
+  // --- Markieren und verschieben ---
+  /** Liegt der Punkt (Einheiten) im Rahmen der Auswahl? */
+  function inSelection([x, y]) {
+    const b = surface.selectionBox();
+    const pad = (SELECTION_PAD + 6) / surface.scale; // etwas Rand für Finger
+    return !!b && x >= b.x0 - pad && x <= b.x1 + pad && y >= b.y0 - pad && y <= b.y1 + pad;
+  }
+  function startSelect(e) {
+    const at = point(e);
+    const c = { pointerId: e.pointerId, type: e.pointerType, page: surface.page, anchor: [e.clientX, e.clientY], from: at };
+    if (inSelection(at)) {
+      const strokes = surface.strokes.filter((s) => surface.selected.has(s.id));
+      const b = rahmen(strokes);
+      // Nichts über den Rand schieben (dort würde alles verkleinert). Was
+      // schon übersteht, darf nur nach innen. grow() rechnet die volle Breite.
+      const pad = Math.max(...strokes.map((s) => s.size)) / 2;
+      const [x0, y0, x1, y1] = area();
+      c.move = {
+        group: newStrokeId(),
+        start: strokes.map((s) => ({ id: s.id, x: s.pts[0], y: s.pts[1] })),
+        dx: [Math.min(0, Math.ceil(x0 + pad - b.x0)), Math.max(0, Math.floor(x1 - pad - b.x1))],
+        dy: [Math.min(0, Math.ceil(y0 + pad - b.y0)), Math.max(0, Math.floor(y1 - pad - b.y1))],
+        begun: false,
+      };
+    } else {
+      c.lasso = [at.slice(0, 2)];
+    }
+    current = c;
+  }
+  function moveSelect(events) {
+    const c = current;
+    const last = events[events.length - 1];
+    if (c.lasso) {
+      for (const ev of events) {
+        const [x, y] = point(ev);
+        const [lx, ly] = c.lasso[c.lasso.length - 1];
+        if (Math.hypot(x - lx, y - ly) >= 40) c.lasso.push([x, y]);
+      }
+      // Erst ab einem kleinen Weg ist es ein Umkreisen, sonst ein Antippen.
+      if (!surface.lasso && Math.hypot(last.clientX - c.anchor[0], last.clientY - c.anchor[1]) < 8) return;
+      if (!surface.lasso) surface.select([]);
+      surface.lasso = c.lasso;
+      surface.schedule();
+      return;
+    }
+    const m = c.move;
+    if (!m.begun && Math.hypot(last.clientX - c.anchor[0], last.clientY - c.anchor[1]) < 6) return;
+    if (!m.begun) {
+      m.begun = true;
+      surface.mine.add(m.group);
+      deleteBtn.hidden = true;
+    }
+    const [x, y] = point(last);
+    m.items = shifted(m, x - c.from[0], y - c.from[1]);
+    surface.apply({ op: "move", page: c.page, items: m.items, group: m.group, live: true, local: true });
+    // Je mehr Striche, desto seltener; sehr viele erst beim Loslassen.
+    const n = m.items.length;
+    if (!c.timer && n <= MOVE_CHUNK) {
+      c.timer = setTimeout(() => {
+        c.timer = 0;
+        act("move", { items: m.items, group: m.group, live: true }, c.page);
+      }, 40 + n);
+    }
+  }
+  function shifted(m, dx, dy) {
+    const x = Math.min(Math.max(dx, m.dx[0]), m.dx[1]);
+    const y = Math.min(Math.max(dy, m.dy[0]), m.dy[1]);
+    return m.start.map((s) => ({ id: s.id, x: s.x + x, y: s.y + y }));
+  }
+  /** Umkreisen, Antippen oder Ziehen ist zu Ende; cancelled stellt alles zurück. */
+  function endSelect(c, cancelled) {
+    clearTimeout(c.timer);
+    const lasso = surface.lasso;
+    surface.lasso = null;
+    surface.schedule();
+    if (c.move?.begun) {
+      const { group, start } = c.move;
+      const items = cancelled ? start : c.move.items;
+      surface.apply({ op: "move", page: c.page, items, group, local: true });
+      for (let i = 0; i < items.length; i += MOVE_CHUNK) act("move", { items: items.slice(i, i + MOVE_CHUNK), group }, c.page);
+      placeDelete();
+      return;
+    }
+    if (cancelled || c.page !== surface.page) return;
+    if (lasso) return surface.select(umkreist(lasso, surface.strokes));
+    // Angetippt: der oberste Strich dort. Ein Tipp in die Auswahl neben alle
+    // Striche lässt sie bestehen.
+    const hit = surface.hits(c.from[0], c.from[1], Math.max(150, 14 / surface.scale)).pop();
+    if (hit) {
+      if (!surface.selected.has(hit)) surface.select([hit]);
+    } else if (!c.move) surface.select([]);
+  }
+  function eraseSelected() {
+    if (current) return;
+    const ids = [...surface.selected];
+    surface.apply({ op: "remove", ids });
+    for (let i = 0; i < ids.length; i += ERASE_CHUNK) act("erase", { ids: ids.slice(i, i + ERASE_CHUNK) });
+  }
+  /** Löschknopf rechts über den Rahmen setzen, oder darunter, wenn oben kein Platz ist. */
+  function placeDelete() {
+    const b = surface.selectionBox();
+    deleteBtn.hidden = !b || !!current?.move?.begun;
+    if (deleteBtn.hidden) return;
+    const size = deleteBtn.offsetWidth || 40;
+    const top = b.y0 * surface.scale + surface.offY - SELECTION_PAD - 6 - size;
+    const below = b.y1 * surface.scale + surface.offY + SELECTION_PAD + 6;
+    const left = b.x1 * surface.scale + surface.offX + SELECTION_PAD - size;
+    deleteBtn.style.left = `${Math.min(Math.max(left, 4), surface.W - size - 4)}px`;
+    deleteBtn.style.top = `${top >= 4 ? top : Math.min(below, surface.H - size - 4)}px`;
+  }
+  surface.onSelection = placeDelete;
+
   box.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "pen" && !prefs.penSeen) {
       prefs.penSeen = true;
@@ -1177,6 +1399,7 @@ function teacherView(el, ctx) {
       eraseAt(e);
       return;
     }
+    if (!armed && prefs.tool === "auswahl") return startSelect(e);
     // Form aus dem Menü: hier beginnt das Aufziehen.
     if (armed) {
       const from = point(e);
@@ -1207,6 +1430,7 @@ function teacherView(el, ctx) {
       for (const ev of events.length ? events : [e]) eraseAt(ev);
       return;
     }
+    if (current.lasso || current.move) return moveSelect(events.length ? events : [e]);
     if (current.form) {
       // Erst ab einem kleinen Weg gilt es als Aufziehen, sonst als Antippen.
       if (!current.to && Math.hypot(e.clientX - current.anchor[0], e.clientY - current.anchor[1]) < 12) return;
@@ -1251,6 +1475,12 @@ function teacherView(el, ctx) {
   // Strich eines Fingers abbrechen, weil der Stift kommt (Handballen).
   function abort() {
     if (!current) return;
+    if (current.lasso || current.move) {
+      const c = current;
+      current = null;
+      endSelect(c, true);
+      return;
+    }
     if (current.form) {
       surface.setPreview(null);
       current = null;
@@ -1293,6 +1523,12 @@ function teacherView(el, ctx) {
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
     if (current.type === "pen") lastPen = Date.now();
+    if (current.lasso || current.move) {
+      const c = current;
+      current = null;
+      endSelect(c, e.type === "pointercancel");
+      return;
+    }
     if (current.form) {
       const c = current;
       current = null;
