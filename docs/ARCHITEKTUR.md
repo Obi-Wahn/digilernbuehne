@@ -38,6 +38,8 @@
 
 ## Räume und Rollen
 
+Ein *Raum* ist der interne Name für eine laufende Tafel mit allen verbundenen Geräten. In der Oberfläche heißt er immer „Tafel“, nur der Code zum Beitreten heißt „Raumcode“.
+
 - Eine **Tafel** ohne Raum ist eine *wartende Anzeige*: Der Server schickt ihr `{"type":"standby","display":"ABC"}`, sie zeigt Datum, Uhrzeit und den dreistelligen Anzeigecode. Anzeigen leben nur im Arbeitsspeicher; nach dem Neuladen meldet sich die Anzeige mit ihrem bisherigen Code (`display` im Hello) wieder an.
 - Die **Lehrkraft** legt eine Tafel an (`POST /api/rooms`) und schickt sie auf eine Anzeige (`GET /api/displays`, `POST /api/displays/{code}` mit `{"room":"…"}`, alles nur mit Token). Die Anzeige erhält dann `welcome` und gehört zum Raum. Sie merkt sich den Raumcode, sodass ein Neuladen denselben Raum behält. Alternativ übernimmt die Tafel einen Raum über `/tafel?raum=CODE` oder die Code-Eingabe.
 - Die **Lehrkraft** meldet sich mit PIN an (bcrypt-Hash in SQLite, Sitzungstoken nur im RAM, Sperre nach 5 Fehlversuchen) und wählt einen Raum. Ändert sich die PIN, auch durch einen zweiten Prozess wie `-neue-pin`, verfallen alle Tokens sofort.
@@ -198,7 +200,7 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
    - `schueler`: was Schülergeräte sehen oder dürfen, auch „Auf Schülergeräten, auch ohne Tafel“.
    - Danach `fuss({ datenschutz, links, rechts })`: links ein aufklappbarer Datenschutz-Hinweis, rechts rote Löschknöpfe mit „Alles löschen“.
 
-   Inhalt und Bedienen sind anfangs offen, Darstellung und Schülergeräte zu; `kurz(abschnitt, text)` zeigt im Kopf eines geschlossenen Abschnitts eine Kurzfassung (z. B. „Kreis · Gong an“). Welche Abschnitte offen sind, merkt sich jedes Gerät je Werkzeug (`localStorage` `dlb-abschnitte`). Ausnahme Whiteboard: Unter der Zeichenfläche steht nichts, weil dort beim Schreiben die Hand liegt; die gleichen Teile öffnet das Zahnrad in der Leiste über der Fläche. Beim Groß-Zeichnen stehen die Einstellungen, die man mitten im Schreiben braucht, zusätzlich als Knöpfe in der Leiste.
+   Inhalt und Bedienen sind anfangs offen, Darstellung und Schülergeräte zu; `kurz(abschnitt, text)` zeigt im Kopf eines geschlossenen Abschnitts eine Kurzfassung (z. B. „Kreis · Gong an“). Welche Abschnitte offen sind, merkt sich jedes Gerät je Werkzeug (`localStorage` `dlb-abschnitte`). Ausnahme Whiteboard: Unter der Zeichenfläche steht nichts, weil dort beim Schreiben die Hand liegt; die gleichen Teile öffnet das Zahnrad in der Leiste über der Fläche. In der großen Ansicht stehen die Einstellungen, die man mitten im Schreiben braucht, zusätzlich als Knöpfe in der Leiste.
 4. **Styles** in `web/static/css/app.css` unter einem eigenen Abschnitt ablegen. Auf der Tafel ist jede Werkzeug-Kachel ein CSS-Container (`container-type: size`), Größen dort also in `cqw`, `cqh` oder `cqmin` angeben, dann passt das Werkzeug in jede Kachelgröße. Wegen der Content-Security-Policy keine `style`-Attribute setzen, sondern `el.style.setProperty(…)`.
 5. **Symbole und Töne** selbst erstellen: Symbole als SVG im Code zeichnen (siehe `arbeitsform.js`, `wuerfel.js`), Töne mit Web Audio erzeugen (`web/static/js/klang.js`). Keine fremden Icon-, Schrift- oder Tondateien.
 6. **Tests** neben dem Server-Teil schreiben (siehe `timer_test.go`).
