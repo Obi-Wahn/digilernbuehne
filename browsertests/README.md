@@ -4,6 +4,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 
 | Datei | Prüft |
 |---|---|
+| `tests/abstimmung.spec.js` | Hinweis auf Feedback: Frage eintragen, vorherige Eingabe zurückholen, abstimmen |
 | `tests/anmelden.spec.js` | PIN, Sperre nach Fehlversuchen, Abmelden, Neuladen |
 | `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
 | `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
