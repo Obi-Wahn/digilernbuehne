@@ -140,7 +140,7 @@ function mountLehrkraft(el, ctx) {
     abschnitt("inhalt", form),
     gesendet,
     fuss({
-      datenschutz: "Mitteilungen und Dateien liegen nur im Arbeitsspeicher, höchstens die letzten 20 Mitteilungen. Die Tafel zeigt nur Mitteilungen an alle, nie Mitteilungen an einzelne. Verlässt ein Schüler den Raum, werden Mitteilungen nur an ihn (samt Dateien) und seine Lesebestätigungen gelöscht. Metadaten wie der Autor werden aus Dateien entfernt.",
+      datenschutz: "Mitteilungen und Dateien liegen nur im Arbeitsspeicher, höchstens die letzten 20 Mitteilungen. Die Tafel zeigt nur Mitteilungen an alle, nie Mitteilungen an einzelne. Verlässt ein Schüler die Tafel, werden Mitteilungen nur an ihn (samt Dateien) und seine Lesebestätigungen gelöscht. Metadaten wie der Autor werden aus Dateien entfernt.",
       rechts: [h("button", { class: "danger", type: "button", onclick: () => ctx.action("clearAll") }, "Alles löschen")],
     }),
   );

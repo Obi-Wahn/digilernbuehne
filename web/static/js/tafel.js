@@ -43,7 +43,7 @@ const conn = connect(
   {
     onStandby(msg) {
       if (requested && localStorage.getItem(ROOM_KEY) === requested) {
-        $("notice").textContent = `Den Raum ${formatCode(requested)} gibt es nicht (mehr).`;
+        $("notice").textContent = `Die Tafel ${formatCode(requested)} gibt es nicht (mehr).`;
         $("notice").hidden = false;
       }
       localStorage.removeItem(ROOM_KEY);

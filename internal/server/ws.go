@@ -175,7 +175,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !ok {
-			closeWithError(ctx, conn, "Diesen Raum gibt es nicht (mehr). Bitte Code prüfen.")
+			closeWithError(ctx, conn, "Diese Tafel gibt es nicht (mehr). Bitte Code prüfen.")
 			return
 		}
 	}
