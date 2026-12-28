@@ -52,8 +52,14 @@ export const COLORS = [
   ["fg", "Schwarz oder Weiß (je nach Farbschema)"], ["rot", "Rot"], ["blau", "Blau"], ["gruen", "Grün"],
   ["gelb", "Gelb"], ["orange", "Orange"], ["lila", "Lila"], ["pink", "Pink"],
 ];
-const SIZES = [["fein", 25], ["mittel", 50], ["dick", 100]];
+// Stiftgröße: Stufen des Schiebereglers. Sechs Stufen verdoppeln die Breite,
+// so lässt sie sich im feinen Bereich genauso gut einstellen wie im dicken.
+const SIZE_STEPS = 24;
+const SIZE_DEFAULT = 12; // 50 Einheiten
+/** Strichbreite in Einheiten zu einer Stufe (0 bis SIZE_STEPS): 13 bis 200. */
+const sizeAt = (step) => Math.round(12.5 * 2 ** (step / 6));
 const MARKER_FACTOR = 3.5;
+const MARKER_ALPHA = 0.42; // Deckkraft des Textmarkers
 // Form erkennen: so lange (ms) muss der Stift am Ende stillstehen und darf
 // sich dabei höchstens so weit (Bildschirmpunkte) bewegen.
 const HOLD_MS = 500;
@@ -573,7 +579,7 @@ class Surface {
     ctx.fillStyle = color;
     if (s.straight && n > 1) {
       // Linie oder Form: gerade Stücke, gleich breit, Ecken spitz genug.
-      ctx.globalAlpha = s.kind === "marker" ? 0.42 : 1;
+      ctx.globalAlpha = s.kind === "marker" ? MARKER_ALPHA : 1;
       ctx.lineWidth = s.kind === "marker" ? s.size : widthAt(s.size, pts[2]);
       ctx.beginPath();
       // Teilstücke: from ist der erste, to der letzte Punkt eines Stücks.
@@ -589,7 +595,7 @@ class Surface {
     } else if (s.kind === "marker") {
       // Textmarker: gleich breit, durchscheinend, ein einziger Pfad, damit
       // sich der Strich nicht selbst abdunkelt.
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = MARKER_ALPHA;
       ctx.lineWidth = s.size;
       ctx.beginPath();
       ctx.moveTo(pts[0], pts[1]);
@@ -923,11 +929,18 @@ function studentView(el, ctx) {
 // ---------- Lehrkraft: Zeichnen ----------
 
 function loadPrefs() {
+  const prefs = { tool: "stift", color: "fg", penOnly: false, penSeen: false, shapes: true, scribble: true, rows: 4, cols: 3 };
   try {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, scribble: true, rows: 4, cols: 3, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") };
+    Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || "{}"));
   } catch {
-    return { tool: "stift", color: "fg", size: 1, penOnly: false, penSeen: false, shapes: true, scribble: true, rows: 4, cols: 3 };
+    // Unlesbar: Es bleibt bei den Vorgaben.
   }
+  if (!(Number.isInteger(prefs.step) && prefs.step >= 0 && prefs.step <= SIZE_STEPS)) {
+    // Früher gab es drei Strichstärken (size 0 bis 2): 25, 50 und 100 Einheiten.
+    prefs.step = [0, 1, 2].includes(prefs.size) ? 6 * (prefs.size + 1) : SIZE_DEFAULT;
+  }
+  delete prefs.size;
+  return prefs;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -996,8 +1009,33 @@ function teacherView(el, ctx) {
     toolBtn("auswahl", "Markieren und verschieben: umkreisen oder antippen, dann ziehen")];
   const colorBtns = COLORS.map(([c, label]) =>
     h("button", { type: "button", class: `wb-farbe wb-farbe-${c}`, "data-wb-color": c, title: label, "aria-label": label, onclick: () => setPref("color", c) }));
-  const sizeBtns = SIZES.map(([label], i) =>
-    h("button", { type: "button", class: `wb-knopf wb-dicke wb-dicke-${i}`, "data-wb-size": String(i), title: `Strich ${label}`, "aria-label": `Strich ${label}`, onclick: () => setPref("size", i) }, h("span", {})));
+  // Stiftgröße: Schieberegler. Beim Schieben zeigt ein Beispielstrich darunter
+  // Farbe und Breite so, wie sie auf der Fläche ankommen.
+  const sizeInput = h("input", { type: "range", min: "0", max: String(SIZE_STEPS), step: "1", title: "Stiftgröße", "aria-label": "Stiftgröße",
+    oninput: () => {
+      setPref("step", Number(sizeInput.value));
+      showSample();
+    },
+    onpointerdown: () => showSample(),
+    onblur: () => (sizeSample.hidden = true) });
+  const sizeLine = h("span");
+  const sizeSample = h("div", { class: "wb-groesse-probe wb-tafelfarben", "aria-hidden": "true", hidden: true }, sizeLine);
+  const sizeGroup = h("div", { class: "wb-gruppe wb-groesse" }, sizeInput, sizeSample);
+  let sampleTimer = 0;
+  function showSample() {
+    for (const k of ["tafel", "kachel"]) sizeSample.dataset[k] = box.dataset[k] || "";
+    // Weißer Grund bei Grundfarbe „Weiß“ und auf eingefügten Seiten.
+    sizeSample.classList.toggle("wb-probe-weiss", !!surface.bg || box.dataset.flaeche === "weiss");
+    const marker = prefs.tool === "marker";
+    sizeLine.style.height = `${Math.max(1, strokeSize(marker) * surface.scale)}px`;
+    sizeLine.style.background = surface.palette[marker ? `marker-${prefs.color}` : prefs.color];
+    sizeLine.style.opacity = marker ? String(MARKER_ALPHA) : "";
+    sizeSample.hidden = false;
+    clearTimeout(sampleTimer);
+    sampleTimer = setTimeout(() => (sizeSample.hidden = true), 1200);
+  }
+  /** Breite des nächsten Strichs in Einheiten; der Textmarker ist breiter. */
+  const strokeSize = (marker) => Math.round(sizeAt(prefs.step) * (marker ? MARKER_FACTOR : 1));
   // Formen-Menü: hängt am Knopf „Formen“ und liegt über der Fläche.
   const shapeBtn = h("button", { type: "button", class: "wb-knopf wb-formen-knopf", title: "Formen einfügen", "aria-label": "Formen einfügen",
     "aria-haspopup": "true", "aria-expanded": "false", onclick: () => setShapeMenu(shapeMenu.hidden) }, icon(ICONS.formen));
@@ -1047,7 +1085,7 @@ function teacherView(el, ctx) {
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu),
     colorGroup,
-    h("div", { class: "wb-gruppe" }, ...sizeBtns),
+    sizeGroup,
     h("div", { class: "wb-gruppe" }, undo, redo),
     pageNav,
     h("div", { class: "wb-gruppe wb-rechts" }, quick, menuBtn, bigBtn),
@@ -1206,7 +1244,7 @@ function teacherView(el, ctx) {
    * (ohne b). Ragt nie über die Fläche hinaus, sonst würde sie verkleinert.
    */
   function shapeStroke(t, a, b) {
-    const size = SIZES[prefs.size]?.[1] || 50;
+    const size = strokeSize(false);
     const pad = size;
     const [ax0, ay0, ax1, ay1] = area();
     const maxW = ax1 - ax0 - 2 * pad;
@@ -1252,8 +1290,9 @@ function teacherView(el, ctx) {
   function paint() {
     for (const b of tools) b.classList.toggle("aktiv", !armed && b.dataset.wbTool === prefs.tool);
     for (const b of colorBtns) b.classList.toggle("aktiv", b.dataset.wbColor === prefs.color);
-    for (const b of sizeBtns) b.classList.toggle("aktiv", Number(b.dataset.wbSize) === prefs.size);
-    for (const b of [...tools, ...colorBtns, ...sizeBtns]) b.setAttribute("aria-pressed", String(b.classList.contains("aktiv")));
+    for (const b of [...tools, ...colorBtns]) b.setAttribute("aria-pressed", String(b.classList.contains("aktiv")));
+    sizeInput.value = String(prefs.step);
+    sizeInput.setAttribute("aria-valuetext", `${prefs.step + 1} von ${SIZE_STEPS + 1}`);
     shapeBtn.classList.toggle("aktiv", !!armed);
     penOnly.checked = prefs.penOnly;
     shapes.checked = prefs.shapes !== false;
@@ -1601,12 +1640,11 @@ function teacherView(el, ctx) {
       return;
     }
     const marker = prefs.tool === "marker";
-    const base = SIZES[prefs.size]?.[1] || 50;
     const stroke = {
       id: newStrokeId(),
       kind: marker ? "marker" : "stift",
       color: prefs.color,
-      size: Math.round(marker ? base * MARKER_FACTOR : base),
+      size: strokeSize(marker),
       pts: point(e),
     };
     surface.apply({ op: "begin", stroke });
