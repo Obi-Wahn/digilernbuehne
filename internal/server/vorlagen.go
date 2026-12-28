@@ -104,7 +104,7 @@ func (s *Server) handleSaveTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	rm, ok := s.hub.Get(p.Room)
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	t, err := rm.Template()
@@ -168,7 +168,7 @@ func (s *Server) handleApplyTemplate(w http.ResponseWriter, r *http.Request) {
 	}
 	rm, ok := s.hub.Get(p.Room)
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	_, t, err := s.loadTemplate(id)

@@ -658,7 +658,7 @@ $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }))
 // auf die Werkzeugleiste nicht (die entscheiden selbst).
 document.addEventListener("pointerdown", (e) => {
   if (!panel.id) return;
-  // .wb-vollbild: Whiteboard „Groß zeichnen“ gehört zum Fenster.
+  // .wb-vollbild: große Ansicht des Whiteboards gehört zum Fenster.
   if (e.target.closest("#toolPanel, .stage-item, #toolbar, .wb-vollbild")) return;
   closePanel();
 }, true);
@@ -897,7 +897,7 @@ for (const t of BG_TABS) {
   });
 }
 
-// ---- Menü „Tafel“: Raum wechseln, Schul-Einstellungen, beenden, abmelden ----
+// ---- Menü „Tafel“: andere Tafel öffnen, Schul-Einstellungen, beenden, abmelden ----
 function setBoardMenu(on) {
   $("boardMenu").hidden = !on;
   $("boardMenuBtn").setAttribute("aria-expanded", String(on));

@@ -311,7 +311,7 @@ func (s *Server) handleEndRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.hub.End(r.PathValue("code")) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -326,7 +326,7 @@ func (s *Server) handleUploadBackground(w http.ResponseWriter, r *http.Request) 
 	}
 	rm, ok := s.hub.Get(r.PathValue("code"))
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, room.MaxBackgroundImage+1))
@@ -368,7 +368,7 @@ func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	rm, ok := s.hub.Get(r.PathValue("code"))
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, tools.MaxUpload+1))
@@ -448,7 +448,7 @@ func (s *Server) handleAssignDisplay(w http.ResponseWriter, r *http.Request) {
 	}
 	rm, ok := s.hub.Get(p.Room)
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diesen Raum gibt es nicht (mehr)"})
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	if err := s.displays.assign(r.PathValue("code"), rm.Code); err != nil {

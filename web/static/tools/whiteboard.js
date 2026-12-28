@@ -1059,7 +1059,7 @@ function teacherView(el, ctx) {
   const colorGroup = h("div", { class: "wb-gruppe wb-farben wb-tafelfarben" }, ...colorBtns);
   const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => act("undo") }, icon(ICONS.undo));
   const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => act("redo") }, icon(ICONS.redo));
-  const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Groß zeichnen", "aria-label": "Groß zeichnen", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Groß zeichnen"));
+  const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Große Ansicht: Whiteboard nur auf diesem Gerät groß", "aria-label": "Große Ansicht", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Große Ansicht"));
   // Kachel über die ganze Tafel und zurück (wie Doppelklick auf der Bühne).
   const fillBtn = h("button", { type: "button", class: "small wb-fuellen", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, "Tafel füllen");
   fillBtn.hidden = true;
@@ -1070,7 +1070,7 @@ function teacherView(el, ctx) {
   const nextBtn = h("button", { type: "button", class: "wb-knopf", title: "Nächste Seite", "aria-label": "Nächste Seite", onclick: () => turn(1) }, icon(ICONS.weiter));
   const pageNr = h("span", { class: "wb-seitenzahl", "aria-live": "polite" });
   const pageNav = h("div", { class: "wb-gruppe wb-seiten", hidden: true }, prevBtn, pageNr, nextBtn);
-  // Schnellknöpfe, nur beim Groß-Zeichnen: was man mitten im Schreiben
+  // Schnellknöpfe, nur in der großen Ansicht: was man mitten im Schreiben
   // braucht, ohne das Menü zu öffnen. Dort stehen sie zusätzlich. Jeder
   // trägt eine kurze Beschriftung unter dem Symbol: Auf Tablets gibt es
   // keine Tooltips, und die Symbole allein werden leicht verwechselt.
@@ -1103,7 +1103,7 @@ function teacherView(el, ctx) {
   // --- Einstellungen im Menü (⚙) ---
   // Beim Whiteboard liegt die Hand beim Schreiben auf der unteren Hälfte.
   // Deshalb steht unter der Fläche nichts: Alles Weitere öffnet das
-  // Zahnrad oben in einem Menü über der Fläche, auch beim großen Zeichnen.
+  // Zahnrad oben in einem Menü über der Fläche, auch in der großen Ansicht.
   const paper = h("select", { "aria-label": "Papier", onchange: () => ctx.action("paper", { paper: paper.value }) },
     ...PAPERS.map(([v, label]) => h("option", { value: v }, label)));
   const surfaceSel = h("select", { "aria-label": "Grundfarbe", class: "wb-grundfarbe", onchange: () => ctx.action("surface", { surface: surfaceSel.value }) },
@@ -1339,9 +1339,9 @@ function teacherView(el, ctx) {
     if (t?.aspect && view && Math.abs(t.aspect - view.aspect) > 0.02) ctx.action("aspect", { value: t.aspect });
   }
 
-  // --- Groß zeichnen: Fläche füllt den Bildschirm ---
+  // --- Große Ansicht: Fläche füllt den Bildschirm ---
   let big = false;
-  const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard groß" });
+  const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard, große Ansicht" });
   const doneBtn = h("button", { type: "button", class: "wb-knopf primary wb-fertig", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", { class: "wb-fertig-text" }, "Fertig"));
   function layoutBig() {
     const barH = bar.getBoundingClientRect().height + 16;
