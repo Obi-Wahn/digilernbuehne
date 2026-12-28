@@ -63,7 +63,6 @@ export function connect(makeHello, handlers) {
     ws = new WebSocket(`${proto}//${location.host}/ws`);
     handlers.onStatus?.("verbinde");
     ws.addEventListener("open", () => {
-      delay = 500;
       ws.send(JSON.stringify({ type: "hello", ...makeHello() }));
     });
     ws.addEventListener("message", (ev) => {
@@ -75,6 +74,9 @@ export function connect(makeHello, handlers) {
       }
       switch (msg.type) {
         case "welcome":
+          // Erst jetzt ist die Verbindung angenommen. Weist der Server sie ab
+          // (z. B. weil er ausgelastet ist), wächst der Abstand weiter.
+          delay = 500;
           handlers.onStatus?.("verbunden");
           if (msg.room !== currentRoom.code || msg.joinUrl !== currentRoom.joinUrl) {
             currentRoom = { code: msg.room, joinUrl: msg.joinUrl || "" };
@@ -86,6 +88,7 @@ export function connect(makeHello, handlers) {
           window.dispatchEvent(new Event("dlb-verbunden"));
           break;
         case "standby":
+          delay = 500;
           handlers.onStatus?.("verbunden");
           if (msg.serverTime) clockOffset = msg.serverTime - Date.now();
           handlers.onStandby?.(msg);

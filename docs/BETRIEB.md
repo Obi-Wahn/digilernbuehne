@@ -26,12 +26,28 @@ Ein Raspberry Pi mit dem Hostnamen `digilernbuehne` ist mit Raspberry Pi OS im l
 | `-addr` | `:8080` | Adresse und Port |
 | `-daten` | `daten` | Ordner für die lokale SQLite-Datenbank |
 | `-url` | automatisch | Adresse für QR-Code und Beitrittslink, z. B. `http://tafel.local:8080` |
+| `-speicher-tafel` | `100` | höchstens so viele MB an Bildern und Dateien pro Tafel |
+| `-speicher-gesamt` | `300` | höchstens so viele MB an Bildern und Dateien für alle Tafeln zusammen |
+| `-max-schueler` | `60` | höchstens so viele Schüler pro Tafel |
+| `-max-tafeln` | `50` | höchstens so viele Tafeln gleichzeitig |
+| `-max-verbindungen` | `1000` | höchstens so viele verbundene Geräte gleichzeitig |
 | `-pin <PIN>` | | PIN der Lehrkraft setzen und beenden |
 | `-pin-stdin` | | PIN aus der ersten Zeile der Standardeingabe lesen, setzen und beenden |
 | `-neue-pin` | | neue Zufalls-PIN erzeugen, anzeigen und beenden |
 | `-pin-status` | | anzeigen, ob eine PIN gesetzt ist, und beenden |
 | `-json` | | Ergebnis der PIN-Befehle als JSON ausgeben |
 
+
+## Schutz vor Überlastung
+
+Damit einzelne Geräte den Server nicht lahmlegen, gibt es Höchstwerte. Sie liegen weit über dem, was im Unterricht vorkommt:
+
+- **Schüler pro Tafel:** Ist die Tafel voll, sieht der Schüler eine Meldung bei der Eingabe des Raumcodes. Ein zweiter Tab oder ein Neuverbinden nach einem WLAN-Abbruch belegt keinen weiteren Platz.
+- **Tafeln:** Tafeln, mit denen niemand mehr verbunden ist, verschwinden nach zwei Stunden von selbst. Früher frei wird der Platz mit „Tafel beenden“.
+- **Verbindungen:** Gezählt werden alle Geräte zusammen, auch wartende Anzeigen. Für Lehrkräfte und Tafeln bleiben 50 Plätze zusätzlich frei. Eine einzelne IP-Adresse bekommt höchstens die Hälfte der Plätze. Liegen alle Geräte der Schule hinter derselben Adresse (z. B. hinter einem Proxy), `-max-verbindungen` auf das Doppelte der erwarteten Geräte setzen. Abgewiesene Geräte versuchen es von selbst wieder.
+- **Tempo:** Schickt ein Gerät dauerhaft sehr viele Nachrichten, liest der Server sie langsamer. Bei Schülergeräten und Tafeln sind das mehr als 10 pro Sekunde, bei der Lehrkraft mehr als 200. Whiteboard und Laserpointer bleiben darunter. Dabei geht nichts verloren. Von einer Adresse nimmt der Server außerdem höchstens 200 neue Verbindungen auf einmal an, danach 20 pro Sekunde.
+
+Greift eine Grenze für Verbindungen, steht höchstens einmal pro Minute ein Hinweis in der Ausgabe des Programms, ohne IP-Adresse.
 
 ## Dauerhaft betreiben
 

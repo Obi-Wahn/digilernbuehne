@@ -73,6 +73,10 @@ func main() {
 	var sp speicher
 	flag.IntVar(&sp.tafel, "speicher-tafel", room.DefaultRoomStorage>>20, "höchstens so viele MB an Bildern und Dateien pro Tafel")
 	flag.IntVar(&sp.gesamt, "speicher-gesamt", room.DefaultTotalStorage>>20, "höchstens so viele MB an Bildern und Dateien für alle Tafeln zusammen (liegen im Arbeitsspeicher)")
+	var gr grenzen
+	flag.IntVar(&gr.schueler, "max-schueler", room.DefaultMaxStudents, "höchstens so viele Schüler pro Tafel")
+	flag.IntVar(&gr.tafeln, "max-tafeln", room.DefaultMaxRooms, "höchstens so viele Tafeln gleichzeitig")
+	flag.IntVar(&gr.verbindungen, "max-verbindungen", server.DefaultMaxConns, "höchstens so viele verbundene Geräte gleichzeitig, von einer Adresse höchstens die Hälfte")
 	var pb pinBefehl
 	flag.StringVar(&pb.setzen, "pin", "", "PIN der Lehrkraft setzen (4 bis 64 Zeichen) und beenden")
 	flag.BoolVar(&pb.stdin, "pin-stdin", false, "PIN der Lehrkraft aus der ersten Zeile der Standardeingabe lesen, setzen und beenden")
@@ -94,7 +98,11 @@ func main() {
 		fmt.Fprintln(os.Stderr, "-speicher-tafel und -speicher-gesamt müssen mindestens 1 (MB) sein")
 		os.Exit(2)
 	}
-	if err := run(*addr, *dataDir, *publicURL, sp); err != nil {
+	if gr.schueler < 1 || gr.tafeln < 1 || gr.verbindungen < 1 {
+		fmt.Fprintln(os.Stderr, "-max-schueler, -max-tafeln und -max-verbindungen müssen mindestens 1 sein")
+		os.Exit(2)
+	}
+	if err := run(*addr, *dataDir, *publicURL, sp, gr); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -102,7 +110,10 @@ func main() {
 // speicher sind die Speichergrenzen für Dateien in MB.
 type speicher struct{ tafel, gesamt int }
 
-func run(addr, dataDir, publicURL string, sp speicher) error {
+// grenzen sind die Höchstzahlen zum Schutz vor Überlastung.
+type grenzen struct{ schueler, tafeln, verbindungen int }
+
+func run(addr, dataDir, publicURL string, sp speicher, gr grenzen) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return fmt.Errorf("Datenordner anlegen: %w", err)
 	}
@@ -127,8 +138,9 @@ func run(addr, dataDir, publicURL string, sp speicher) error {
 	apps := schulapps.NewQuelle(st)
 	hub := room.NewHub(registry(apps))
 	hub.SetStorageLimits(sp.tafel<<20, sp.gesamt<<20)
+	hub.SetLimits(gr.schueler, gr.tafeln)
 	apps.OnChange(func() { hub.RefreshTool(schulapps.ID) })
-	srv := server.New(server.Config{PublicURL: publicURL}, hub, auth, web.Static())
+	srv := server.New(server.Config{PublicURL: publicURL, MaxConns: gr.verbindungen}, hub, auth, web.Static())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -141,7 +153,7 @@ func run(addr, dataDir, publicURL string, sp speicher) error {
 	}
 	printAddresses(ln.Addr().(*net.TCPAddr))
 
-	hs := &http.Server{Handler: srv, ReadHeaderTimeout: 10 * time.Second}
+	hs := &http.Server{Handler: srv, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
