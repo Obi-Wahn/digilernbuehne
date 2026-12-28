@@ -28,8 +28,12 @@ export class StageEditor {
     this.infos = {};
     this.drag = null; // {id, rect, ...} während gezogen wird
     this.pending = null; // {id, rect, until}: zuletzt gezogen, Server hat es noch nicht bestätigt
+    this.vorschau = null; // {name, …}: ruhende Phase statt der Tafel zeigen (nur ansehen)
     this.before = new Map(); // id -> Rechteck vor „ganze Bühne“
     this.preview = new ToolHost(els.content, "tafel", { action: (...a) => getConn()?.action(...a) }, { wrap: stageSlot });
+    // Live-Striche gehören zur Tafel, nicht in die Vorschau einer anderen Phase.
+    const live = this.preview.live.bind(this.preview);
+    this.preview.live = (...a) => this.vorschau || live(...a);
 
     new ResizeObserver(() => {
       this.scale();
@@ -53,6 +57,8 @@ export class StageEditor {
   /** Neuer Raum: Vorschau leeren. */
   reset() {
     this.layout = null;
+    this.state = null;
+    this.setVorschau(null);
     this.shown = [];
     this.selected = null;
     this.drag = null;
@@ -62,17 +68,36 @@ export class StageEditor {
     this.els.items.replaceChildren();
   }
 
+  /**
+   * Zeigt eine Phase auf der Bühne, ohne die Tafel umzuschalten; null zeigt
+   * wieder die Tafel. p kommt von /api/rooms/{code}/phasen/{id}, dazu titel.
+   */
+  setVorschau(p) {
+    if (!p && !this.vorschau) return;
+    this.vorschau = p;
+    const { els } = this;
+    els.items.hidden = !!p;
+    els.stage.classList.toggle("vorschau", !!p);
+    els.previewNote.hidden = !p;
+    els.previewNote.textContent = p ? `Vorschau: ${p.titel}` : "";
+    if (this.state) this.update(this.state);
+  }
+
   /** Übernimmt einen neuen Zustand vom Server. */
   update(st) {
+    if (!st.room.layout) return;
+    this.state = st;
+    const v = this.vorschau;
+    if (v) st = { ...st, room: { ...st.room, shown: v.shown, layout: v.layout, background: v.background }, boardTools: v.boardTools, stands: v.stands };
     const layout = st.room.layout;
-    if (!layout) return;
     this.layout = layout;
     this.shown = st.room.shown.filter((id) => id in (st.boardTools ?? {}) || id in layout.rects);
     this.infos = Object.fromEntries((st.available ?? []).map((i) => [i.id, i]));
 
     const { els } = this;
-    els.gridOn.checked = layout.grid.on;
-    els.gridSize.value = `${layout.grid.cols}x${layout.grid.rows}`;
+    const echt = this.state.room;
+    els.gridOn.checked = echt.layout.grid.on;
+    els.gridSize.value = `${echt.layout.grid.cols}x${echt.layout.grid.rows}`;
     els.grid.hidden = !layout.grid.on;
     els.grid.style.setProperty("--cols", layout.grid.cols);
     els.grid.style.setProperty("--rows", layout.grid.rows);
@@ -81,9 +106,9 @@ export class StageEditor {
     els.content.classList.toggle("mit-raster", layout.grid.on);
     els.content.style.setProperty("--cols", layout.grid.cols);
     els.content.style.setProperty("--rows", layout.grid.rows);
-    els.arrange.disabled = this.shown.length === 0;
+    els.arrange.disabled = echt.shown.length === 0;
     applyBackground(els.content, st.room.background);
-    els.empty.hidden = this.shown.length > 0;
+    els.empty.hidden = this.shown.length > 0 || !!v;
 
     els.stage.style.aspectRatio = String(layout.aspect);
     this.fit();

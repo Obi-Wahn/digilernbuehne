@@ -3,6 +3,8 @@ package room
 import (
 	"errors"
 	"fmt"
+	"math"
+	"math/rand/v2"
 	"net/url"
 	"slices"
 
@@ -66,7 +68,9 @@ type background struct {
 	scheme  string
 	image   []byte
 	mime    string
-	version int
+	// version ist zufällig, damit niemand die Adresse des Bildes einer
+	// ruhenden Phase erraten kann.
+	version int64
 }
 
 func newBackground() background {
@@ -129,20 +133,26 @@ func (r *Room) SetBackgroundImage(data []byte) error {
 	}
 	r.bg.image = clean
 	r.bg.mime = mime
-	r.bgVersion++
-	r.bg.version = r.bgVersion
+	r.bg.version = 1 + rand.Int64N(math.MaxInt64-1)
 	r.broadcastLocked(tools.RoleBoard, tools.RoleTeacher)
 	return nil
 }
 
-// BackgroundImage liefert das eigene Hintergrundbild, falls eines gesetzt ist.
-// version muss zum gezeigten Bild passen (0 = egal), sonst würde ein Gerät
-// beim Phasenwechsel das neue Bild unter der Adresse des alten aufheben.
-func (r *Room) BackgroundImage(version int) (data []byte, mime string, ok bool) {
+// BackgroundImage liefert das eigene Hintergrundbild mit dieser version, auch
+// aus einer ruhenden Phase (für die Vorschau). Mit 0 ist es das gezeigte, falls
+// eines gesetzt ist.
+func (r *Room) BackgroundImage(version int64) (data []byte, mime string, ok bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.bg.image == nil || (version != 0 && version != r.bg.version) {
-		return nil, "", false
+	if r.bg.image != nil && (version == 0 || version == r.bg.version) {
+		return r.bg.image, r.bg.mime, true
 	}
-	return r.bg.image, r.bg.mime, true
+	if version != 0 {
+		for _, s := range r.restingLocked() {
+			if s.bg.image != nil && s.bg.version == version {
+				return s.bg.image, s.bg.mime, true
+			}
+		}
+	}
+	return nil, "", false
 }

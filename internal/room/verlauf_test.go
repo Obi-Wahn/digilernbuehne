@@ -47,7 +47,7 @@ func (f *flowRoom) start(names ...string) {
 	}
 }
 
-func (f *flowRoom) flow() *FlowView { return f.r.flow.view() }
+func (f *flowRoom) flow() *FlowView { return f.r.flowViewLocked() }
 
 func (f *flowRoom) open(i int) {
 	f.r.Handle(f.teacher, act("", "phase", fmt.Sprintf(`{"id":%d}`, f.flow().Phases[i].ID)))
@@ -300,17 +300,57 @@ func TestBackgroundImagePerPhase(t *testing.T) {
 	if err := f.r.SetBackgroundImage(tinyPNG()); err != nil {
 		t.Fatal(err)
 	}
+	first := f.r.bg.version
 	f.open(1)
-	if _, _, ok := f.r.BackgroundImage(1); ok {
+	if _, _, ok := f.r.BackgroundImage(0); ok {
 		t.Fatal("Bild der ersten Phase in der zweiten")
 	}
 	f.r.SetBackgroundImage(tinyPNG())
-	if _, _, ok := f.r.BackgroundImage(1); ok {
+	if f.r.bg.version == first {
 		t.Fatal("neues Bild unter der alten Adresse")
 	}
+	// Die Vorschau der ruhenden Phase braucht ihr Bild.
+	if _, _, ok := f.r.BackgroundImage(first); !ok {
+		t.Fatal("Bild der ruhenden Phase fehlt")
+	}
+	if _, _, ok := f.r.BackgroundImage(12345); ok {
+		t.Fatal("Bild unter falscher Adresse")
+	}
 	f.open(0)
-	if _, _, ok := f.r.BackgroundImage(1); !ok {
+	if _, _, ok := f.r.BackgroundImage(first); !ok {
 		t.Fatal("Bild der ersten Phase fehlt")
+	}
+}
+
+func TestPreviewLeavesBoardAlone(t *testing.T) {
+	f := newFlowRoom(t)
+	f.start("A", "B", "C")
+	f.r.Handle(f.teacher, act("wortwolke", "prompt", `{"text":"Wasser?"}`))
+	f.open(1)
+	f.r.Handle(f.teacher, act("", "hide", `{"tool":"timer"}`))
+	v := f.flow()
+	if len(v.Phases[0].Tools) != 3 || len(v.Phases[1].Tools) != 2 || len(v.Phases[2].Tools) != 3 {
+		t.Fatalf("Werkzeuge der Phasen: %+v", v.Phases)
+	}
+
+	p, err := f.r.PreviewPhase(v.Phases[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := p.BoardTools["wortwolke"].(map[string]any); w["prompt"] != "Wasser?" {
+		t.Fatalf("ruhende Phase: %v", w)
+	}
+	if p.BoardTools["meldungen"] == nil || p.Stands["wortwolke"] == f.r.standID || p.Stands["meldungen"] != 0 {
+		t.Fatalf("Vorschau %+v", p)
+	}
+	if p, err = f.r.PreviewPhase(v.Phases[2].ID); err != nil || len(p.Shown) != 3 || len(p.Layout.Rects) != 3 {
+		t.Fatalf("ungeöffnete Phase: %+v %v", p, err)
+	}
+	if after := f.flow(); after.Current != v.Current || after.Phases[2].Opened {
+		t.Fatal("die Vorschau hat die Tafel verändert")
+	}
+	if _, err := f.r.PreviewPhase(999); err == nil {
+		t.Fatal("unbekannte Phase")
 	}
 }
 

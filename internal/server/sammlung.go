@@ -356,6 +356,26 @@ func (s *Server) handleAddPhase(w http.ResponseWriter, r *http.Request) {
 	writeHints(w, hints, err)
 }
 
+// handlePhasePreview zeigt der Lehrkraft eine Phase des laufenden Verlaufs,
+// ohne die Tafel umzuschalten.
+func (s *Server) handlePhasePreview(w http.ResponseWriter, r *http.Request) {
+	if !s.teacherOnly(w, r) {
+		return
+	}
+	rm, ok := s.hub.Get(r.PathValue("code"))
+	if !ok {
+		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
+		return
+	}
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	p, err := rm.PreviewPhase(id)
+	if err != nil {
+		writeError(w, http.StatusNotFound, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
 func (s *Server) handleRenameEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
 	id, ok := sh.id(w, r)
 	if !ok {

@@ -83,7 +83,7 @@ Der Knopf mit der Schülerzahl oben rechts öffnet den Bereich „Klasse“. Dor
 ## Vorlagen und Unterrichtsverlauf
 
 - **Vorlagen:** Unter „Vorlagen“ speichert die Lehrkraft den Aufbau einer Tafel und lädt ihn später wieder. Acht Vorlagen liegen bei: Stundeneinstieg, Stillarbeit, Ich – Du – Wir, Gruppenarbeit, Stationenlernen, Tafelanschrieb, Test oder Klassenarbeit und Abschlussrunde. Nach dem Laden lässt sich die vorherige Tafel mit allen Ergebnissen zurückholen.
-- **Unterrichtsverlauf:** Unter „Verlauf“ reiht die Lehrkraft bis zu 12 Vorlagen oder leere Tafeln als Phasen aneinander und speichert sie unter einem Namen. Eine Beispielstunde liegt bei. Starten lässt sich ein Verlauf auf einer laufenden Tafel oder gleich beim Anlegen („Beginnen mit“).
+- **Unterrichtsverlauf:** Unter „Verlauf planen“ reiht die Lehrkraft bis zu 12 Vorlagen oder leere Tafeln als Phasen aneinander und speichert sie unter einem Namen. Bei jeder Phase stehen ihre Werkzeuge, und ein Klick zeigt sie als Vorschau auf der Bühne der Lehrkraft. Die Tafel der Klasse ändert sich dabei nicht. Eine Beispielstunde liegt bei. Starten lässt sich ein Verlauf auf einer laufenden Tafel oder gleich beim Anlegen („Beginnen mit“).
 - **Im Unterricht** steht über der Bühne eine Leiste mit den Phasen. „Weiter“, „Zurück“ oder ein Tipp auf eine Phase wechselt; von selbst wechselt nichts. Jede Phase behält ihren Stand, zum Beispiel Tafelbild, Wortwolke und Abstimmung. Countdown und Stoppuhr halten beim Verlassen der Phase an, „bis Uhrzeit“ läuft weiter. Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen.
 
 ## Datenschutz

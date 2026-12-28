@@ -54,8 +54,6 @@ type Room struct {
 	forStudents []string
 	layout      layout
 	bg          background
-	// bgVersion zählt die eigenen Hintergrundbilder aller Phasen.
-	bgVersion int
 	// standID kennzeichnet den gezeigten Stand, siehe verlauf.go.
 	standID int64
 	lastID  int64
@@ -609,7 +607,7 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	}
 	if a.Role == tools.RoleTeacher {
 		st.Room.ForStudents = slices.Clone(r.forStudents)
-		st.Room.Flow = r.flow.view()
+		st.Room.Flow = r.flowViewLocked()
 		st.Room.CanRestore = r.former != nil
 		st.BoardTools = map[string]any{}
 		boardActor := tools.Actor{Role: tools.RoleBoard}
@@ -877,15 +875,21 @@ func (r *Room) Upload(tool string, stand int64, u tools.Upload) error {
 func (r *Room) ToolFile(tool, name string) (tools.File, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	in, exists := r.tools[tool]
-	if !exists {
-		return tools.File{}, false
+	if up, ok := r.tools[tool].(tools.Uploader); ok {
+		if f, ok := up.File(name); ok {
+			return f, true
+		}
 	}
-	up, isUp := in.(tools.Uploader)
-	if !isUp {
-		return tools.File{}, false
+	// Für die Vorschau einer ruhenden Phase. Der Name ist zufällig und steht
+	// nur in Ansichten, die die Datei zeigen dürfen.
+	for _, s := range r.restingLocked() {
+		if up, ok := s.tools[tool].(tools.Uploader); ok {
+			if f, ok := up.File(name); ok {
+				return f, true
+			}
+		}
 	}
-	return up.File(name)
+	return tools.File{}, false
 }
 
 // rooms liefert alle Räume (ohne Sperre der Räume selbst).
