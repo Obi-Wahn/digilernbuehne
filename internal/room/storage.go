@@ -81,11 +81,12 @@ func storedIn(instances map[string]tools.Instance) int {
 }
 
 // trim gibt Dateien frei, die Werkzeuge nur noch für Rückgängig aufheben,
-// auch in ruhenden Phasen. Enthält die Tafel vor dem letzten Laden Dateien,
+// auch in ruhenden Phasen und in einem gerade gelöschten Verlauf. Enthält die Tafel vor dem letzten Laden Dateien,
 // lässt sie sich danach nicht mehr zurückholen.
 func (r *Room) trim() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.deleted = nil
 	if f := r.former; f != nil {
 		with := r.storedLocked()
 		if r.former = nil; r.storedLocked() == with {

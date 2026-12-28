@@ -59,6 +59,8 @@ type Room struct {
 	lastID  int64
 	flow    *flow   // laufender Unterrichtsverlauf oder nil
 	former  *former // Tafel vor dem letzten Laden oder nil
+	// deleted ist der gerade gelöschte Verlauf, solange er sich zurückholen lässt.
+	deleted *flow
 	clients map[Client]struct{}
 	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
 	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
@@ -829,7 +831,7 @@ func (r *Room) end() {
 	clear(r.tools)
 	r.shown = nil
 	r.forStudents = nil
-	r.flow, r.former = nil, nil
+	r.flow, r.former, r.deleted = nil, nil, nil
 	r.layout = newLayout()
 	r.bg = newBackground()
 }

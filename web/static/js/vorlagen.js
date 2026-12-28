@@ -210,8 +210,13 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     const t = vorlagen.eintraege().find((v) => String(v.id) === id);
     verlaeufe.versuche(() => laden(`/api/vorlagen/${id}/phase`, t?.name || "Vorlage", "als Phase angehängt"));
   });
-  $("flowEnd").replaceWith(sicherKnopf("Verlauf beenden", "Andere Phasen verwerfen?", () => action("flowEnd"),
-    { id: "flowEnd", title: "Die gezeigte Phase bleibt als normale Tafel stehen, die anderen werden verworfen" }));
+  for (const id of ["flowDelete", "flowEnd"]) {
+    $(id).title = "Den Verlauf von dieser Tafel nehmen. Die gezeigte Phase bleibt stehen, gespeicherte Verläufe bleiben erhalten.";
+    $(id).addEventListener("click", () => {
+      action("flowEnd");
+      toast("Verlauf gelöscht. Die gezeigte Phase bleibt auf der Tafel.", { text: "Rückgängig", onclick: () => action("flowBack") });
+    });
+  }
   for (const id of ["tplRestore", "flowRestore"]) $(id).addEventListener("click", () => action("restore"));
 
   // Ausgewählte Phase, deren Vorschau die Bühne zeigt (0 = die Tafel selbst).

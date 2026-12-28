@@ -128,9 +128,11 @@
             </div>
           </header>
           <nav id="phaseBar" class="phase-bar" aria-label="Phasen des Unterrichtsverlaufs" hidden>
-            <button id="phasePrev" class="small" type="button">‹ Zurück</button>
+            <span class="phase-bar-name" aria-hidden="true">Verlauf</span>
+            <button id="phasePrev" class="small" type="button" aria-label="Vorige Phase">‹ Vorige<span class="phase-wort"> Phase</span></button>
+            <button id="phaseNext" class="small primary" type="button" aria-label="Nächste Phase">Nächste<span class="phase-wort"> Phase</span> ›</button>
             <ol id="phaseList" class="phase-list"></ol>
-            <button id="phaseNext" class="small primary" type="button">Weiter ›</button>
+            <button id="flowDelete" class="small danger" type="button">Verlauf löschen</button>
           </nav>
           <div class="stage-wrap">
           <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
@@ -264,7 +266,7 @@
     <h2 id="flowTitle">Unterrichtsverlauf planen</h2>
     <button id="flowRestore" class="small" type="button" title="Die Tafel vor dem letzten Laden zurückholen, mit ihrem Stand" hidden>↶ Vorherige Tafel zurückholen</button>
     <p id="flowIntro" class="muted small-text">Reihe Vorlagen als Phasen einer Stunde aneinander. Im Unterricht wechselst du mit
-      „Weiter“ und „Zurück“, und jede Phase behält ihren Stand. Liegt schon etwas auf der Tafel, wird das die erste Phase.</p>
+      „Nächste Phase“ und „Vorige Phase“, und jede Phase behält ihren Stand. Liegt schon etwas auf der Tafel, wird das die erste Phase.</p>
     <div id="flowRunning" hidden>
       <p class="bg-label">Phasen dieser Tafel</p>
       <p class="muted small-text phasen-hinweis">Tippe eine Phase an, um sie auf der Bühne anzusehen. Die Tafel der Klasse bleibt, wie sie ist.</p>
@@ -289,7 +291,7 @@
           <button id="flowReplace" class="small danger" type="button">Überschreiben</button>
         </p>
       </form>
-      <div class="row"><button id="flowEnd" type="button">Verlauf beenden</button></div>
+      <div class="row"><button id="flowEnd" class="small danger" type="button">Verlauf löschen</button></div>
     </div>
     <p class="bg-label">Gespeicherte Verläufe</p>
     <ul id="flowList" class="tpl-list"></ul>

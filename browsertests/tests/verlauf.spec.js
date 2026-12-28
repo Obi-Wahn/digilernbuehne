@@ -173,3 +173,24 @@ test("Phase beim Planen ansehen, ohne die Tafel umzuschalten", async ({ server, 
   await expect(tafel.locator(".aufgabe-title")).toHaveText("Arbeite allein");
   await expect(lehrkraft.locator("#stagePreview")).toBeHidden();
 });
+
+test("Verlauf löschen und zurücknehmen", async ({ server, geraet }) => {
+  const lehrkraft = await geraet();
+  await anmelden(lehrkraft, server.adresse);
+  await lehrkraft.locator("#startTemplate").selectOption({ label: "Beispielstunde" });
+  await lehrkraft.locator("#newBoard").click();
+  const leiste = lehrkraft.getByRole("navigation", { name: "Phasen des Unterrichtsverlaufs" });
+  await leiste.getByRole("button", { name: "Nächste Phase" }).click();
+  await expect(phase(lehrkraft, "Stillarbeit")).toHaveAttribute("aria-current", "step");
+  const tafel = await geraet();
+  await tafelOeffnen(tafel, server.adresse, await lehrkraft.locator("#roomCode").textContent());
+
+  await leiste.getByRole("button", { name: "Verlauf löschen" }).click();
+  await expect(leiste).toBeHidden();
+  await expect(tafel.locator(".aufgabe-title")).toHaveText("Arbeite allein");
+
+  await lehrkraft.getByRole("button", { name: "Rückgängig" }).click();
+  await expect(phase(lehrkraft, "Stillarbeit")).toHaveAttribute("aria-current", "step");
+  await leiste.getByRole("button", { name: "Vorige Phase" }).click();
+  await expect(tafel.locator(".aufgabe-title")).toHaveText("Was weißt du schon über …?");
+});
