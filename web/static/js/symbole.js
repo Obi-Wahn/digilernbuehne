@@ -6,6 +6,15 @@ const NS = "http://www.w3.org/2000/svg";
 
 // [Form, Attribute]; "fill" in den Attributen füllt die Form statt sie nur zu umranden.
 const SYMBOLE = {
+  // Serverstatus: Haken im Kreis und Warndreieck
+  ok: [
+    ["circle", { cx: 12, cy: 12, r: 9.5 }],
+    ["path", { d: "M7.5 12.5l3 3 6-6.5" }],
+  ],
+  warnung: [
+    ["path", { d: "M12 3L2.5 20h19z" }],
+    ["path", { d: "M12 10v4.5M12 17.3v.1" }],
+  ],
   // Zufallsauswahl: zwei sich kreuzende Pfeile
   zufall: [
     ["path", { d: "M3 7h4c4 0 6 10 10 10h4" }],

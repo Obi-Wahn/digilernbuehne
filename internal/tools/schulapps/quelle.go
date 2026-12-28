@@ -89,6 +89,8 @@ type Quelle struct {
 	status   Status
 	onChange func()
 	wake     chan struct{}
+	// checked und asked: letzter Abruf und letzte Nachfrage von Check.
+	checked, asked time.Time
 }
 
 // NewQuelle legt eine Quelle an und liest die gespeicherte Adresse.
@@ -183,6 +185,7 @@ func (q *Quelle) SetAddress(raw string) error {
 	q.mu.Lock()
 	q.address = addr
 	q.apps = nil
+	q.checked, q.asked = time.Time{}, time.Now()
 	q.status = Status{Address: addr, Loading: addr != ""}
 	q.mu.Unlock()
 	q.Refresh()
@@ -202,6 +205,27 @@ func (q *Quelle) Snapshot() ([]App, Status) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.apps, q.status
+}
+
+// Check liefert den Status und die Zahl der Apps für die Statusanzeige. Ist
+// der letzte Abruf älter als Intervall (weil keine Tafel das Werkzeug
+// benutzt), stößt es einen neuen an. Ein deutlich älteres Ergebnis gilt als
+// überholt; dann ist Loading wahr, bis das neue da ist.
+func (q *Quelle) Check() (Status, int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	st, now := q.status, time.Now()
+	if q.address == "" {
+		return st, 0
+	}
+	if now.Sub(q.checked) >= Intervall && now.Sub(q.asked) >= Intervall {
+		q.asked = now
+		q.Refresh()
+	}
+	if now.Sub(q.checked) >= 2*Intervall {
+		st = Status{Address: q.address, Loading: true}
+	}
+	return st, len(q.apps)
 }
 
 // Run holt die Liste regelmäßig, bis ctx endet. Ohne eingetragene Adresse
@@ -253,6 +277,7 @@ func (q *Quelle) set(addr string, apps []App, st Status) {
 	changed := !sameApps(q.apps, apps) || q.status.OK != st.OK || q.status.Error != st.Error ||
 		q.status.Name != st.Name || q.status.Loading != st.Loading
 	q.apps, q.status = apps, st
+	q.checked = time.Now()
 	f := q.onChange
 	q.mu.Unlock()
 	if changed && f != nil {

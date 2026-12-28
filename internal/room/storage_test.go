@@ -52,3 +52,24 @@ func TestNormalizeCode(t *testing.T) {
 		}
 	}
 }
+
+func TestUsage(t *testing.T) {
+	h := NewHub(tools.NewRegistry(nachricht.Tool{}))
+	h.SetStorageLimits(100, 150)
+	h.SetLimits(4, 3)
+	a, b := h.Create(), h.Create()
+	for r, n := range map[*Room]int{a: 60, b: 20} {
+		if err := h.Upload(r, "nachricht", 0, tools.Upload{Name: "Liste.txt", Data: []byte(strings.Repeat("x", n))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Zwei Tabs desselben Geräts sind ein Schüler, die erfundene Klasse zählt nicht.
+	b.Join(client(tools.RoleStudent, "a"))
+	b.Join(client(tools.RoleStudent, "a"))
+	b.Join(client(tools.RoleTeacher, "l"))
+	b.Join(&fakeClient{actor: tools.Actor{Role: tools.RoleStudent, ClientID: "demo", Simulated: true}})
+	want := Usage{Rooms: 2, MaxRooms: 3, FullestStudents: 1, MaxStudents: 4, Stored: 80, MaxStored: 150, FullestStored: 60, MaxPerRoom: 100}
+	if got := h.Usage(); got != want {
+		t.Fatalf("Usage() = %+v, erwartet %+v", got, want)
+	}
+}

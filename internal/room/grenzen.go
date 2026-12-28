@@ -44,6 +44,48 @@ func (h *Hub) SetLimits(students, rooms int) {
 	}
 }
 
+// studentIDsLocked liefert die Geräte-IDs der echten Schüler mit der Zahl
+// ihrer Verbindungen.
+func (r *Room) studentIDsLocked() map[string]int {
+	ids := map[string]int{}
+	for c := range r.clients {
+		if a := c.Actor(); a.Role == tools.RoleStudent && !a.Simulated {
+			ids[a.ClientID]++
+		}
+	}
+	return ids
+}
+
+// Usage sagt, wie weit die Höchstwerte ausgeschöpft sind. Die Angaben
+// „Fullest“ gehören zur jeweils vollsten Tafel, ohne sie zu nennen.
+type Usage struct {
+	Rooms, MaxRooms              int
+	FullestStudents, MaxStudents int
+	// Speicher für Bilder und Dateien in Bytes.
+	Stored, MaxStored         int
+	FullestStored, MaxPerRoom int
+}
+
+// Usage liefert die Zahlen für die Statusanzeige.
+func (h *Hub) Usage() Usage {
+	var u Usage
+	u.MaxPerRoom, u.MaxStored = h.StorageLimits()
+	h.mu.Lock()
+	u.MaxRooms, u.MaxStudents = h.maxRooms, h.maxStudents
+	h.mu.Unlock()
+	rooms := h.roomList()
+	u.Rooms = len(rooms)
+	for _, r := range rooms {
+		r.mu.Lock()
+		stored, students := r.storedLocked(), len(r.studentIDsLocked())
+		r.mu.Unlock()
+		u.Stored += stored
+		u.FullestStored = max(u.FullestStored, stored)
+		u.FullestStudents = max(u.FullestStudents, students)
+	}
+	return u
+}
+
 // admitLocked prüft, ob a noch Platz hat. Schüler zählen je Geräte-ID, damit
 // ein zweiter Tab oder ein Neuverbinden keinen weiteren Platz belegt.
 // Lehrkräfte sind angemeldet und werden nie abgewiesen. Die erfundene Klasse
@@ -54,16 +96,8 @@ func (r *Room) admitLocked(a tools.Actor) error {
 	}
 	switch a.Role {
 	case tools.RoleStudent:
-		ids := map[string]struct{}{}
-		same := 0
-		for c := range r.clients {
-			if ca := c.Actor(); ca.Role == tools.RoleStudent && !ca.Simulated {
-				ids[ca.ClientID] = struct{}{}
-				if ca.ClientID == a.ClientID {
-					same++
-				}
-			}
-		}
+		ids := r.studentIDsLocked()
+		same := ids[a.ClientID]
 		if same >= maxPerStudent {
 			return fullError{"Diese Tafel ist auf deinem Gerät schon zu oft geöffnet. Bitte andere Tabs schließen."}
 		}

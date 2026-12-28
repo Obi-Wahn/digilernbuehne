@@ -140,7 +140,7 @@ func run(addr, dataDir, publicURL string, sp speicher, gr grenzen) error {
 	hub.SetStorageLimits(sp.tafel<<20, sp.gesamt<<20)
 	hub.SetLimits(gr.schueler, gr.tafeln)
 	apps.OnChange(func() { hub.RefreshTool(schulapps.ID) })
-	srv := server.New(server.Config{PublicURL: publicURL, MaxConns: gr.verbindungen}, hub, auth, web.Static())
+	srv := server.New(server.Config{PublicURL: publicURL, MaxConns: gr.verbindungen, Version: version, Apps: apps}, hub, auth, web.Static())
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

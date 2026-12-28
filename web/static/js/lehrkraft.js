@@ -3,6 +3,7 @@ import { abschnitt, connect, formatCode, h, normalizeCode, ToolHost } from "/js/
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { klasse } from "/js/klasse.js";
+import { serverstatus } from "/js/serverstatus.js";
 import { symbol } from "/js/symbole.js";
 import { vorlagenBereich } from "/js/vorlagen.js";
 import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
@@ -42,6 +43,7 @@ const stage = new StageEditor(
 const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "zufall"]);
 
 function show(section) {
+  status.close();
   for (const id of ["login", "rooms", "control"]) $(id).hidden = id !== section;
 }
 
@@ -715,6 +717,9 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape" && !$("schulePanel").hidden) {
     e.preventDefault();
     closeSchulePanel();
+  } else if (e.key === "Escape" && status.isOpen()) {
+    e.preventDefault();
+    status.close({ focus: true });
   } else if (e.key === "Escape" && !$("bgPanel").hidden) {
     e.preventDefault();
     closeBgPanel();
@@ -856,6 +861,7 @@ function openBgPanel() {
   closePanel();
   vorlagen.close();
   closeSchulePanel();
+  status.close();
   const el = $("bgPanel");
   el.hidden = false;
   $("bgButton").setAttribute("aria-expanded", "true");
@@ -956,6 +962,7 @@ function openSchulePanel() {
   closePanel();
   closeBgPanel();
   vorlagen.close();
+  status.close();
   const el = $("schulePanel");
   el.hidden = false;
   $("schuleAdresse").value = lastState?.tools?.schulapps?.status?.address || "";
@@ -1004,7 +1011,24 @@ const vorlagen = vorlagenBereich({
     closePanel();
     closeBgPanel();
     closeSchulePanel();
+    status.close();
   },
+});
+
+// ---- Serverstatus (js/serverstatus.js): im Menü „Tafel“ und auf „Neue Tafel“ ----
+const status = serverstatus({
+  api,
+  beforeOpen: () => {
+    closePanel();
+    closeBgPanel();
+    closeSchulePanel();
+    vorlagen.close();
+  },
+});
+$("statusStart").addEventListener("click", () => status.open($("statusStart")));
+$("statusBtn").addEventListener("click", () => {
+  setBoardMenu(false);
+  status.open($("boardMenuBtn"));
 });
 
 // ---- Bereich „Klasse“ (Schülerliste): nur auf Klick, schwebt über der Bühne ----

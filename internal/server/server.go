@@ -23,6 +23,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/demo"
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/schulapps"
 )
 
 // Config enthält die Einstellungen des Servers.
@@ -32,6 +33,10 @@ type Config struct {
 	PublicURL string
 	// MaxConns ist die Höchstzahl gleichzeitiger Verbindungen (0 = Standard).
 	MaxConns int
+	// Version ist die Programmversion für die Statusanzeige.
+	Version string
+	// Apps ist die Verbindung zur Zentrale (nil = keine).
+	Apps *schulapps.Quelle
 }
 
 // Server ist der HTTP-Server der DigiLernbühne.
@@ -45,6 +50,7 @@ type Server struct {
 	// roomFails bremst das Ausprobieren von Raumcodes (nach IP).
 	roomFails *limiter
 	conns     *connLimiter
+	started   time.Time
 }
 
 // Fehlversuchs-Bremse für Raumcodes: Nach roomMaxFails falschen Codes
@@ -92,7 +98,8 @@ func (s *Server) roomFromPath(w http.ResponseWriter, r *http.Request, code strin
 func New(cfg Config, hub *room.Hub, auth *Auth, static fs.FS) *Server {
 	s := &Server{cfg: cfg, hub: hub, displays: newDisplays(), auth: auth, static: static, mux: http.NewServeMux(),
 		roomFails: newLimiter(roomMaxFails, roomFailWindow, roomLock, maxTrackedIPs),
-		conns:     newConnLimiter(cfg.MaxConns)}
+		conns:     newConnLimiter(cfg.MaxConns),
+		started:   time.Now()}
 	s.routes()
 	return s
 }
@@ -144,6 +151,7 @@ func (s *Server) routes() {
 	s.collectionRoutes()
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
+	s.mux.HandleFunc("GET /api/status", s.handleStatus)
 	s.mux.HandleFunc("GET /qr.png", s.handleQR)
 	s.mux.HandleFunc("GET /ws", s.handleWS)
 }
