@@ -1378,23 +1378,26 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-vollbild .wb-lk-flaeche { aspect-ratio: auto; border: 0; box-shadow: var(--b-tile-shadow); }
 :root.wb-offen, :root.wb-offen body { overflow: hidden; }
 @media (max-width: 560px) { .wb-gross-text { display: none; } }
-/* Schnellknöpfe nur beim Groß-Zeichnen; Beschriftung, soweit Platz ist. */
+/* Schnellknöpfe nur beim Groß-Zeichnen, mit Beschriftung unter dem Symbol. */
 .wb-zeichnen :is(.wb-schnell, .wb-schnell-loeschen) { display: none; }
-.wb-vollbild .wb-schnell { display: flex; margin-right: .5rem; }
-.wb-vollbild .wb-schnell-loeschen { display: inline-flex; color: var(--help); border-color: var(--help); }
-@media (max-width: 1779px) { .wb-schnell .wb-knopf:not(.wb-schnell-fuellen) .wb-schnell-text { display: none; } }
-@media (max-width: 1419px) {
-  .wb-schnell .wb-schnell-text { display: none; }
-  /* Enger, damit am Tablet quer auch mit Blättern alles in eine Zeile passt. */
+.wb-vollbild .wb-schnell { display: flex; }
+.wb-vollbild .wb-rechts .wb-schnell { margin-right: .4rem; }
+.wb-vollbild .wb-beschriftet { display: inline-flex; flex-direction: column; gap: .12rem; padding: .15rem .3rem; }
+.wb-beschriftet .wb-symbol { width: 1.2rem; height: 1.2rem; }
+.wb-schnell-text { font-size: .66rem; line-height: 1.1; font-weight: 500; white-space: nowrap; }
+.wb-vollbild .wb-knopf.danger { color: var(--help); border-color: var(--help); }
+.wb-vollbild .wb-knopf.danger.armed { background: var(--help); color: #fff; }
+/* Enger, damit am Laptop auch mit Blättern alles in eine Zeile passt. */
+@media (max-width: 1599px) {
   .wb-vollbild .wb-leiste { column-gap: .35rem; }
+  .wb-vollbild .wb-gruppe { gap: .2rem; }
   .wb-vollbild .wb-farben { gap: .15rem; }
   .wb-vollbild .wb-seitenzahl { min-width: 2.4rem; }
-}
-@media (max-width: 1239px) { .wb-fertig-text { display: none; } }
-@media (max-width: 1239px) {
-  .wb-vollbild .wb-leiste { column-gap: .3rem; }
-  .wb-vollbild .wb-gruppe { gap: .15rem; }
-  .wb-vollbild .wb-leiste .wb-knopf { min-width: 2.35rem; padding-inline: .35rem; }
+  .wb-vollbild .wb-leiste .wb-knopf:not(.wb-beschriftet) { min-width: 2.3rem; padding-inline: .3rem; }
+  .wb-vollbild .wb-leiste .wb-seiten .wb-knopf { min-width: 2rem; }
+  .wb-vollbild .wb-leiste .wb-fertig { flex-direction: column; gap: .12rem; padding-block: .15rem; }
+  .wb-fertig .wb-symbol { width: 1.2rem; height: 1.2rem; }
+  .wb-fertig-text { font-size: .66rem; line-height: 1.1; }
 }
 
 /* Schüler: Knopf „Groß“ und Vollbild */
