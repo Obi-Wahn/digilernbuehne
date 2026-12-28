@@ -309,11 +309,10 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 	}
 	switch m.Action {
 	case "show":
-		t, ok := r.reg.Get(p.Tool)
-		if !ok {
+		if _, ok := r.reg.Get(p.Tool); !ok {
 			return false, errors.New("unbekanntes Werkzeug")
 		}
-		if err := r.layout.place(p.Tool, r.shown, t.Info().SizeOf(), p.At); err != nil {
+		if err := r.layout.place(p.Tool, r.shown, r.sizeOf, p.At); err != nil {
 			return false, err
 		}
 		if slices.Contains(r.shown, p.Tool) {
@@ -322,7 +321,10 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 			r.shown = append(r.shown, p.Tool)
 		}
 	case "hide":
-		r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
+		if slices.Contains(r.shown, p.Tool) {
+			r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
+			r.layout.remove(p.Tool, r.shown)
+		}
 	case "students":
 		// Auf Schülergeräten zeigen, unabhängig von der Tafel.
 		t, ok := r.reg.Get(p.Tool)

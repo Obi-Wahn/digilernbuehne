@@ -1,7 +1,9 @@
 package room
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -145,29 +147,181 @@ func TestLayoutMoveSnapAndPermissions(t *testing.T) {
 	}
 }
 
+func sameSize(size [2]float64) func(string) [2]float64 {
+	return func(string) [2]float64 { return size }
+}
+
+// checkTiles prüft, dass alles auf der Bühne liegt und sich nichts überdeckt.
+func checkTiles(t *testing.T, l *layout, shown []string) {
+	t.Helper()
+	for i, id := range shown {
+		r, ok := l.rects[id]
+		if !ok || r.X < 0 || r.Y < 0 || r.W <= 0 || r.H <= 0 || r.X+r.W > 1+1e-3 || r.Y+r.H > 1+1e-3 {
+			t.Fatalf("%s liegt nicht auf der Bühne: %v", id, r)
+		}
+		for _, o := range shown[:i] {
+			if overlapsAny(r, []Rect{l.rects[o]}) {
+				t.Fatalf("überlappt: %s %v und %s %v", id, r, o, l.rects[o])
+			}
+		}
+	}
+}
+
 func TestLayoutPlacesNewToolInFreeSpot(t *testing.T) {
 	l := newLayout()
-	size := [2]float64{0.4, 0.5}
+	size := sameSize([2]float64{0.4, 0.5})
 	var shown []string
-	for _, id := range []string{"a", "b", "c", "d", "e"} {
+	for _, id := range []string{"a", "b", "c", "d"} {
+		before := maps.Clone(l.rects)
 		if err := l.place(id, shown, size, nil); err != nil {
 			t.Fatal(err)
 		}
 		shown = append(shown, id)
-	}
-	for i, id := range shown {
-		r := l.rects[id]
-		if r.X+r.W > 1+1e-9 || r.Y+r.H > 1+1e-9 || r.X < 0 || r.Y < 0 {
-			t.Fatalf("außerhalb: %v", r)
-		}
-		// Die ersten vier passen ohne Überlappung, das fünfte liegt in der Mitte.
-		for _, o := range shown[:i] {
-			if i < 4 && overlapsAny(r, []Rect{l.rects[o]}) {
-				t.Fatalf("überlappt: %s %v und %s %v", id, r, o, l.rects[o])
+		checkTiles(t, &l, shown)
+		// Solange Platz ist, bewegt sich nichts.
+		for o, r := range before {
+			if l.rects[o] != r {
+				t.Fatalf("%s ist ohne Not gerückt: %v statt %v", o, l.rects[o], r)
 			}
 		}
 	}
 	if err := l.place("x", nil, size, &[2]float64{math.NaN(), 0}); err == nil {
 		t.Fatal("NaN hätte abgelehnt werden müssen")
+	}
+}
+
+// fullStage ist der Aufbau der mitgelieferten Vorlage „Gruppenarbeit“: zwei
+// Kacheln oben, drei unten, nichts frei.
+func fullStage(t *testing.T, g Grid) (*layout, []string) {
+	t.Helper()
+	l := newLayout()
+	if err := l.setGrid(g); err != nil {
+		t.Fatal(err)
+	}
+	shown := []string{"a", "b", "c", "d", "e"}
+	for i, r := range []Rect{{0, 0, 0.5, 0.5833}, {0.5, 0, 0.5, 0.5833}, {0, 0.5833, 0.3333, 0.4167}, {0.3333, 0.5833, 0.3333, 0.4167}, {0.6667, 0.5833, 0.3333, 0.4167}} {
+		if err := l.set(shown[i], r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return &l, shown
+}
+
+func TestLayoutMakesRoom(t *testing.T) {
+	// Oben zwei große Werkzeuge, sonst kleine.
+	size := func(id string) [2]float64 {
+		if id == "a" || id == "b" {
+			return [2]float64{10.0 / 24, 6.0 / 12}
+		}
+		return [2]float64{6.0 / 24, 4.0 / 12}
+	}
+	for _, g := range []Grid{{true, 12, 6}, {true, 24, 12}, {true, 48, 24}, {false, 24, 12}} {
+		l, shown := fullStage(t, g)
+		before := maps.Clone(l.rects)
+		if err := l.place("neu", shown, size, nil); err != nil {
+			t.Fatal(err)
+		}
+		all := append(slices.Clone(shown), "neu")
+		checkTiles(t, l, all)
+		// Im üblichen Raster rückt nur die untere Reihe zusammen.
+		if g == DefaultGrid && (l.rects["a"] != before["a"] || l.rects["b"] != before["b"]) {
+			t.Fatalf("Raster %v: obere Reihe hat sich geändert: %v", g, l.rects)
+		}
+		if !(l.rects["c"].X < l.rects["d"].X && l.rects["d"].X < l.rects["e"].X) {
+			t.Fatalf("Raster %v: Reihenfolge geändert: %v", g, l.rects)
+		}
+		// Wieder herunternehmen: alles wie vorher.
+		l.remove("neu", shown)
+		for id, r := range before {
+			if l.rects[id] != r {
+				t.Fatalf("Raster %v: %s nicht zurück: %v statt %v", g, id, l.rects[id], r)
+			}
+		}
+		// Und noch einmal: wieder ohne Überlappung.
+		if err := l.place("neu", shown, size, nil); err != nil {
+			t.Fatal(err)
+		}
+		checkTiles(t, l, all)
+	}
+}
+
+func TestLayoutMakesRoomForMany(t *testing.T) {
+	size := sameSize([2]float64{8.0 / 24, 6.0 / 12})
+	l, shown := fullStage(t, DefaultGrid)
+	before := maps.Clone(l.rects)
+	first := slices.Clone(shown)
+	extra := []string{"f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q"}
+	for _, id := range extra {
+		if err := l.place(id, shown, size, nil); err != nil {
+			t.Fatal(err)
+		}
+		shown = append(shown, id)
+		checkTiles(t, l, shown)
+	}
+	// In beliebiger Reihenfolge wieder weg: am Ende liegt alles wie zuerst.
+	for _, id := range extra {
+		shown = slices.DeleteFunc(shown, func(s string) bool { return s == id })
+		l.remove(id, shown)
+		checkTiles(t, l, shown)
+	}
+	for _, id := range first {
+		if l.rects[id] != before[id] {
+			t.Fatalf("%s nicht zurück: %v statt %v", id, l.rects[id], before[id])
+		}
+	}
+	// Aufräumen überdeckt auch bei voller Bühne nichts.
+	all := append(first, extra...)
+	l.arrange(all, size)
+	checkTiles(t, l, all)
+}
+
+func TestLayoutKeepsManualChanges(t *testing.T) {
+	size := sameSize([2]float64{6.0 / 24, 4.0 / 12})
+	l, shown := fullStage(t, DefaultGrid)
+	if err := l.place("neu", shown, size, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.set("a", Rect{0, 0, 0.25, 0.5}); err != nil {
+		t.Fatal(err)
+	}
+	before := maps.Clone(l.rects)
+	l.remove("neu", shown)
+	if !maps.Equal(before, l.rects) {
+		t.Fatalf("nach dem Verschieben von Hand zurückgerückt: %v statt %v", l.rects, before)
+	}
+
+	// Bewusst über ein anderes gelegt: kehrt genau dorthin zurück.
+	over := Rect{0.5, 0.25, 0.25, round(4.0 / 12)}
+	if err := l.set("neu", over); err != nil {
+		t.Fatal(err)
+	}
+	l.remove("neu", shown)
+	if err := l.place("neu", shown, size, nil); err != nil {
+		t.Fatal(err)
+	}
+	if l.rects["neu"] != over || l.rects["b"] != before["b"] {
+		t.Fatalf("nicht an den alten Platz zurück: %v", l.rects)
+	}
+}
+
+func TestLayoutLaterToolStaysFree(t *testing.T) {
+	l := newLayout()
+	size := sameSize([2]float64{5.0 / 24, 4.0 / 12})
+	if err := l.set("gross", Rect{0, 0, 1, 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.place("a", []string{"gross"}, size, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.place("b", []string{"gross", "a"}, size, nil); err != nil {
+		t.Fatal(err)
+	}
+	checkTiles(t, &l, []string{"gross", "a", "b"})
+	// b liegt im Platz, der für a entstanden ist: gross darf es nicht zudecken.
+	l.remove("a", []string{"gross", "b"})
+	checkTiles(t, &l, []string{"gross", "b"})
+	l.remove("b", []string{"gross"})
+	if l.rects["gross"] != (Rect{0, 0, 1, 1}) {
+		t.Fatalf("nicht zurück: %v", l.rects["gross"])
 	}
 }

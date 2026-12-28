@@ -176,7 +176,7 @@ func (r *Room) newStandLocked(t Template) (s *stand, hints []string) {
 	}
 	var shown []string
 	for _, id := range t.Shown {
-		tool, ok := r.reg.Get(id)
+		_, ok := r.reg.Get(id)
 		if !ok || slices.Contains(shown, id) {
 			continue
 		}
@@ -184,7 +184,7 @@ func (r *Room) newStandLocked(t Template) (s *stand, hints []string) {
 			shown = append(shown, id)
 			continue
 		}
-		if err := l.place(id, shown, tool.Info().SizeOf(), nil); err == nil {
+		if err := l.place(id, shown, r.sizeOf, nil); err == nil {
 			shown = append(shown, id)
 		}
 	}

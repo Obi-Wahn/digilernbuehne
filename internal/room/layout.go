@@ -13,7 +13,8 @@ import (
 //
 // Die Lehrkraft legt die Werkzeuge frei ab. Ein neues Werkzeug bekommt seine
 // Standardgröße und den ersten freien Platz oder die Stelle, an der sie es
-// auf die Bühne gezogen hat.
+// auf die Bühne gezogen hat. Ist nichts mehr frei, rücken die anderen
+// Werkzeuge zusammen (platz.go).
 
 // Rect ist Position und Größe eines Werkzeugs auf der Bühne.
 type Rect struct {
@@ -68,10 +69,15 @@ type layout struct {
 	aspect float64
 	screen int
 	colors map[string]string // eigene Kachelfarben, bleiben auch beim Ausblenden
+	// over sind ausgeblendete Werkzeuge, die zuletzt über oder unter einem
+	// anderen lagen. Sie dürfen genau so zurückkehren.
+	over map[string]bool
+	// made sind die Anordnungen vor jedem Zusammenrücken, die neueste zuletzt.
+	made []made
 }
 
 func newLayout() layout {
-	return layout{grid: DefaultGrid, rects: map[string]Rect{}, aspect: defaultAspect, colors: map[string]string{}}
+	return layout{grid: DefaultGrid, rects: map[string]Rect{}, aspect: defaultAspect, colors: map[string]string{}, over: map[string]bool{}}
 }
 
 // view liefert die Rechtecke aller angezeigten Werkzeuge.
@@ -90,60 +96,60 @@ func (l *layout) view(shown []string) *LayoutView {
 	return v
 }
 
-// place gibt einem neu angezeigten Werkzeug einen Platz in seiner
-// Standardgröße size: an der Stelle at (linke obere Ecke), sonst den alten
-// Platz, sonst den ersten freien. others sind die bereits angezeigten Werkzeuge.
-func (l *layout) place(id string, others []string, size [2]float64, at *[2]float64) error {
+// place gibt einem neu angezeigten Werkzeug einen Platz: an der Stelle at
+// (linke obere Ecke), sonst den alten, sonst einen freien. Ist nichts frei,
+// rücken die anderen Werkzeuge zusammen. others sind die bereits angezeigten
+// Werkzeuge, sizeOf liefert die Standardgrößen.
+func (l *layout) place(id string, others []string, sizeOf func(string) [2]float64, at *[2]float64) error {
 	if at != nil {
 		if !finite(at[0], at[1]) {
 			return errors.New("ungültige Position")
 		}
-		l.rects[id] = l.snap(Rect{at[0], at[1], size[0], size[1]})
-		return nil
+		size := sizeOf(id)
+		return l.set(id, Rect{at[0], at[1], size[0], size[1]})
 	}
-	if _, ok := l.rects[id]; ok {
-		return nil
-	}
-	var taken []Rect
-	for _, o := range others {
-		if r, ok := l.rects[o]; ok && o != id {
-			taken = append(taken, r)
+	if r, ok := l.rects[id]; ok {
+		if slices.Contains(others, id) || l.over[id] || !overlapsAny(r, l.rectsOf(others)) {
+			return nil
 		}
 	}
-	l.rects[id] = l.freeSpot(size, taken)
+	before := map[string]Rect{}
+	for _, o := range others {
+		if r, ok := l.rects[o]; ok {
+			before[o] = r
+		}
+	}
+	if l.add(id, others, sizeOf) {
+		l.remember(id, before)
+	}
 	return nil
 }
 
 // freeSpot sucht Zeile für Zeile von oben links den ersten Platz der Größe
-// size, der nichts überdeckt. Ist keiner frei, liegt das Werkzeug leicht
-// versetzt in der Mitte.
-func (l *layout) freeSpot(size [2]float64, taken []Rect) Rect {
-	cols, rows := l.grid.Cols, l.grid.Rows
-	if !l.grid.On {
-		cols, rows = 48, 24
-	}
-	w := math.Min(1, math.Max(1, math.Round(size[0]*float64(cols)))/float64(cols))
-	h := math.Min(1, math.Max(1, math.Round(size[1]*float64(rows)))/float64(rows))
-	for y := 0; float64(y)/float64(rows)+h <= 1+1e-9; y++ {
-		for x := 0; float64(x)/float64(cols)+w <= 1+1e-9; x++ {
-			r := Rect{float64(x) / float64(cols), float64(y) / float64(rows), w, h}
+// size, der nichts überdeckt.
+func (l *layout) freeSpot(size [2]float64, taken []Rect) (Rect, bool) {
+	c := l.cells()
+	cols, rows := c[0], c[1]
+	w := math.Min(cols, math.Max(1, math.Round(size[0]*cols)))
+	h := math.Min(rows, math.Max(1, math.Round(size[1]*rows)))
+	for y := 0.0; y+h <= rows; y++ {
+		for x := 0.0; x+w <= cols; x++ {
+			r := Rect{x / cols, y / rows, w / cols, h / rows}
 			if !overlapsAny(r, taken) {
-				return roundRect(r)
+				return roundRect(r), true
 			}
 		}
 	}
-	off := float64(len(taken)%5) * 0.03
-	return l.snap(Rect{(1-w)/2 + off, (1-h)/2 + off, w, h})
+	return Rect{}, false
 }
 
 // arrange legt alle angezeigten Werkzeuge einmal in Standardgröße ohne
-// Überlappung neben- und untereinander. Danach bleiben sie frei verschiebbar.
+// Überlappung neben- und untereinander; reicht der Platz nicht, werden sie
+// kleiner. Danach bleiben sie frei verschiebbar.
 func (l *layout) arrange(shown []string, sizeOf func(string) [2]float64) {
-	var taken []Rect
-	for _, id := range shown {
-		r := l.freeSpot(sizeOf(id), taken)
-		l.rects[id] = r
-		taken = append(taken, r)
+	l.made = nil
+	for i, id := range shown {
+		l.add(id, shown[:i], sizeOf)
 	}
 }
 
@@ -175,6 +181,7 @@ func (l *layout) set(id string, r Rect) error {
 		return errors.New("ungültige Position")
 	}
 	l.rects[id] = l.snap(r)
+	l.made = nil // von Hand geändert: nichts mehr von selbst zurückrücken
 	return nil
 }
 
@@ -184,6 +191,7 @@ func (l *layout) setGrid(g Grid) error {
 		return errors.New("unbekannte Rastergröße")
 	}
 	l.grid = g
+	l.made = nil
 	if g.On {
 		for id, r := range l.rects {
 			l.rects[id] = l.snap(r)
@@ -221,7 +229,7 @@ func (l *layout) snap(r Rect) Rect {
 }
 
 func overlapsAny(r Rect, others []Rect) bool {
-	const eps = 1e-6
+	const eps = 1e-3 // Rects sind auf vier Stellen gerundet
 	for _, o := range others {
 		if r.X < o.X+o.W-eps && o.X < r.X+r.W-eps && r.Y < o.Y+o.H-eps && o.Y < r.Y+r.H-eps {
 			return true
