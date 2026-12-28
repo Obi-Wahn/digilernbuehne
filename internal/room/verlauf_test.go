@@ -211,6 +211,57 @@ func TestPhaseEditing(t *testing.T) {
 	}
 }
 
+func TestDeleteFlowAndUndo(t *testing.T) {
+	f := newFlowRoom(t)
+	f.start("A", "B")
+	f.r.Handle(f.teacher, act("wortwolke", "prompt", `{"text":"in A"}`))
+	f.open(1)
+	f.r.Handle(f.teacher, act("wortwolke", "prompt", `{"text":"in B"}`))
+	del := func() { f.r.Handle(f.teacher, act("", "flowEnd", ``)) }
+	back := func() { f.r.Handle(f.teacher, act("", "flowBack", ``)) }
+
+	del()
+	if f.r.flow != nil || f.tool("wortwolke")["prompt"] != "in B" {
+		t.Fatal("die gezeigte Phase soll stehen bleiben")
+	}
+	f.r.Handle(f.student, act("", "flowBack", ``))
+	if f.r.flow != nil {
+		t.Fatal("Schüler dürfen den Verlauf nicht zurückholen")
+	}
+	back()
+	if v := f.flow(); v == nil || v.Current != v.Phases[1].ID {
+		t.Fatalf("Verlauf nicht zurück: %+v", v)
+	}
+	f.open(0)
+	if f.tool("wortwolke")["prompt"] != "in A" {
+		t.Fatal("Stand der anderen Phase verloren")
+	}
+
+	// Nach Ablauf der Zeit ist nichts mehr da.
+	del()
+	f.r.forgetDeleted(f.r.deleted)
+	back()
+	if f.r.flow != nil || f.r.deleted != nil {
+		t.Fatal("gelöschter Verlauf noch da")
+	}
+
+	// Eine neu geladene Vorlage und ein neuer Verlauf machen es endgültig.
+	f.start("A", "B")
+	del()
+	f.r.ApplyTemplate(tmplWith("timer"))
+	back()
+	if f.r.flow != nil {
+		t.Fatal("Verlauf passt nicht zur neuen Tafel")
+	}
+	f.start("A", "B")
+	del()
+	f.r.AddPhase("Neu", tmplWith("timer"))
+	back()
+	if v := f.flow(); len(v.Phases) != 2 || v.Phases[1].Name != "Neu" {
+		t.Fatalf("neuer Verlauf überschrieben: %+v", v)
+	}
+}
+
 func TestRestoreFormerBoard(t *testing.T) {
 	f := newFlowRoom(t)
 	f.r.Handle(f.teacher, act("", "show", `{"tool":"wortwolke"}`))

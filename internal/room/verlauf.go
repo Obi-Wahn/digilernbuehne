@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
@@ -30,6 +31,9 @@ const (
 	MaxFlowSize = 8 << 20
 	// FlowVersion ist die Version des Verlaufsformats.
 	FlowVersion = 1
+	// undeleteTime ist die Zeit, in der sich ein gelöschter Verlauf zurückholen
+	// lässt, etwas länger als der Knopf „Rückgängig“ zu sehen ist.
+	undeleteTime = 15 * time.Second
 )
 
 // Flow ist ein vorbereiteter Unterrichtsverlauf ohne Daten von Schülern.
@@ -176,6 +180,7 @@ func (r *Room) nextID() int64 {
 // parkLocked nimmt den Stand der gezeigten Phase aus dem Raum. Danach muss
 // sofort activateLocked folgen.
 func (r *Room) parkLocked() *stand {
+	r.deleted = nil // passt nicht mehr zur Tafel
 	s := &stand{id: r.standID, tools: map[string]tools.Instance{}, shown: r.shown, forStudents: r.forStudents, layout: r.layout, bg: r.bg}
 	for id, in := range r.tools {
 		if _, ok := in.(tools.Templater); !ok {
@@ -224,6 +229,7 @@ func (r *Room) restingLocked() []*stand {
 		}
 	}
 	add(r.flow)
+	add(r.deleted)
 	if r.former != nil {
 		out = append(out, r.former.stand)
 		add(r.former.flow)
@@ -320,6 +326,7 @@ func (r *Room) addPhaseLocked(name string, t Template) (hints []string, err erro
 	if r.flow == nil {
 		r.flow = &flow{phases: []*phase{{id: r.nextID(), name: "Phase 1"}}}
 	}
+	r.deleted = nil
 	f := r.flow
 	if len(f.phases) >= MaxPhases {
 		return nil, errTooManyPhases
@@ -335,7 +342,7 @@ func (r *Room) addPhaseLocked(name string, t Template) (hints []string, err erro
 // Lehrkraft). done ist false, wenn m keine davon ist.
 func (r *Room) handleFlowLocked(a tools.Actor, m Message) (hints []string, done bool, err error) {
 	switch m.Action {
-	case "phase", "phaseNew", "phaseRename", "phaseMove", "phaseRemove", "flowEnd", "restore":
+	case "phase", "phaseNew", "phaseRename", "phaseMove", "phaseRemove", "flowEnd", "flowBack", "restore":
 	default:
 		return nil, false, nil
 	}
@@ -362,6 +369,12 @@ func (r *Room) handleFlowLocked(a tools.Actor, m Message) (hints []string, done 
 		r.former = &former{r.parkLocked(), r.flow}
 		r.flow = old.flow
 		r.activateLocked(old.stand)
+		return nil, true, nil
+	case "flowBack":
+		if r.deleted == nil {
+			return nil, true, errors.New("der gelöschte Verlauf lässt sich nicht mehr zurückholen")
+		}
+		r.flow, r.deleted = r.deleted, nil
 		return nil, true, nil
 	case "phaseNew":
 		// Leere Phase mit dem Aussehen der jetzigen, gleich offen zum Einrichten.
@@ -392,7 +405,8 @@ func (r *Room) handleFlowLocked(a tools.Actor, m Message) (hints []string, done 
 	}
 	if m.Action == "flowEnd" {
 		// Die gezeigte Phase bleibt als normale Tafel stehen.
-		r.flow = nil
+		r.flow, r.deleted = nil, f
+		time.AfterFunc(undeleteTime, func() { r.forgetDeleted(f) })
 		return nil, true, nil
 	}
 	i := f.index(p.ID)
@@ -422,7 +436,7 @@ func (r *Room) handleFlowLocked(a tools.Actor, m Message) (hints []string, done 
 		}
 	case "phaseRemove":
 		if len(f.phases) == 1 {
-			return nil, true, errors.New("die letzte Phase lässt sich nicht entfernen, bitte den Verlauf beenden")
+			return nil, true, errors.New("die letzte Phase lässt sich nicht entfernen, bitte den Verlauf löschen")
 		}
 		if i == f.cur {
 			next := i + 1
@@ -437,6 +451,16 @@ func (r *Room) handleFlowLocked(a tools.Actor, m Message) (hints []string, done 
 		}
 	}
 	return hints, true, nil
+}
+
+// forgetDeleted verwirft den gelöschten Verlauf f endgültig, wenn er nicht
+// inzwischen zurückgeholt wurde.
+func (r *Room) forgetDeleted(f *flow) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.deleted == f {
+		r.deleted = nil
+	}
 }
 
 // Flow liefert Name und Aufbau des laufenden Verlaufs zum Speichern, ohne
