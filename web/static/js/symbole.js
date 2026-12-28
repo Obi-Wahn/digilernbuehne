@@ -76,6 +76,11 @@ const SYMBOLE = {
     ["path", { d: "M21.5 2.5L2.5 10l7 3 3 7.5z" }],
     ["path", { d: "M21.5 2.5L9.5 13" }],
   ],
+  // Schreiben an einen einzelnen Schüler: Briefumschlag mit Klappe
+  brief: [
+    ["rect", { x: 2, y: 4.5, width: 20, height: 15, rx: 2 }],
+    ["path", { d: "M2.8 6l9.2 7.5L21.2 6" }],
+  ],
   // Beitreten: angedeuteter QR-Code mit drei Ecken und ein paar Punkten
   beitreten: [
     ["rect", { x: 3, y: 3, width: 7, height: 7, rx: 1 }],
