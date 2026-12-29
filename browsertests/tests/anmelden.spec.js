@@ -6,7 +6,8 @@ test("Lehrkraft meldet sich mit der PIN an und wieder ab", async ({ server, gera
   await expect(lehrkraft.getByRole("heading", { name: "Neue Tafel" })).toBeVisible();
   await expect(lehrkraft.locator("#login")).toBeHidden();
 
-  await lehrkraft.locator("#logout1").click();
+  await lehrkraft.getByRole("button", { name: "Mehr" }).click();
+  await lehrkraft.getByRole("menuitem", { name: "Abmelden" }).click();
   await expect(lehrkraft.locator("#login")).toBeVisible();
   await lehrkraft.reload();
   await expect(lehrkraft.locator("#login")).toBeVisible();

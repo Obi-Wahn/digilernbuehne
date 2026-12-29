@@ -99,8 +99,19 @@ $("logout1").addEventListener("click", logout);
 $("logout2").addEventListener("click", logout);
 
 // ---- Raumwahl ----
+// Beide Listen fragen alle paar Sekunden nach. Neu gezeichnet wird nur bei
+// Änderungen, sonst gingen dabei Tastaturfokus und Klicks verloren.
+const gezeigt = {};
+function unveraendert(liste, ...daten) {
+  const neu = JSON.stringify(daten);
+  if (gezeigt[liste] === neu) return true;
+  gezeigt[liste] = neu;
+  return false;
+}
+
 async function loadRooms() {
   const { rooms } = await api("/api/rooms");
+  if (unveraendert("rooms", rooms)) return;
   $("roomList").replaceChildren(
     ...(rooms.length
       ? rooms.map((r) =>
@@ -120,20 +131,26 @@ async function loadRooms() {
 async function loadDisplays() {
   const { displays } = await api("/api/displays");
   const roomsOpen = !$("rooms").hidden;
+  const room = sessionStorage.getItem(ROOM_KEY);
+  if (unveraendert("displays", displays, roomsOpen, room)) return;
+  $("displayNone").hidden = displays.length > 0;
+  $("displayHelp").hidden = !displays.length;
   $("displayList").replaceChildren(
-    ...(displays.length
-      ? displays.map((d) =>
-          h("li", {},
-            h("button", { class: "card link primary-card", onclick: () => newBoard(d.code) },
-              h("strong", {}, `Neue Tafel auf Anzeige ${d.code}`),
-              h("span", {}, `wartet seit ${new Date(d.since).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`),
-            ),
-          ),
-        )
-      : [h("li", { class: "muted" }, "Gerade wartet keine Anzeige. Öffne auf dem Tafelrechner /tafel.")]),
+    ...displays.map((d) => {
+      const seit = `seit ${new Date(d.since).toLocaleTimeString("de-DE", { hour: "numeric", minute: "2-digit" })} Uhr`;
+      return h("li", {},
+        h("button", {
+          class: "anzeige", type: "button", "aria-label": `Neue Tafel auf Anzeige ${d.code}, wartet ${seit}`,
+          onclick: () => newBoard(d.code),
+        },
+          h("span", {}, "Anzeige"),
+          h("strong", {}, d.code),
+          h("span", {}, seit),
+        ),
+      );
+    }),
   );
   if (!roomsOpen) {
-    const room = sessionStorage.getItem(ROOM_KEY);
     $("hintDisplays").replaceChildren(
       ...(displays.length
         ? displays.map((d) => h("li", {}, h("button", { class: "primary", onclick: () => sendToDisplay(d.code, room) }, `Auf Anzeige ${d.code} zeigen`)))
@@ -162,14 +179,23 @@ async function newBoard(display, start = vorlagen.startWahl()) {
     }
     openRoom(code);
   } catch (err) {
-    $("roomsError").textContent = err.message;
+    if ($("control").hidden) $("roomsError").textContent = err.message;
+    else alertToast(err.message); // Demo aus dem Menü einer laufenden Tafel
   }
 }
 $("newBoard").addEventListener("click", () => newBoard(""));
-$("newDemo").addEventListener("click", async () => {
-  $("newDemo").disabled = true; // Doppelklick: keine zwei Demo-Tafeln
+async function startDemo() {
+  if ($("newDemo").disabled) return; // Doppelklick: keine zwei Demo-Tafeln
+  $("newDemo").disabled = true;
   await newBoard("", { demo: true });
   $("newDemo").disabled = false;
+}
+$("newDemo").addEventListener("click", startDemo);
+$("demoBtn").addEventListener("click", () => {
+  setBoardMenu(false);
+  closeSchulePanel();
+  vorlagen.close();
+  startDemo();
 });
 
 // Solange die Liste sichtbar ist, regelmäßig aktualisieren.
@@ -182,7 +208,6 @@ setInterval(() => {
     loadDisplays().catch(() => {});
   }
 }, 3000);
-$("refreshRooms").addEventListener("click", () => loadRooms().catch(() => {}));
 $("codeForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const code = normalizeCode($("codeInput").value);
@@ -195,10 +220,7 @@ $("switchRoom").addEventListener("click", () => {
   conn = null;
   sessionStorage.removeItem(ROOM_KEY);
   vorlagen.close();
-  show("rooms");
-  loadRooms().catch(() => {});
-  loadDisplays().catch(() => {});
-  vorlagen.loadStart().catch(() => {});
+  showRooms();
 });
 
 // Tafel beenden: zweimal klicken, damit nichts aus Versehen verloren geht.
@@ -235,6 +257,8 @@ $("demoHintClose").addEventListener("click", () => {
 
 function openRoom(code) {
   disarmEnd();
+  // „?demo“ ist erledigt: Neu laden soll keine weitere Demo-Tafel anlegen.
+  if (location.search) history.replaceState(null, "", location.pathname);
   sessionStorage.setItem(ROOM_KEY, code);
   conn?.close();
   closePanel();
@@ -433,6 +457,7 @@ function render(st) {
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
   $("demoPill").hidden = !st.room.demo;
+  $("demoBtn").hidden = !!st.room.demo;
   $("demoHint").hidden = !st.room.demo || demoHintClosed;
   const hintWasHidden = $("boardHint").hidden;
   $("boardHint").hidden = st.room.boardOnline;
@@ -724,6 +749,7 @@ document.addEventListener("pointerdown", (e) => {
 document.addEventListener("pointerdown", (e) => {
   if (!$("bgPanel").hidden && !e.target.closest("#bgPanel, #bgButton")) closeBgPanel();
   if (!$("boardMenu").hidden && !e.target.closest(".menu-pop")) setBoardMenu(false);
+  if (!$("startMenu").hidden && !e.target.closest(".menu-pop")) setStartMenu(false);
   if (!$("schulePanel").hidden && !e.target.closest("#schulePanel, #schoolBtn, #toolPanel")) closeSchulePanel();
 }, true);
 document.addEventListener("keydown", (e) => {
@@ -731,6 +757,10 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     setBoardMenu(false);
     $("boardMenuBtn").focus();
+  } else if (e.key === "Escape" && !$("startMenu").hidden) {
+    e.preventDefault();
+    setStartMenu(false);
+    $("startMenuBtn").focus();
   } else if (e.key === "Escape" && !$("schulePanel").hidden) {
     e.preventDefault();
     closeSchulePanel();
@@ -967,6 +997,12 @@ function setBoardMenu(on) {
   if (!on) disarmEnd();
 }
 $("boardMenuBtn").addEventListener("click", () => setBoardMenu($("boardMenu").hidden));
+// ---- Menü „Mehr“ auf der Seite „Neue Tafel“ ----
+function setStartMenu(on) {
+  $("startMenu").hidden = !on;
+  $("startMenuBtn").setAttribute("aria-expanded", String(on));
+}
+$("startMenuBtn").addEventListener("click", () => setStartMenu($("startMenu").hidden));
 $("schoolBtn").addEventListener("click", () => {
   setBoardMenu(false);
   openSchulePanel();
@@ -1042,7 +1078,10 @@ const status = serverstatus({
     vorlagen.close();
   },
 });
-$("statusStart").addEventListener("click", () => status.open($("statusStart")));
+$("statusStart").addEventListener("click", () => {
+  setStartMenu(false);
+  status.open($("startMenuBtn"));
+});
 $("statusBtn").addEventListener("click", () => {
   setBoardMenu(false);
   status.open($("boardMenuBtn"));
@@ -1109,13 +1148,23 @@ function alertToast(msg, knopf) {
 }
 
 // ---- Start ----
-function start() {
-  if (!sessionStorage.getItem(TOKEN_KEY)) return show("login");
-  const room = sessionStorage.getItem(ROOM_KEY);
-  if (room) return openRoom(room);
+function showRooms() {
+  setStartMenu(false);
   show("rooms");
   loadRooms().catch(() => {});
   loadDisplays().catch(() => {});
   vorlagen.loadStart().catch(() => {});
 }
+
+function start() {
+  if (!sessionStorage.getItem(TOKEN_KEY)) return show("login");
+  // Link „Demo-Tafel starten“ der Startseite: /lehrkraft?demo
+  const demo = new URLSearchParams(location.search).has("demo");
+  const room = sessionStorage.getItem(ROOM_KEY);
+  if (room && !demo) return openRoom(room);
+  showRooms();
+  if (demo) startDemo();
+}
+// „localhost“ hilft auf einem anderen Rechner nicht weiter, dann bleibt es bei „/tafel“.
+if (!/^(localhost|127\.|\[::1\])/.test(location.host)) $("displayUrl").textContent = `${location.host}/tafel`;
 start();

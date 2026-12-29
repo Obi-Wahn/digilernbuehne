@@ -51,7 +51,7 @@ Greift eine Grenze für Verbindungen, steht höchstens einmal pro Minute ein Hin
 
 ## Serverstatus
 
-Lehrkräfte sehen unter „Tafel ▾ → Serverstatus …“ oder auf der Seite „Neue Tafel“ (auch ohne laufende Tafel), wie es dem Server geht: Version und Laufzeit, laufende Tafeln, verbundene Geräte, Speicher für Bilder und Dateien und ob die Zentrale erreichbar ist. Das Fenster nennt nur Zahlen, keine Namen, Raumcodes oder IP-Adressen. Ab 80 % eines Höchstwerts warnt es und sagt, was hilft. Auch die Grenzen je Tafel und je IP-Adresse werden geprüft.
+Lehrkräfte sehen unter „Tafel ▾ → Serverstatus …“ oder auf der Seite „Neue Tafel“ unter „Mehr ▾“ (auch ohne laufende Tafel), wie es dem Server geht: Version und Laufzeit, laufende Tafeln, verbundene Geräte, Speicher für Bilder und Dateien und ob die Zentrale erreichbar ist. Das Fenster nennt nur Zahlen, keine Namen, Raumcodes oder IP-Adressen. Ab 80 % eines Höchstwerts warnt es und sagt, was hilft. Auch die Grenzen je Tafel und je IP-Adresse werden geprüft.
 
 Nicht enthalten sind die Auslastung von Prozessor und Arbeitsspeicher des Rechners und ein Hinweis auf neuere Versionen, denn der Server fragt nicht im Internet nach.
 
