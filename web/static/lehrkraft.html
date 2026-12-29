@@ -19,29 +19,49 @@
     </form>
   </section>
 
-  <section id="rooms" class="panel narrow" hidden>
-    <div class="panel-head"><h1>Neue Tafel</h1><span data-farbschema-knopf></span></div>
-    <p class="muted">Wartende Anzeigen zeigen Datum, Uhrzeit und einen dreistelligen Anzeigecode.
-      Wähle die Anzeige in deinem Klassenraum, dann erscheint die neue Tafel dort sofort.</p>
-    <label class="start-template" id="startTemplateRow" hidden>Beginnen mit
-      <select id="startTemplate"><option value="">leere Tafel</option></select>
-    </label>
-    <ul id="displayList" class="room-list"></ul>
-    <p class="row"><button id="newBoard" type="button">Neue Tafel ohne Anzeige anlegen</button></p>
-    <div class="demo-start">
-      <p class="muted">Zum Ausprobieren und Vorführen: eine Tafel mit ausgefüllten Vorlagen und einer erfundenen Klasse, die mitmacht.</p>
-      <button id="newDemo" type="button">Demo-Tafel starten</button>
-    </div>
-    <p id="roomsError" class="error" role="alert"></p>
-    <h2>Laufende Tafeln</h2>
-    <ul id="roomList" class="room-list"></ul>
-    <form id="codeForm" class="row">
-      <input id="codeInput" placeholder="Raumcode" autocapitalize="characters" maxlength="12" aria-label="Raumcode">
-      <button type="submit">Öffnen</button>
-      <button id="refreshRooms" type="button" class="ghost">Aktualisieren</button>
-    </form>
-    <p class="row"><button id="statusStart" class="ghost small" type="button" aria-controls="statusPanel">Serverstatus</button>
-      <button id="logout1" class="ghost small" type="button">Abmelden</button></p>
+  <section id="rooms" hidden>
+    <header class="topbar">
+      <strong>DigiLernbühne</strong>
+      <span class="spacer"></span>
+      <span data-farbschema-knopf></span>
+      <div class="menu-pop">
+        <button id="startMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="startMenu">Mehr ▾</button>
+        <div id="startMenu" class="menu-panel" role="menu" hidden>
+          <button id="statusStart" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
+          <hr>
+          <button id="logout1" type="button" role="menuitem">Abmelden</button>
+        </div>
+      </div>
+    </header>
+    <main class="auswahl">
+      <section class="card auswahl-neu" aria-labelledby="neueTafelTitel">
+        <h1 id="neueTafelTitel">Neue Tafel</h1>
+        <label class="start-template" id="startTemplateRow" hidden>Womit beginnen?
+          <select id="startTemplate"><option value="">leere Tafel</option></select>
+        </label>
+        <h2 class="auswahl-frage">Wo soll die Tafel erscheinen?</h2>
+        <p id="displayNone" class="auswahl-hinweis" hidden>Gerade wartet keine Anzeige. Öffne auf dem Tafelrechner
+          <strong id="displayUrl" class="select-all">/tafel</strong>, dann erscheint sie hier von selbst.</p>
+        <p id="displayHelp" class="muted" hidden>Der Code steht auf der wartenden Anzeige in deinem Klassenraum.</p>
+        <div class="anzeigen">
+          <ul id="displayList"></ul>
+          <button id="newBoard" class="anzeige ohne" type="button"><strong>Ohne Anzeige</strong><span>später verbinden</span></button>
+        </div>
+        <p id="roomsError" class="error" role="alert"></p>
+      </section>
+      <section class="card auswahl-laufend" aria-labelledby="laufendeTitel">
+        <h2 id="laufendeTitel">Laufende Tafeln</h2>
+        <ul id="roomList" class="room-list"></ul>
+        <form id="codeForm" class="auswahl-code">
+          <input id="codeInput" placeholder="Raumcode" autocapitalize="characters" maxlength="12" aria-label="Raumcode">
+          <button type="submit">Öffnen</button>
+        </form>
+      </section>
+      <section class="demo-start" aria-label="Demo-Tafel">
+        <p class="muted">Zum Ausprobieren und Vorführen: eine ausgefüllte Tafel mit erfundener Klasse, die mitmacht.</p>
+        <button id="newDemo" type="button">Demo-Tafel starten</button>
+      </section>
+    </main>
   </section>
 
   <section id="control" hidden>
@@ -77,6 +97,7 @@
         <button id="boardMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="boardMenu">Tafel ▾</button>
         <div id="boardMenu" class="menu-panel" role="menu" hidden>
           <button id="switchRoom" type="button" role="menuitem" title="Zurück zur Auswahl. Diese Tafel läuft weiter.">Andere Tafel öffnen</button>
+          <button id="demoBtn" type="button" role="menuitem" title="Ausgefüllte Tafel mit erfundener Klasse. Diese Tafel läuft weiter.">Demo-Tafel starten</button>
           <button id="schoolBtn" type="button" role="menuitem" aria-controls="schulePanel">Einstellungen der Schule …</button>
           <button id="statusBtn" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
           <hr>
