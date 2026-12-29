@@ -19,8 +19,9 @@ import (
 
 // Unterrichtsvorlagen (Aufbau einer Tafel) und Unterrichtsverläufe (mehrere
 // Vorlagen als Phasen): Die Lehrkraft speichert sie unter einem Namen und lädt
-// sie später in eine Tafel. Sie liegen in der Datenbank des Servers und gelten
-// für alle Lehrkräfte mit der PIN. Als Datei lassen sie sich auf einen anderen
+// sie später in eine Tafel. Sie liegen in der Datenbank des Servers. Mit Konten
+// gehören sie einer Lehrkraft, die sie für alle freigeben kann; ohne Konten
+// gelten sie für alle mit der PIN. Als Datei lassen sie sich auf einen anderen
 // Server mitnehmen. Dazu kommen mitgelieferte, die im Programm stecken; ihre
 // IDs sind negativ, ändern und löschen lassen sie sich nicht.
 
@@ -35,7 +36,7 @@ type shelf struct {
 	tooBig   string
 	badFile  string
 
-	col     func(*store.Store) store.Collection
+	col     func(st *store.Store, owner int64) store.Collection
 	builtin []mitgeliefert.Entry
 	// check prüft und bereinigt einen Inhalt und liefert die Liste für die Übersicht.
 	check func(data []byte) (clean []byte, list []string, err error)
@@ -105,11 +106,11 @@ var errBadContent = errors.New("ungültiger Inhalt")
 // collectionRoutes meldet die Adressen für Vorlagen und Verläufe an.
 func (s *Server) collectionRoutes() {
 	for _, sh := range []*shelf{templates, flows} {
-		handle := func(pattern string, fn func(*shelf, http.ResponseWriter, *http.Request)) {
+		handle := func(pattern string, fn func(Teacher, *shelf, http.ResponseWriter, *http.Request)) {
 			method, rest, _ := strings.Cut(pattern, " ")
 			s.mux.HandleFunc(method+" /api/"+sh.path+rest, func(w http.ResponseWriter, r *http.Request) {
-				if s.teacherOnly(w, r) {
-					fn(sh, w, r)
+				if t, ok := s.teacher(w, r); ok {
+					fn(t, sh, w, r)
 				}
 			})
 		}
@@ -117,24 +118,16 @@ func (s *Server) collectionRoutes() {
 		handle("POST ", s.handleSaveEntry)
 		handle("POST /import", s.handleImportEntry)
 		handle("PUT /{id}/name", s.handleRenameEntry)
+		handle("PUT /{id}/geteilt", s.handleShareEntry)
 		handle("DELETE /{id}", s.handleDeleteEntry)
 		handle("GET /{id}/datei", s.handleExportEntry)
 		handle("POST /{id}/laden", s.handleApplyEntry)
 	}
 	s.mux.HandleFunc("POST /api/vorlagen/{id}/phase", func(w http.ResponseWriter, r *http.Request) {
-		if s.teacherOnly(w, r) {
-			s.handleAddPhase(w, r)
+		if t, ok := s.teacher(w, r); ok {
+			s.handleAddPhase(t, w, r)
 		}
 	})
-}
-
-// teacherOnly prüft die Anmeldung und meldet sonst 401.
-func (s *Server) teacherOnly(w http.ResponseWriter, r *http.Request) bool {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
-		return false
-	}
-	return true
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
@@ -180,17 +173,28 @@ type entryView struct {
 	Content []string `json:"inhalt"`
 	Updated int64    `json:"updated,omitempty"`
 	Builtin bool     `json:"mitgeliefert,omitempty"`
+	Shared  bool     `json:"geteilt,omitempty"`
+	// Von ist die Lehrkraft, der ein fremder, freigegebener Eintrag gehört.
+	Von string `json:"von,omitempty"`
 }
 
-func (s *Server) handleEntries(sh *shelf, w http.ResponseWriter, r *http.Request) {
-	list, err := sh.col(s.auth.st).All()
+func (s *Server) view(sh *shelf, e store.Entry) entryView {
+	v := entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Updated: e.Updated, Shared: e.Shared}
+	if !e.Own {
+		v.Von = e.Owner
+	}
+	return v
+}
+
+func (s *Server) handleEntries(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
+	list, err := sh.col(s.auth.st, t.ID).All()
 	if err != nil {
 		sh.fail(w, err)
 		return
 	}
 	out := make([]entryView, 0, len(list)+len(sh.builtin))
 	for _, e := range list {
-		out = append(out, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Updated: e.Updated})
+		out = append(out, s.view(sh, e))
 	}
 	for _, e := range sh.builtin {
 		out = append(out, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Builtin: true})
@@ -199,7 +203,7 @@ func (s *Server) handleEntries(sh *shelf, w http.ResponseWriter, r *http.Request
 }
 
 // load liest einen gespeicherten oder mitgelieferten Eintrag nach v.
-func (sh *shelf) load(st *store.Store, id int64, v any) (name string, err error) {
+func (sh *shelf) load(st *store.Store, owner, id int64, v any) (name string, err error) {
 	var data []byte
 	if id < 0 {
 		err = store.ErrNotFound
@@ -209,7 +213,7 @@ func (sh *shelf) load(st *store.Store, id int64, v any) (name string, err error)
 			}
 		}
 	} else {
-		name, data, err = sh.col(st).Get(id)
+		name, data, err = sh.col(st, owner).Get(id)
 	}
 	if err != nil {
 		return "", err
@@ -221,7 +225,7 @@ func (sh *shelf) load(st *store.Store, id int64, v any) (name string, err error)
 }
 
 // handleSaveEntry speichert eine laufende Tafel als Vorlage bzw. ihren Verlauf.
-func (s *Server) handleSaveEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSaveEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
 	var p struct {
 		Room    string `json:"room"`
 		Name    string `json:"name"`
@@ -234,9 +238,8 @@ func (s *Server) handleSaveEntry(sh *shelf, w http.ResponseWriter, r *http.Reque
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	rm, ok := s.hub.Get(p.Room)
+	rm, ok := s.ownRoom(w, t, p.Room)
 	if !ok {
-		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
 		return
 	}
 	content, list, err := sh.take(rm)
@@ -249,13 +252,13 @@ func (s *Server) handleSaveEntry(sh *shelf, w http.ResponseWriter, r *http.Reque
 		sh.fail(w, err)
 		return
 	}
-	if e, ok := s.saveEntry(sh, w, p.Name, list, data, p.Replace, http.StatusOK); ok && sh.saved != nil {
+	if e, ok := s.saveEntry(t, sh, w, p.Name, list, data, p.Replace, http.StatusOK); ok && sh.saved != nil {
 		sh.saved(rm, e.Name)
 	}
 }
 
-func (s *Server) saveEntry(sh *shelf, w http.ResponseWriter, name string, list []string, data []byte, replace bool, status int) (store.Entry, bool) {
-	col := sh.col(s.auth.st)
+func (s *Server) saveEntry(t Teacher, sh *shelf, w http.ResponseWriter, name string, list []string, data []byte, replace bool, status int) (store.Entry, bool) {
+	col := sh.col(s.auth.st, t.ID)
 	if len(data) > col.MaxSize() {
 		writeError(w, http.StatusRequestEntityTooLarge, sh.tooBig)
 		return store.Entry{}, false
@@ -269,12 +272,12 @@ func (s *Server) saveEntry(sh *shelf, w http.ResponseWriter, name string, list [
 		}
 		return store.Entry{}, false
 	}
-	writeJSON(w, status, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Updated: e.Updated})
+	writeJSON(w, status, s.view(sh, e))
 	return e, true
 }
 
 // target liest ID und Tafel einer Anfrage, die etwas in eine Tafel lädt.
-func (s *Server) target(sh *shelf, w http.ResponseWriter, r *http.Request) (int64, *room.Room, bool) {
+func (s *Server) target(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) (int64, *room.Room, bool) {
 	id, ok := sh.id(w, r)
 	if !ok {
 		return 0, nil, false
@@ -285,18 +288,15 @@ func (s *Server) target(sh *shelf, w http.ResponseWriter, r *http.Request) (int6
 	if !decode(w, r, &p) {
 		return 0, nil, false
 	}
-	rm, ok := s.hub.Get(p.Room)
-	if !ok {
-		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
-	}
+	rm, ok := s.ownRoom(w, t, p.Room)
 	return id, rm, ok
 }
 
 // apply lädt den Eintrag id in die Tafel rm.
-func (s *Server) apply(sh *shelf, id int64, rm *room.Room) (hints []string, loadErr, roomErr error) {
+func (s *Server) apply(u Teacher, sh *shelf, id int64, rm *room.Room) (hints []string, loadErr, roomErr error) {
 	if sh == flows {
 		var f room.Flow
-		name, err := sh.load(s.auth.st, id, &f)
+		name, err := sh.load(s.auth.st, u.ID, id, &f)
 		if err != nil {
 			return nil, err, nil
 		}
@@ -307,7 +307,7 @@ func (s *Server) apply(sh *shelf, id int64, rm *room.Room) (hints []string, load
 		return hints, nil, err
 	}
 	var t room.Template
-	if _, err := sh.load(s.auth.st, id, &t); err != nil {
+	if _, err := sh.load(s.auth.st, u.ID, id, &t); err != nil {
 		return nil, err, nil
 	}
 	hints, err := rm.ApplyTemplate(t)
@@ -327,12 +327,12 @@ func writeHints(w http.ResponseWriter, hints []string, err error) {
 
 // handleApplyEntry lädt eine Vorlage oder startet einen Verlauf in einer
 // laufenden Tafel.
-func (s *Server) handleApplyEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
-	id, rm, ok := s.target(sh, w, r)
+func (s *Server) handleApplyEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
+	id, rm, ok := s.target(t, sh, w, r)
 	if !ok {
 		return
 	}
-	hints, loadErr, err := s.apply(sh, id, rm)
+	hints, loadErr, err := s.apply(t, sh, id, rm)
 	if loadErr != nil {
 		sh.fail(w, loadErr)
 		return
@@ -341,13 +341,13 @@ func (s *Server) handleApplyEntry(sh *shelf, w http.ResponseWriter, r *http.Requ
 }
 
 // handleAddPhase hängt eine Vorlage als Phase an den Verlauf einer Tafel an.
-func (s *Server) handleAddPhase(w http.ResponseWriter, r *http.Request) {
-	id, rm, ok := s.target(templates, w, r)
+func (s *Server) handleAddPhase(u Teacher, w http.ResponseWriter, r *http.Request) {
+	id, rm, ok := s.target(u, templates, w, r)
 	if !ok {
 		return
 	}
 	var t room.Template
-	name, err := templates.load(s.auth.st, id, &t)
+	name, err := templates.load(s.auth.st, u.ID, id, &t)
 	if err != nil {
 		templates.fail(w, err)
 		return
@@ -359,12 +359,12 @@ func (s *Server) handleAddPhase(w http.ResponseWriter, r *http.Request) {
 // handlePhasePreview zeigt der Lehrkraft eine Phase des laufenden Verlaufs,
 // ohne die Tafel umzuschalten.
 func (s *Server) handlePhasePreview(w http.ResponseWriter, r *http.Request) {
-	if !s.teacherOnly(w, r) {
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
-	rm, ok := s.hub.Get(r.PathValue("code"))
+	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
 	if !ok {
-		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
 		return
 	}
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -376,7 +376,7 @@ func (s *Server) handlePhasePreview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, p)
 }
 
-func (s *Server) handleRenameEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleRenameEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
 	id, ok := sh.id(w, r)
 	if !ok {
 		return
@@ -391,19 +391,42 @@ func (s *Server) handleRenameEntry(sh *shelf, w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := sh.col(s.auth.st).Rename(id, p.Name); err != nil {
+	if err := sh.col(s.auth.st, t.ID).Rename(id, p.Name); err != nil {
 		sh.fail(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) handleDeleteEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+// handleShareEntry gibt einen Eintrag für alle Konten frei oder nimmt das zurück.
+func (s *Server) handleShareEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
 	id, ok := sh.id(w, r)
 	if !ok {
 		return
 	}
-	if err := sh.col(s.auth.st).Delete(id); err != nil {
+	var p struct {
+		On bool `json:"an"`
+	}
+	if !decode(w, r, &p) {
+		return
+	}
+	if t.ID == 0 {
+		writeError(w, http.StatusConflict, "ohne Lehrer-Konten gehört alles allen")
+		return
+	}
+	if err := sh.col(s.auth.st, t.ID).Share(id, p.On); err != nil {
+		sh.fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleDeleteEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
+	id, ok := sh.id(w, r)
+	if !ok {
+		return
+	}
+	if err := sh.col(s.auth.st, t.ID).Delete(id); err != nil {
 		sh.fail(w, err)
 		return
 	}
@@ -411,13 +434,13 @@ func (s *Server) handleDeleteEntry(sh *shelf, w http.ResponseWriter, r *http.Req
 }
 
 // handleExportEntry liefert einen Eintrag als Datei zum Mitnehmen.
-func (s *Server) handleExportEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleExportEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
 	id, ok := sh.id(w, r)
 	if !ok {
 		return
 	}
 	var content json.RawMessage
-	name, err := sh.load(s.auth.st, id, &content)
+	name, err := sh.load(s.auth.st, t.ID, id, &content)
 	if err != nil {
 		sh.fail(w, err)
 		return
@@ -453,8 +476,8 @@ func fileName(name, fallback string) string {
 
 // handleImportEntry nimmt eine Datei entgegen und speichert sie. Gibt es den
 // Namen schon, bekommt sie einen freien Namen wie „Name (2)“.
-func (s *Server) handleImportEntry(sh *shelf, w http.ResponseWriter, r *http.Request) {
-	col := sh.col(s.auth.st)
+func (s *Server) handleImportEntry(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Request) {
+	col := sh.col(s.auth.st, t.ID)
 	// Dateien sind zum Lesen eingerückt und dadurch größer als der Inhalt.
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(col.MaxSize())*4))
 	if err != nil {
@@ -487,5 +510,5 @@ func (s *Server) handleImportEntry(sh *shelf, w http.ResponseWriter, r *http.Req
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.saveEntry(sh, w, name, list, data, false, http.StatusCreated)
+	s.saveEntry(t, sh, w, name, list, data, false, http.StatusCreated)
 }

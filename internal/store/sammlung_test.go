@@ -14,7 +14,7 @@ func TestTemplates(t *testing.T) {
 	}
 	defer s.Close()
 
-	c := s.Templates()
+	c := s.Templates(0)
 	a, err := c.Save("  Mathe   Einstieg ", []string{"timer"}, []byte(`{"version":1}`), false)
 	if err != nil || a.Name != "Mathe Einstieg" {
 		t.Fatalf("%v %v", a, err)
@@ -61,10 +61,10 @@ func TestTemplates(t *testing.T) {
 		t.Fatalf("doppelt löschen: %v", err)
 	}
 	// Verläufe liegen getrennt und dürfen gleich heißen wie eine Vorlage.
-	if _, err := s.Flows().Save(long, []string{"Einstieg"}, []byte(`{}`), false); err != nil {
+	if _, err := s.Flows(0).Save(long, []string{"Einstieg"}, []byte(`{}`), false); err != nil {
 		t.Fatal(err)
 	}
-	if list, _ := s.Flows().All(); len(list) != 1 || list[0].List[0] != "Einstieg" {
+	if list, _ := s.Flows(0).All(); len(list) != 1 || list[0].List[0] != "Einstieg" {
 		t.Fatalf("Verläufe %+v", list)
 	}
 }

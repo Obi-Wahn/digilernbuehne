@@ -3,6 +3,7 @@ import { abschnitt, connect, formatCode, h, normalizeCode, ToolHost } from "/js/
 import { StageEditor } from "/js/buehne-editor.js";
 import { stumm } from "/js/klang.js";
 import { klasse } from "/js/klasse.js";
+import { kontenBereich } from "/js/konten.js";
 import { serverstatus } from "/js/serverstatus.js";
 import { symbol } from "/js/symbole.js";
 import { vorlagenBereich } from "/js/vorlagen.js";
@@ -53,7 +54,24 @@ const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "zufall"]);
 
 function show(section) {
   status.close();
-  for (const id of ["login", "rooms", "control"]) $(id).hidden = id !== section;
+  konten.close();
+  for (const id of ["login", "startPin", "rooms", "control"]) $(id).hidden = id !== section;
+  if (section === "login") {
+    setBoardMenu(false);
+    closeSchulePanel();
+    vorlagen.close();
+    konten.vergiss();
+    frageNachNamen().catch(() => {});
+  }
+}
+
+// Der Name ist nur nötig, wenn Lehrer-Konten eingerichtet sind.
+async function frageNachNamen() {
+  const { konten: an } = await (await fetch("/api/anmeldung")).json();
+  $("loginNameRow").hidden = !an;
+  $("loginName").required = an;
+  // Die gemeinsame PIN sind meist Ziffern, eigene PINs dürfen Buchstaben haben.
+  $("pin").inputMode = an ? "" : "numeric";
 }
 
 async function api(path, opts = {}) {
@@ -76,12 +94,13 @@ $("loginForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("loginError").textContent = "";
   try {
-    const { token } = await api("/api/login", { method: "POST", body: JSON.stringify({ pin: $("pin").value }) });
+    const { token } = await api("/api/login", { method: "POST", body: JSON.stringify({ name: $("loginName").value, pin: $("pin").value }) });
     sessionStorage.setItem(TOKEN_KEY, token);
     $("pin").value = "";
-    start();
+    await start();
   } catch (err) {
     $("loginError").textContent = err.message;
+    frageNachNamen().catch(() => {}); // Konten können gerade erst entstanden sein
   }
 });
 
@@ -97,6 +116,7 @@ async function logout() {
 }
 $("logout1").addEventListener("click", logout);
 $("logout2").addEventListener("click", logout);
+$("logout3").addEventListener("click", logout);
 
 // ---- Raumwahl ----
 async function loadRooms() {
@@ -306,7 +326,11 @@ function toolExtras(id, stand) {
     fitTile: (ratio) => fitTileTo(id, ratio),
     tile: () => tileShape(id),
     toggleFull: () => stage.toggleFull(id),
-    openSchool: () => openSchulePanel(),
+    openSchool: () => {
+      const ich = konten.konto();
+      if (ich && !ich.verwaltung) alertToast("Die Adresse der Zentrale ändert nur die Verwaltung.");
+      else openSchulePanel();
+    },
     // Für Schülergeräte freigeben, falls es weder auf der Tafel liegt noch
     // freigegeben ist (z. B. nach dem Senden einer Nachricht).
     releaseForStudents: () => {
@@ -976,6 +1000,7 @@ $("schoolBtn").addEventListener("click", () => {
 // Die Adresse der Zentrale verwaltet das Werkzeug Schul-Apps auf dem Server;
 // die Lehrkraft-Seite schickt sie ihm über die laufende Tafel.
 function openSchulePanel() {
+  konten.close();
   closePanel();
   closeBgPanel();
   vorlagen.close();
@@ -1028,9 +1053,33 @@ const vorlagen = vorlagenBereich({
     closePanel();
     closeBgPanel();
     closeSchulePanel();
+    konten.close();
     status.close();
   },
 });
+
+// ---- Lehrer-Konten (js/konten.js) ----
+const konten = kontenBereich({
+  api,
+  toast: (...a) => alertToast(...a),
+  beforeOpen: () => {
+    closePanel();
+    closeBgPanel();
+    closeSchulePanel();
+    vorlagen.close();
+    status.close();
+  },
+  geaendert: (konto) => vorlagen.setKonto(konto),
+});
+$("boardMenu").querySelector('[data-konto="verwalten"]').addEventListener("click", () => {
+  setBoardMenu(false);
+  konten.verwalten($("boardMenuBtn"));
+});
+$("boardMenu").querySelector('[data-konto="pin"]').addEventListener("click", () => {
+  setBoardMenu(false);
+  konten.pinAendern($("boardMenuBtn"));
+});
+konten.ersetzeStartPin($("startPinForm"), $("startPinFehler"), () => start());
 
 // ---- Serverstatus (js/serverstatus.js): im Menü „Tafel“ und auf „Neue Tafel“ ----
 const status = serverstatus({
@@ -1040,6 +1089,7 @@ const status = serverstatus({
     closeBgPanel();
     closeSchulePanel();
     vorlagen.close();
+    konten.close();
   },
 });
 $("statusStart").addEventListener("click", () => status.open($("statusStart")));
@@ -1109,8 +1159,15 @@ function alertToast(msg, knopf) {
 }
 
 // ---- Start ----
-function start() {
+async function start() {
   if (!sessionStorage.getItem(TOKEN_KEY)) return show("login");
+  try {
+    if ((await konten.lade())?.startPin) return show("startPin");
+  } catch {
+    // Abgemeldet: api() zeigt schon die Anmeldung. Bei einem Netzausfall geht
+    // es weiter, die Tafel verbindet sich dann von selbst.
+    if (!sessionStorage.getItem(TOKEN_KEY)) return;
+  }
   const room = sessionStorage.getItem(ROOM_KEY);
   if (room) return openRoom(room);
   show("rooms");

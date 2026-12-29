@@ -18,6 +18,7 @@ import (
 
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/schulapps"
 )
 
 const (
@@ -167,6 +168,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var rm *room.Room
+	var teacher Teacher
+	var sess *session
 	switch h.Role {
 	case tools.RoleBoard:
 		// Die Tafel übernimmt einen bestehenden Raum (ihren bisherigen oder
@@ -177,8 +180,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			rm, _, _ = s.lookupRoom(r, h.Room)
 		}
 	case tools.RoleTeacher:
-		if !s.auth.Valid(h.Token) {
-			closeWithError(ctx, conn, "Anmeldung abgelaufen, bitte PIN erneut eingeben")
+		var ok bool
+		if teacher, sess, ok = s.auth.session(h.Token); !ok || teacher.StartPIN {
+			closeWithError(ctx, conn, errLoginExpired)
 			return
 		}
 	case tools.RoleStudent:
@@ -196,7 +200,9 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		var ok, blocked bool
 		if h.Role == tools.RoleTeacher {
 			// Angemeldet: keine Bremse nötig.
-			rm, ok = s.hub.Get(h.Room)
+			if rm, ok = s.hub.Get(h.Room); ok && rm.Owner() != teacher.ID {
+				ok = false // wie eine unbekannte Tafel, verrät also nichts
+			}
 		} else {
 			rm, ok, blocked = s.lookupRoom(r, h.Room)
 		}
@@ -214,6 +220,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	defer s.conns.count(actor.Role, -1)
 
 	c := &wsClient{actor: actor, send: make(chan []byte, sendBuffer), overflow: make(chan struct{}), ending: make(chan struct{})}
+	if sess != nil {
+		s.live.add(c, sess)
+		defer s.live.remove(c)
+	}
 	ctx, cancelConn := context.WithCancel(ctx)
 	defer cancelConn()
 	go s.writeLoop(ctx, cancelConn, conn, c)
@@ -264,6 +274,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			var m room.Message
 			if err := json.Unmarshal(data, &m); err != nil || m.Type != "action" {
 				c.Send([]byte(`{"type":"error","message":"ungültige Nachricht"}`))
+				continue
+			}
+			if m.Tool == schulapps.ID && m.Action == "address" && !teacher.mayManage() && actor.Role == tools.RoleTeacher {
+				c.Send([]byte(`{"type":"error","message":"Die Adresse der Zentrale ändert nur die Verwaltung."}`))
 				continue
 			}
 			rm.Handle(c, m)

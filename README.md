@@ -55,7 +55,7 @@ Alle Namen und Inhalte in den Bildern sind erfunden.
 
 Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück, und alle Daten der Stunde sind gelöscht. Eine Tafel lässt sich auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein.
 
-**Für die Schul-IT:** Dauerhafter Betrieb (z. B. als Dienst auf dem Raspberry Pi), feste Adresse für den QR-Code, alle Optionen, PIN zurücksetzen und Aktualisieren stehen in [docs/BETRIEB.md](docs/BETRIEB.md).
+**Für die Schul-IT:** Dauerhafter Betrieb (z. B. als Dienst auf dem Raspberry Pi), feste Adresse für den QR-Code, alle Optionen, eigene Konten für Lehrkräfte, PIN zurücksetzen und Aktualisieren stehen in [docs/BETRIEB.md](docs/BETRIEB.md).
 
 ## Werkzeuge
 
@@ -86,14 +86,18 @@ Der Knopf mit der Schülerzahl oben rechts öffnet den Bereich „Klasse“. Dor
 - **Unterrichtsverlauf:** Unter „Verlauf planen“ reiht die Lehrkraft bis zu 12 Vorlagen oder leere Tafeln als Phasen aneinander und speichert sie unter einem Namen. Bei jeder Phase stehen ihre Werkzeuge, und ein Klick zeigt sie als Vorschau auf der Bühne der Lehrkraft. Die Tafel der Klasse ändert sich dabei nicht. Eine Beispielstunde liegt bei. Starten lässt sich ein Verlauf auf einer laufenden Tafel oder gleich beim Anlegen („Beginnen mit“).
 - **Im Unterricht** steht über der Bühne eine Leiste mit den Phasen. „Nächste Phase“, „Vorige Phase“ oder ein Tipp auf eine Phase wechselt; von selbst wechselt nichts. Jede Phase behält ihren Stand, zum Beispiel Tafelbild, Wortwolke und Abstimmung. Countdown und Stoppuhr halten beim Verlassen der Phase an, „bis Uhrzeit“ läuft weiter. Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen. „Verlauf löschen“ nimmt den Verlauf von der Tafel: Die gezeigte Phase bleibt stehen, gespeicherte Verläufe bleiben erhalten, und mit „Rückgängig“ kommt er kurz danach noch zurück.
 
+## Lehrer-Konten
+
+Anfangs nutzen alle Lehrkräfte eine gemeinsame PIN. Auf Wunsch bekommt jede ein eigenes Konto mit Name oder Kürzel und eigener PIN (Menü „Tafel“, „Lehrer-Konten“). Dann sieht jede Lehrkraft nur ihre eigenen Tafeln. Vorlagen und Verläufe sind privat, bis man sie für alle freigibt. Ein Verwaltungskonto legt die Konten an und hilft bei vergessenen PINs. Einzelheiten stehen in [docs/BETRIEB.md](docs/BETRIEB.md#lehrer-konten).
+
 ## Demo-Tafel
 
 Zum Ausprobieren und Vorführen gibt es auf der Seite „Neue Tafel“ den Knopf „Demo-Tafel starten“. Es braucht dafür keine weiteren Geräte. Alle mitgelieferten Vorlagen erscheinen als ausgefüllte Phasen zum Thema Wasserkreislauf, eine letzte Phase zeigt weitere Werkzeuge wie Bild, Mitteilung, Zufallsauswahl und Würfel. Dazu gehört eine erfundene Klasse mit 24 Schülern: Sie stimmt ab, schickt Wörter, liest Mitteilungen, meldet sich und lässt sich in Gruppen einteilen, auch wenn du eigene Fragen stellst oder andere Vorlagen anhängst. Mit „Selbst als Schüler mitmachen“ siehst du die Schüleransicht. Alle Ansichten tragen den Hinweis „Demo“. Andere Tafeln bleiben unberührt, und mit „Tafel beenden“ ist die Demo wieder weg. Nicht dabei sind die Schul-Apps, weil sie eine Zentrale brauchen.
 
 ## Datenschutz
 
-- Es gibt keine Schülerkonten und keine gespeicherte Namensliste. Die Datenbank auf dem Server enthält nur die PIN (als Hash), Einstellungen wie die Adresse der Schulapp-Zentrale sowie die Unterrichtsvorlagen und Unterrichtsverläufe der Lehrkräfte.
-- Unterrichtsvorlagen und Unterrichtsverläufe speichern nur den Aufbau der Tafel: Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und Einstellungen der Werkzeuge (z. B. Aufgabentext, Timer-Dauer, Fragen von Abstimmung und Wortwolke, Links, Whiteboard-Zeichnung der Lehrkraft). Nichts von Schülern (Namen, Stimmen, Wörter, Meldungen, Gruppen), keine hochgeladenen Bilder oder Dateien und kein eigenes Hintergrundbild. Alle Lehrkräfte mit der PIN sehen dieselben Vorlagen und Verläufe. Als Datei lassen sie sich auf einen anderen Server mitnehmen.
+- Es gibt keine Schülerkonten und keine gespeicherte Namensliste. Die Datenbank auf dem Server enthält nur die PIN (als Hash), Lehrer-Konten, falls eingerichtet (Name oder Kürzel und PIN als Hash, keine E-Mail-Adressen und keine Anmeldezeiten), Einstellungen wie die Adresse der Schulapp-Zentrale sowie die Unterrichtsvorlagen und Unterrichtsverläufe der Lehrkräfte.
+- Unterrichtsvorlagen und Unterrichtsverläufe speichern nur den Aufbau der Tafel: Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und Einstellungen der Werkzeuge (z. B. Aufgabentext, Timer-Dauer, Fragen von Abstimmung und Wortwolke, Links, Whiteboard-Zeichnung der Lehrkraft). Nichts von Schülern (Namen, Stimmen, Wörter, Meldungen, Gruppen), keine hochgeladenen Bilder oder Dateien und kein eigenes Hintergrundbild. Mit der gemeinsamen PIN sehen alle Lehrkräfte dieselben Vorlagen und Verläufe, mit Lehrer-Konten nur eigene und freigegebene. Als Datei lassen sie sich auf einen anderen Server mitnehmen.
 - Was während einer Stunde in den Phasen eines Verlaufs entsteht, auch in gerade nicht gezeigten, liegt nur im Arbeitsspeicher und ist mit „Tafel beenden“ gelöscht. Verlässt ein Schüler die Tafel, werden seine Daten auch in den ruhenden Phasen gelöscht.
 - Die Tafel zeigt bei Meldungen nur Anzahlen. Namen sieht nur die Lehrkraft.
 - Abstimmung und Wortwolke sind anonym: Niemand sieht, wer wie abgestimmt oder welches Wort geschickt hat, auch die Lehrkraft nicht. Der Server merkt sich nur im Arbeitsspeicher, welches Gerät (zufällige Kennung, kein Name) schon abgestimmt bzw. wie viele Wörter geschickt hat. Verlässt ein Schüler die Tafel, bleibt seine Stimme in der Zählung, die Zuordnung zum Gerät wird gelöscht. Damit kein Wort nach einem Verbindungsabbruch doppelt zählt, bleiben bei der Wortwolke nur Prüfwerte bis zur neuen Runde oder „Tafel beenden“.

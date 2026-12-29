@@ -76,6 +76,8 @@ type Room struct {
 	ended         bool
 	maxStudents   int
 	demo          bool // Demo-Tafel mit erfundener Klasse (internal/demo)
+	// owner ist das Konto der Lehrkraft, 0 ohne Konten (gemeinsame PIN).
+	owner int64
 }
 
 func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *Room {
@@ -790,8 +792,8 @@ func (h *Hub) Get(code string) (*Room, bool) {
 	return r, ok
 }
 
-// List liefert alle Räume, neueste zuerst.
-func (h *Hub) List() []Summary {
+// List liefert die Tafeln des Kontos owner, neueste zuerst.
+func (h *Hub) List(owner int64) []Summary {
 	h.mu.Lock()
 	rooms := make([]*Room, 0, len(h.rooms))
 	for _, r := range h.rooms {
@@ -800,10 +802,44 @@ func (h *Hub) List() []Summary {
 	h.mu.Unlock()
 	out := make([]Summary, 0, len(rooms))
 	for _, r := range rooms {
-		out = append(out, r.summary())
+		if r.Owner() == owner {
+			out = append(out, r.summary())
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
 	return out
+}
+
+// Owner liefert das Konto, dem die Tafel gehört (0 = gemeinsame PIN).
+func (r *Room) Owner() int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.owner
+}
+
+// SetOwner ordnet die Tafel einem Konto zu.
+func (r *Room) SetOwner(owner int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.owner = owner
+}
+
+// AssignOwner gibt alle Tafeln des Kontos from an das Konto to.
+func (h *Hub) AssignOwner(from, to int64) {
+	for _, r := range h.roomList() {
+		if r.Owner() == from {
+			r.SetOwner(to)
+		}
+	}
+}
+
+// EndOwned beendet alle Tafeln eines Kontos.
+func (h *Hub) EndOwned(owner int64) {
+	for _, r := range h.roomList() {
+		if r.Owner() == owner {
+			h.End(r.Code)
+		}
+	}
 }
 
 // End beendet den Raum mit dem Code code: Alle Werkzeugdaten werden

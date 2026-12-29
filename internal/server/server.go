@@ -51,6 +51,7 @@ type Server struct {
 	roomFails *limiter
 	conns     *connLimiter
 	started   time.Time
+	live      liveTeachers
 }
 
 // Fehlversuchs-Bremse für Raumcodes: Nach roomMaxFails falschen Codes
@@ -115,6 +116,7 @@ func (s *Server) Housekeeping(ctx context.Context) {
 		case <-t.C:
 			s.hub.Cleanup(2 * time.Hour)
 			s.auth.cleanup()
+			s.dropRevoked() // z. B. nach -neue-pin auf der Kommandozeile
 			s.roomFails.Cleanup()
 			s.conns.Cleanup()
 		}
@@ -149,6 +151,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /api/rooms/{code}/werkzeuge/{tool}", s.handleToolUpload)
 	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
 	s.collectionRoutes()
+	s.accountRoutes()
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /api/status", s.handleStatus)
@@ -237,17 +240,18 @@ func bearer(r *http.Request) string {
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var p struct {
-		PIN string `json:"pin"`
+		Name string `json:"name"`
+		PIN  string `json:"pin"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&p); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
 		return
 	}
-	tok, err := s.auth.Login(clientIP(r), p.PIN)
+	tok, err := s.auth.Login(clientIP(r), p.Name, p.PIN)
 	switch err {
 	case nil:
 		writeJSON(w, http.StatusOK, map[string]string{"token": tok})
-	case ErrWrongPIN:
+	case ErrWrongPIN, ErrWrongLogin:
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 	case ErrLocked:
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": err.Error()})
@@ -263,11 +267,11 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"rooms": s.hub.List()})
+	writeJSON(w, http.StatusOK, map[string]any{"rooms": s.hub.List(t.ID)})
 }
 
 // handleCreateRoom legt für die Lehrkraft eine neue Tafel (einen Raum) an.
@@ -276,8 +280,8 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 // {"verlauf": id} mit einem Unterrichtsverlauf, mit {"demo": true} wird es
 // eine Demo-Tafel mit erfundener Klasse.
 func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
 	var p struct {
@@ -309,6 +313,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Es laufen schon zu viele Tafeln. Bitte zuerst eine beenden, die nicht mehr gebraucht wird."})
 		return
 	}
+	rm.SetOwner(t.ID)
 	out := map[string]any{
 		"code":     rm.Code,
 		"boardUrl": s.boardURL(r, rm.Code),
@@ -318,7 +323,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		out["hinweise"] = demoHints
 	}
 	if sh != nil {
-		hints, loadErr, err := s.apply(sh, id, rm)
+		hints, loadErr, err := s.apply(t, sh, id, rm)
 		if loadErr != nil {
 			s.hub.End(rm.Code)
 			sh.fail(w, loadErr)
@@ -338,27 +343,27 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 // handleEndRoom beendet eine Tafel. Die Anzeige zeigt danach wieder Datum
 // und Uhrzeit.
 func (s *Server) handleEndRoom(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
-	if !s.hub.End(r.PathValue("code")) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
+	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
+	if !ok {
 		return
 	}
+	s.hub.End(rm.Code)
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // handleUploadBackground nimmt ein Hintergrundbild für die Bühne entgegen
 // (nur Lehrkraft). Es bleibt im Arbeitsspeicher, solange die Tafel läuft.
 func (s *Server) handleUploadBackground(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
-	rm, ok := s.hub.Get(r.PathValue("code"))
+	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, room.MaxBackgroundImage+1))
@@ -395,13 +400,12 @@ func (s *Server) handleBackground(w http.ResponseWriter, r *http.Request) {
 // handleToolUpload nimmt eine Datei für ein Werkzeug entgegen, z. B. ein
 // Bild (nur Lehrkraft). Sie bleibt im Arbeitsspeicher, solange die Tafel läuft.
 func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
-	rm, ok := s.hub.Get(r.PathValue("code"))
+	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, tools.MaxUpload+1))
@@ -459,8 +463,8 @@ func (s *Server) handleToolFile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDisplays(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	_, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"displays": s.displays.list()})
@@ -469,8 +473,8 @@ func (s *Server) handleDisplays(w http.ResponseWriter, r *http.Request) {
 // handleAssignDisplay schickt eine Tafel (einen Raum) auf eine wartende
 // Anzeige.
 func (s *Server) handleAssignDisplay(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	t, ok := s.teacher(w, r)
+	if !ok {
 		return
 	}
 	var p struct {
@@ -480,9 +484,8 @@ func (s *Server) handleAssignDisplay(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
 		return
 	}
-	rm, ok := s.hub.Get(p.Room)
+	rm, ok := s.ownRoom(w, t, p.Room)
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "diese Tafel gibt es nicht (mehr)"})
 		return
 	}
 	if err := s.displays.assign(r.PathValue("code"), rm.Code); err != nil {

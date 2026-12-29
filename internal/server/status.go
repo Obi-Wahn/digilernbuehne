@@ -55,8 +55,7 @@ type hubStatus struct {
 }
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	if !s.auth.Valid(bearer(r)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "bitte anmelden"})
+	if _, ok := s.teacher(w, r); !ok {
 		return
 	}
 	u := s.hub.Usage()

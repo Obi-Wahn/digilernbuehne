@@ -28,7 +28,7 @@
 | Pfad | Inhalt |
 |---|---|
 | `main.go` | Start, Optionen, Liste der Werkzeuge |
-| `internal/server` | HTTP, Sicherheits-Header, PIN-Anmeldung, WebSocket, QR-Code |
+| `internal/server` | HTTP, Sicherheits-Header, PIN-Anmeldung und Lehrer-Konten, WebSocket, QR-Code |
 | `internal/room` | Räume, Freigaben, Verteilung der Zustände je Rolle |
 | `internal/tools` | Schnittstelle für Werkzeuge und Registry |
 | `internal/tools/<id>` | Server-Teil eines Werkzeugs |
@@ -45,12 +45,25 @@ Ein *Raum* ist der interne Name für eine laufende Tafel mit allen verbundenen G
 
 - Eine **Tafel** ohne Raum ist eine *wartende Anzeige*: Der Server schickt ihr `{"type":"standby","display":"ABC"}`, sie zeigt Datum, Uhrzeit und den dreistelligen Anzeigecode. Anzeigen leben nur im Arbeitsspeicher; nach dem Neuladen meldet sich die Anzeige mit ihrem bisherigen Code (`display` im Hello) wieder an.
 - Die **Lehrkraft** legt eine Tafel an (`POST /api/rooms`) und schickt sie auf eine Anzeige (`GET /api/displays`, `POST /api/displays/{code}` mit `{"room":"…"}`, alles nur mit Token). Die Anzeige erhält dann `welcome` und gehört zum Raum. Sie merkt sich den Raumcode, sodass ein Neuladen denselben Raum behält. Alternativ übernimmt die Tafel einen Raum über `/tafel?raum=CODE` oder die Code-Eingabe.
-- Die **Lehrkraft** meldet sich mit PIN an (bcrypt-Hash in SQLite, Sitzungstoken nur im RAM, Sperre nach 5 Fehlversuchen) und wählt einen Raum. Ändert sich die PIN, auch durch einen zweiten Prozess wie `-neue-pin`, verfallen alle Tokens sofort.
+- Die **Lehrkraft** meldet sich mit PIN an (bcrypt-Hash in SQLite, Sitzungstoken nur im RAM, Sperre nach 5 Fehlversuchen) und wählt einen Raum. Ändert sich die PIN, auch durch einen zweiten Prozess wie `-neue-pin`, verfallen alle Tokens sofort. Offene Lehrkraft-Ansichten trennt der Server dann ebenfalls (`dropRevoked`), nach einem Befehl auf der Kommandozeile innerhalb einer Minute.
+- **Lehrer-Konten** sind freiwillig, siehe [unten](#lehrer-konten).
 - **Schüler** treten mit Code und Namen bei. Steuerzeichen werden entfernt, der Name wird auf 24 Zeichen gekürzt.
 - Räume leben nur im Arbeitsspeicher. Ist ein Raum zwei Stunden lang leer, wird er verworfen.
 - „Tafel beenden“ (`DELETE /api/rooms/{code}`, nur mit Token) verwirft den Raum sofort samt Werkzeugdaten. Lehrkraft und Schüler werden getrennt, die Tafel erhält `{"type":"ended"}` und wird wieder zur wartenden Anzeige.
 
 Die Lehrkraft gibt Werkzeuge frei (Werkzeugleiste über der Bühne, Aktion `show`/`hide`). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
+
+## Lehrer-Konten
+
+Ohne Konten gilt eine gemeinsame PIN, und alles gehört allen (Besitzer 0). `POST /api/konten/einrichten` legt das Verwaltungskonto an (`internal/store/konten.go`, `internal/server/konten.go`); ab dann meldet man sich mit Name und PIN an.
+
+- **Gespeichert** werden in der Tabelle `konten` Name oder Kürzel, PIN-Hash (bcrypt), Rolle und ob noch die Start-PIN gilt, dazu bei Vorlagen und Verläufen der Besitzer und die Freigabe. Keine E-Mail-Adressen, keine Anmeldezeiten.
+- **PIN der Verwaltung:** Ihr Hash bleibt in der Einstellung `teacher_pin_hash`, in der vorher die gemeinsame PIN stand. So wirken `-neue-pin` und die anderen PIN-Befehle unverändert.
+- **Start-PIN:** Die Verwaltung vergibt sie beim Anlegen und Zurücksetzen. Mit ihr geht nur `POST /api/konto/pin`, alles andere antwortet mit 403.
+- **Tafeln** gehören dem Konto, das sie angelegt hat (`Room.Owner`, nur im RAM). Fremde Tafeln meldet der Server wie unbekannte, auch der Verwaltung (`ownRoom` und `handleWS`). Neue Adressen, die eine Tafel ändern, müssen `ownRoom` benutzen.
+- **Vorlagen und Verläufe:** `store.Collection` arbeitet aus Sicht eines Kontos: eigene und freigegebene lesen, nur eigene ändern. `PUT /api/vorlagen/{id}/geteilt` gibt frei.
+- **Verwaltung:** Nur sie erreicht `/api/konten` und ändert die Adresse der Zentrale. Wird ein Konto gelöscht, enden seine Tafeln, private Einträge verschwinden, freigegebene übernimmt die Verwaltung.
+- **Fehlversuche** zählen je Adresse und eingegebenem Namen (5), dazu je Adresse über alle Namen (30). Die Antwort verrät nicht, ob es ein Konto gibt.
 
 ## Unterrichtsverlauf
 
@@ -236,7 +249,7 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
 
 - Es werden keine externen Ressourcen geladen. Die Content-Security-Policy erlaubt nur den eigenen Server.
 - Der QR-Code wird auf dem Server erzeugt.
-- SQLite enthält den PIN-Hash, die Adresse der Zentrale sowie die Unterrichtsvorlagen und Unterrichtsverläufe (Aufbau der Tafel ohne Schülerdaten, für alle Lehrkräfte mit der PIN sichtbar). Schülerdaten liegen ausschließlich im RAM.
+- SQLite enthält den PIN-Hash, die Lehrer-Konten (falls eingerichtet), die Adresse der Zentrale sowie die Unterrichtsvorlagen und Unterrichtsverläufe (Aufbau der Tafel ohne Schülerdaten). Schülerdaten liegen ausschließlich im RAM.
 - Die Datenbankdateien darf unter Linux und macOS nur der Benutzer lesen, unter dem der Server läuft (`0600`, `store.Open` stellt das bei jedem Start sicher). Unter Windows gelten die Rechte des Ordners.
 - Nach dem Verlassen der Tafel bleibt im RAM, was Mehrfach-Eingaben verhindert: bei der Abstimmung die zufällige Kennung der Geräte, die schon abgestimmt haben (ohne ihre Antwort), bei der Wortwolke Prüfwerte (SHA-256) aus Kennung und Wort. Beides verschwindet mit einer neuen Runde oder mit „Tafel beenden“.
 - Gespeichert wird später nur, was die Lehrkraft ausdrücklich will (z. B. Sitzpläne), und nach Möglichkeit mit Kürzeln.

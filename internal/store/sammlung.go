@@ -32,21 +32,31 @@ type Entry struct {
 	Name    string   `json:"name"`
 	List    []string `json:"list"`    // Vorlage: IDs der Werkzeuge; Verlauf: Namen der Phasen
 	Updated int64    `json:"updated"` // Unix-Millisekunden
+	Own     bool     `json:"own"`     // gehört dem fragenden Konto
+	Shared  bool     `json:"shared"`  // für alle Konten freigegeben
+	Owner   string   `json:"owner"`   // Name des Besitzers, leer ohne Konten
 }
 
-// Collection ist die Sammlung der Vorlagen oder der Verläufe.
+// Collection ist die Sammlung der Vorlagen oder der Verläufe aus Sicht eines
+// Kontos: Es sieht und lädt eigene und freigegebene Einträge, ändert aber nur
+// eigene. Ohne Konten ist der Besitzer 0, dann gehört alles allen.
 type Collection struct {
 	db *sql.DB
 	// table und column stehen fest im Code und kommen nie aus einer Anfrage.
 	table, column string
 	maxSize       int
+	owner         int64
 }
 
-// Templates ist die Sammlung der Unterrichtsvorlagen.
-func (s *Store) Templates() Collection { return Collection{s.db, "vorlagen", "tools", MaxTemplate} }
+// Templates ist die Sammlung der Unterrichtsvorlagen für das Konto owner.
+func (s *Store) Templates(owner int64) Collection {
+	return Collection{s.db, "vorlagen", "tools", MaxTemplate, owner}
+}
 
-// Flows ist die Sammlung der Unterrichtsverläufe.
-func (s *Store) Flows() Collection { return Collection{s.db, "verlaeufe", "phasen", MaxFlow} }
+// Flows ist die Sammlung der Unterrichtsverläufe für das Konto owner.
+func (s *Store) Flows(owner int64) Collection {
+	return Collection{s.db, "verlaeufe", "phasen", MaxFlow, owner}
+}
 
 // MaxSize ist die größte erlaubte Länge eines Inhalts in Bytes.
 func (c Collection) MaxSize() int { return c.maxSize }
@@ -68,9 +78,11 @@ func CleanName(name string) (string, error) {
 	return name, nil
 }
 
-// All liefert alle Einträge, nach Namen sortiert.
+// All liefert alle eigenen und freigegebenen Einträge, nach Namen sortiert.
 func (c Collection) All() ([]Entry, error) {
-	rows, err := c.db.Query(c.q(`SELECT id, name, {c}, updated FROM {t} ORDER BY name COLLATE NOCASE`))
+	rows, err := c.db.Query(c.q(`SELECT t.id, t.name, t.{c}, t.updated, t.besitzer = ?, t.geteilt, COALESCE(k.name, '')
+		FROM {t} t LEFT JOIN konten k ON k.id = t.besitzer
+		WHERE t.besitzer = ? OR t.geteilt ORDER BY t.name COLLATE NOCASE, t.id`), c.owner, c.owner)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +91,7 @@ func (c Collection) All() ([]Entry, error) {
 	for rows.Next() {
 		var e Entry
 		var list string
-		if err := rows.Scan(&e.ID, &e.Name, &list, &e.Updated); err != nil {
+		if err := rows.Scan(&e.ID, &e.Name, &list, &e.Updated, &e.Own, &e.Shared, &e.Owner); err != nil {
 			return nil, err
 		}
 		if json.Unmarshal([]byte(list), &e.List) != nil || e.List == nil {
@@ -92,14 +104,14 @@ func (c Collection) All() ([]Entry, error) {
 
 // Get liefert Name und Inhalt eines Eintrags.
 func (c Collection) Get(id int64) (name string, data []byte, err error) {
-	err = c.db.QueryRow(c.q(`SELECT name, data FROM {t} WHERE id = ?`), id).Scan(&name, &data)
+	err = c.db.QueryRow(c.q(`SELECT name, data FROM {t} WHERE id = ? AND (besitzer = ? OR geteilt)`), id, c.owner).Scan(&name, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, ErrNotFound
 	}
 	return name, data, err
 }
 
-// Save speichert einen Eintrag. Gibt es den Namen schon, wird er nur mit
+// Save speichert einen eigenen Eintrag. Gibt es den Namen schon, wird er nur mit
 // replace überschrieben, sonst kommt ErrExists.
 func (c Collection) Save(name string, list []string, data []byte, replace bool) (Entry, error) {
 	name, err := CleanName(name)
@@ -121,7 +133,8 @@ func (c Collection) Save(name string, list []string, data []byte, replace bool) 
 	}
 	defer tx.Rollback()
 	var id int64
-	err = tx.QueryRow(c.q(`SELECT id FROM {t} WHERE name = ?`), name).Scan(&id)
+	var shared bool
+	err = tx.QueryRow(c.q(`SELECT id, geteilt FROM {t} WHERE besitzer = ? AND name = ?`), c.owner, name).Scan(&id, &shared)
 	switch {
 	case err == nil:
 		if !replace {
@@ -130,14 +143,14 @@ func (c Collection) Save(name string, list []string, data []byte, replace bool) 
 		_, err = tx.Exec(c.q(`UPDATE {t} SET name = ?, {c} = ?, data = ?, updated = ? WHERE id = ?`), name, string(ls), data, now, id)
 	case errors.Is(err, sql.ErrNoRows):
 		var n int
-		if err = tx.QueryRow(c.q(`SELECT COUNT(*) FROM {t}`)).Scan(&n); err != nil {
+		if err = tx.QueryRow(c.q(`SELECT COUNT(*) FROM {t} WHERE besitzer = ?`), c.owner).Scan(&n); err != nil {
 			return Entry{}, err
 		}
 		if n >= MaxEntries {
 			return Entry{}, errors.New("es ist schon zu viel gespeichert, bitte Altes löschen")
 		}
 		var res sql.Result
-		res, err = tx.Exec(c.q(`INSERT INTO {t}(name, {c}, data, updated) VALUES(?, ?, ?, ?)`), name, string(ls), data, now)
+		res, err = tx.Exec(c.q(`INSERT INTO {t}(besitzer, name, {c}, data, updated) VALUES(?, ?, ?, ?, ?)`), c.owner, name, string(ls), data, now)
 		if err == nil {
 			id, err = res.LastInsertId()
 		}
@@ -148,7 +161,7 @@ func (c Collection) Save(name string, list []string, data []byte, replace bool) 
 	if err := tx.Commit(); err != nil {
 		return Entry{}, err
 	}
-	return Entry{ID: id, Name: name, List: list, Updated: now}, nil
+	return Entry{ID: id, Name: name, List: list, Updated: now, Own: true, Shared: shared}, nil
 }
 
 // FreeName liefert name oder, falls vergeben, „name (2)“, „name (3)“ …
@@ -157,10 +170,16 @@ func (c Collection) FreeName(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return freeName(c.db, c.table, c.owner, name)
+}
+
+func freeName(db interface {
+	QueryRow(string, ...any) *sql.Row
+}, table string, owner int64, name string) (string, error) {
 	try := name
 	for i := 2; i < 1000; i++ {
 		var n int
-		if err := c.db.QueryRow(c.q(`SELECT COUNT(*) FROM {t} WHERE name = ?`), try).Scan(&n); err != nil {
+		if err := db.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE besitzer = ? AND name = ?`, owner, try).Scan(&n); err != nil {
 			return "", err
 		}
 		if n == 0 {
@@ -176,35 +195,26 @@ func (c Collection) FreeName(name string) (string, error) {
 	return "", ErrExists
 }
 
-// Rename gibt einem Eintrag einen neuen Namen.
+// Rename gibt einem eigenen Eintrag einen neuen Namen.
 func (c Collection) Rename(id int64, name string) error {
 	name, err := CleanName(name)
 	if err != nil {
 		return err
 	}
 	var other int64
-	err = c.db.QueryRow(c.q(`SELECT id FROM {t} WHERE name = ?`), name).Scan(&other)
+	err = c.db.QueryRow(c.q(`SELECT id FROM {t} WHERE besitzer = ? AND name = ?`), c.owner, name).Scan(&other)
 	if err == nil && other != id {
 		return ErrExists
 	}
-	res, err := c.db.Exec(c.q(`UPDATE {t} SET name = ? WHERE id = ?`), name, id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return changed(c.db.Exec(c.q(`UPDATE {t} SET name = ? WHERE id = ? AND besitzer = ?`), name, id, c.owner))
 }
 
-// Delete löscht einen Eintrag.
+// Share gibt einen eigenen Eintrag für alle Konten frei oder nimmt das zurück.
+func (c Collection) Share(id int64, on bool) error {
+	return changed(c.db.Exec(c.q(`UPDATE {t} SET geteilt = ? WHERE id = ? AND besitzer = ?`), on, id, c.owner))
+}
+
+// Delete löscht einen eigenen Eintrag.
 func (c Collection) Delete(id int64) error {
-	res, err := c.db.Exec(c.q(`DELETE FROM {t} WHERE id = ?`), id)
-	if err != nil {
-		return err
-	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return changed(c.db.Exec(c.q(`DELETE FROM {t} WHERE id = ? AND besitzer = ?`), id, c.owner))
 }

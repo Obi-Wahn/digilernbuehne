@@ -40,10 +40,13 @@ func (b pinBefehl) aktiv() bool {
 
 // pinAntwort ist die maschinenlesbare Ausgabe bei -json.
 type pinAntwort struct {
-	OK        bool   `json:"ok"`
-	Action    string `json:"action,omitempty"` // "set", "new", "status"
-	PIN       string `json:"pin,omitempty"`    // nur bei "new"
-	PINSet    *bool  `json:"pin_set,omitempty"`
+	OK     bool   `json:"ok"`
+	Action string `json:"action,omitempty"` // "set", "new", "status"
+	PIN    string `json:"pin,omitempty"`    // nur bei "new"
+	PINSet *bool  `json:"pin_set,omitempty"`
+	// Account ist der Name des Verwaltungskontos, zu dem die PIN gehört. Fehlt,
+	// solange keine Lehrer-Konten eingerichtet sind.
+	Account   string `json:"account,omitempty"`
 	Error     string `json:"error,omitempty"`
 	ErrorCode string `json:"error_code,omitempty"` // "usage", "invalid_pin", "storage"
 }
@@ -97,6 +100,9 @@ func pinAusfuehren(b pinBefehl, dataDir string, in io.Reader, out, errOut io.Wri
 			fmt.Fprintln(out, "Es ist noch keine PIN gesetzt.")
 		}
 	}
+	if antwort.Account != "" {
+		fmt.Fprintln(out, "Sie gehört zum Verwaltungskonto:", antwort.Account)
+	}
 	return exitOK
 }
 
@@ -138,6 +144,10 @@ func pinAktion(b pinBefehl, dataDir string, in io.Reader) (pinAntwort, error) {
 	}
 	defer st.Close()
 	auth := server.NewAuth(st)
+	konto, err := st.AdminAccount()
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		return pinAntwort{}, speicherFehler(err)
+	}
 
 	switch {
 	case b.status:
@@ -145,13 +155,13 @@ func pinAktion(b pinBefehl, dataDir string, in io.Reader) (pinAntwort, error) {
 		if err != nil {
 			return pinAntwort{}, speicherFehler(err)
 		}
-		return pinAntwort{OK: true, Action: "status", PINSet: ptr(ok)}, nil
+		return pinAntwort{OK: true, Action: "status", PINSet: ptr(ok), Account: konto.Name}, nil
 	case b.neu:
 		pin = server.RandomPIN()
 		if err := auth.SetPIN(pin); err != nil {
 			return pinAntwort{}, speicherFehler(err)
 		}
-		return pinAntwort{OK: true, Action: "new", PIN: pin}, nil
+		return pinAntwort{OK: true, Action: "new", PIN: pin, Account: konto.Name}, nil
 	default:
 		if err := auth.SetPIN(pin); err != nil {
 			if errors.Is(err, server.ErrInvalidPIN) {
@@ -159,7 +169,7 @@ func pinAktion(b pinBefehl, dataDir string, in io.Reader) (pinAntwort, error) {
 			}
 			return pinAntwort{}, speicherFehler(err)
 		}
-		return pinAntwort{OK: true, Action: "set"}, nil
+		return pinAntwort{OK: true, Action: "set", Account: konto.Name}, nil
 	}
 }
 
