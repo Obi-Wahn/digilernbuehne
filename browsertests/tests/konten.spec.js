@@ -1,13 +1,13 @@
-import { expect, tafelAnlegen, test } from "../hilfen/buehne.js";
+import { anmelden, expect, tafelAnlegen, test } from "../hilfen/buehne.js";
 
-const menue = async (seite, name) => {
-  await seite.locator("#boardMenuBtn").click();
-  await seite.locator("#boardMenu").getByRole("menuitem", { name }).click();
+const menue = async (seite, name, wo = "board") => {
+  await seite.locator(`#${wo}MenuBtn`).click();
+  await seite.locator(`#${wo}Menu`).getByRole("menuitem", { name }).click();
 };
 
-/** Richtet auf einer laufenden Tafel Konten ein; die Lehrkraft wird Verwaltung. */
-async function einrichten(seite) {
-  await menue(seite, "Lehrer-Konten");
+/** Richtet Konten ein; die Lehrkraft wird Verwaltung. */
+async function einrichten(seite, wo) {
+  await menue(seite, "Lehrer-Konten", wo);
   const fenster = seite.locator("#kontenPanel");
   await fenster.getByLabel("Dein Name oder Kürzel").fill("Eule");
   await fenster.getByLabel("Neue PIN").fill("eule-123");
@@ -58,6 +58,8 @@ test("Konten einrichten: eigene PIN, eigene Tafeln, Vorlagen freigeben", async (
   await fuchs.reload();
   await eigenePin(fuchs, "fuchs-123");
   await expect(fuchs.locator("#rooms")).toBeVisible();
+  await expect(fuchs.getByRole("heading", { name: "Meine Tafeln" })).toBeVisible();
+  await expect(fuchs.locator("#startMenuBtn")).toHaveText("Fuchs ▾");
   await expect(fuchs.locator("#roomList button")).toHaveCount(0);
 
   // Auch mit dem Raumcode lässt sich die fremde Tafel nicht öffnen.
@@ -132,4 +134,22 @@ test("PIN ändern, zurücksetzen und Konto löschen", async ({ server, geraet })
   await zeile.getByRole("button", { name: "Konto löschen" }).click();
   await expect(zeile).toHaveCount(0);
   await expect(fuchs.locator("#login")).toBeVisible();
+});
+
+test("Konten auf der Seite „Neue Tafel“ einrichten und PIN dort ändern", async ({ server, geraet }) => {
+  const eule = await geraet({ viewport: { width: 390, height: 780 } });
+  await anmelden(eule, server.adresse);
+  await expect(eule.getByRole("heading", { name: "Laufende Tafeln" })).toBeVisible();
+  const fenster = await einrichten(eule, "start");
+  await fenster.getByRole("button", { name: "Schließen" }).click();
+  await expect(eule.getByRole("heading", { name: "Meine Tafeln" })).toBeVisible();
+  await menue(eule, "Meine PIN ändern", "start");
+  await expect(eule.locator("#pinPanel")).toBeVisible();
+  await eule.keyboard.press("Escape");
+
+  // Nach dem Abmelden steht der Name nicht mehr da.
+  await eule.locator("#startMenuBtn").click();
+  await eule.locator("#logout1").click();
+  await expect(eule.locator("#login")).toBeVisible();
+  await expect(eule.locator("#startMenuName")).toHaveText("Mehr");
 });

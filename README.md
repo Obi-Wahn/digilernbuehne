@@ -53,7 +53,7 @@ Alle Namen und Inhalte in den Bildern sind erfunden.
    - Auf dem Gerät der Lehrkraft `http://<server>:8080/lehrkraft`, PIN eingeben und die wartende Anzeige wählen. Die neue Tafel erscheint dort sofort.
    - Die Schüler scannen den QR-Code auf der Tafel oder öffnen `/schueler` und geben den Raumcode ein.
 
-Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück, und alle Daten der Stunde sind gelöscht. Eine Tafel lässt sich auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein.
+Mit „Tafel beenden“ kehrt die Anzeige zu Datum und Uhrzeit zurück, und alle Daten der Stunde sind gelöscht. Eine Tafel lässt sich mit „Ohne Anzeige“ auch ohne wartende Anzeige anlegen. Auf dem Tafelrechner öffnet man dann den angezeigten Link (`/tafel?raum=CODE`) oder gibt den Raumcode ein.
 
 **Für die Schul-IT:** Dauerhafter Betrieb (z. B. als Dienst auf dem Raspberry Pi), feste Adresse für den QR-Code, alle Optionen, eigene Konten für Lehrkräfte, PIN zurücksetzen und Aktualisieren stehen in [docs/BETRIEB.md](docs/BETRIEB.md).
 
@@ -88,11 +88,11 @@ Der Knopf mit der Schülerzahl oben rechts öffnet den Bereich „Klasse“. Dor
 
 ## Lehrer-Konten
 
-Anfangs nutzen alle Lehrkräfte eine gemeinsame PIN. Auf Wunsch bekommt jede ein eigenes Konto mit Name oder Kürzel und eigener PIN (Menü „Tafel“, „Lehrer-Konten“). Dann sieht jede Lehrkraft nur ihre eigenen Tafeln. Vorlagen und Verläufe sind privat, bis man sie für alle freigibt. Ein Verwaltungskonto legt die Konten an und hilft bei vergessenen PINs. Einzelheiten stehen in [docs/BETRIEB.md](docs/BETRIEB.md#lehrer-konten).
+Anfangs nutzen alle Lehrkräfte eine gemeinsame PIN. Auf Wunsch bekommt jede ein eigenes Konto mit Name oder Kürzel und eigener PIN („Lehrer-Konten“ im Menü „Mehr“ der Seite „Neue Tafel“ oder im Menü „Tafel“). Dann sieht jede Lehrkraft nur ihre eigenen Tafeln. Vorlagen und Verläufe sind privat, bis man sie für alle freigibt. Ein Verwaltungskonto legt die Konten an und hilft bei vergessenen PINs. Einzelheiten stehen in [docs/BETRIEB.md](docs/BETRIEB.md#lehrer-konten).
 
 ## Demo-Tafel
 
-Zum Ausprobieren und Vorführen gibt es auf der Seite „Neue Tafel“ den Knopf „Demo-Tafel starten“. Es braucht dafür keine weiteren Geräte. Alle mitgelieferten Vorlagen erscheinen als ausgefüllte Phasen zum Thema Wasserkreislauf, eine letzte Phase zeigt weitere Werkzeuge wie Bild, Mitteilung, Zufallsauswahl und Würfel. Dazu gehört eine erfundene Klasse mit 24 Schülern: Sie stimmt ab, schickt Wörter, liest Mitteilungen, meldet sich und lässt sich in Gruppen einteilen, auch wenn du eigene Fragen stellst oder andere Vorlagen anhängst. Mit „Selbst als Schüler mitmachen“ siehst du die Schüleransicht. Alle Ansichten tragen den Hinweis „Demo“. Andere Tafeln bleiben unberührt, und mit „Tafel beenden“ ist die Demo wieder weg. Nicht dabei sind die Schul-Apps, weil sie eine Zentrale brauchen.
+Zum Ausprobieren und Vorführen gibt es „Demo-Tafel starten“: auf der Startseite (danach PIN eingeben), auf der Seite „Neue Tafel“ und im Menü „Tafel ▾“ einer laufenden Tafel. Es braucht dafür keine weiteren Geräte. Alle mitgelieferten Vorlagen erscheinen als ausgefüllte Phasen zum Thema Wasserkreislauf, eine letzte Phase zeigt weitere Werkzeuge wie Bild, Mitteilung, Zufallsauswahl und Würfel. Dazu gehört eine erfundene Klasse mit 24 Schülern: Sie stimmt ab, schickt Wörter, liest Mitteilungen, meldet sich und lässt sich in Gruppen einteilen, auch wenn du eigene Fragen stellst oder andere Vorlagen anhängst. Mit „Selbst als Schüler mitmachen“ siehst du die Schüleransicht. Alle Ansichten tragen den Hinweis „Demo“. Andere Tafeln bleiben unberührt, und mit „Tafel beenden“ ist die Demo wieder weg. Nicht dabei sind die Schul-Apps, weil sie eine Zentrale brauchen.
 
 ## Datenschutz
 

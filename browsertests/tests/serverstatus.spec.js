@@ -5,8 +5,9 @@ const zeile = (seite, name) => seite.locator("#statusListe li").filter({ hasText
 test("Serverstatus: ohne Tafel und im Menü, mit aktuellen Zahlen", async ({ server, geraet }) => {
   const lehrkraft = await geraet();
   await anmelden(lehrkraft, server.adresse);
-  const knopf = lehrkraft.getByRole("button", { name: "Serverstatus" });
+  const knopf = lehrkraft.getByRole("button", { name: "Mehr" });
   await knopf.click();
+  await lehrkraft.getByRole("menuitem", { name: "Serverstatus" }).click();
   const fenster = lehrkraft.getByRole("dialog", { name: "Serverstatus" });
   await expect(fenster).toContainText("Alles in Ordnung");
   await expect(zeile(lehrkraft, "Laufende Tafeln")).toContainText("0 von 50");
@@ -44,7 +45,8 @@ test("Serverstatus warnt bei knappem Speicher und wenn etwas nicht erreichbar is
     status.hub = { configured: true, loading: false, ok: false, error: "Die Zentrale ist nicht erreichbar.", apps: 0 };
     return route.fulfill({ json: status });
   });
-  await lehrkraft.getByRole("button", { name: "Serverstatus" }).click();
+  await lehrkraft.getByRole("button", { name: "Mehr" }).click();
+  await lehrkraft.getByRole("menuitem", { name: "Serverstatus" }).click();
   await expect(lehrkraft.locator("#statusLage")).toHaveText("2 Punkte brauchen Aufmerksamkeit");
   await expect(zeile(lehrkraft, "Bilder und Dateien")).toContainText("Fast voll");
   await expect(zeile(lehrkraft, "Zentrale")).toContainText("nicht erreichbar");

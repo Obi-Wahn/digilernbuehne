@@ -147,7 +147,7 @@ export function serverstatus({ api, beforeOpen }) {
 
   $("statusClose").addEventListener("click", () => close({ focus: true }));
   document.addEventListener("pointerdown", (e) => {
-    if (!e.target.closest("#statusPanel, #statusStart")) close();
+    if (!e.target.closest("#statusPanel")) close();
   }, true);
   window.addEventListener("resize", () => el.hidden || lege());
 
