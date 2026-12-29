@@ -36,6 +36,9 @@ function sicherKnopf(text, frage, fn, attrs = {}) {
   return btn;
 }
 
+/** Gehört der Eintrag der angemeldeten Lehrkraft (ohne Konten: allen)? */
+const eigen = (t) => !t.mitgeliefert && !t.von;
+
 /** Zeile zum Umbenennen; speichern(name) darf einen Fehler werfen. */
 function umbenennen(name, speichern, fertig) {
   const input = h("input", { value: name, maxlength: "60", "aria-label": "Neuer Name" });
@@ -62,6 +65,7 @@ function umbenennen(name, speichern, fertig) {
  */
 export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, zeigeVorschau }) {
   let st = null; // letzter Zustand der Tafel
+  let konto = null; // angemeldete Lehrkraft, null ohne Lehrer-Konten
   const verlauf = () => st?.room.flow || null;
 
   // ---- Laden ----
@@ -104,25 +108,34 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
       return h("li", { class: "tpl-item" },
         h("div", { class: "tpl-info" },
           h("strong", {}, t.name),
-          h("span", { class: "small-text muted" }, (t.inhalt.join(pfad === "verlaeufe" ? " → " : ", ") || "keine Werkzeuge auf der Tafel") + (t.mitgeliefert ? "" : ` · ${fmtDate(t.updated)}`)),
+          h("span", { class: "small-text muted" }, (t.inhalt.join(pfad === "verlaeufe" ? " → " : ", ") || "keine Werkzeuge auf der Tafel") + (t.mitgeliefert ? "" : ` · ${fmtDate(t.updated)}`)
+            + (t.von ? ` · von ${t.von}` : konto && t.geteilt ? " · für alle freigegeben" : "")),
         ),
         h("div", { class: "tpl-actions" },
           h("button", { class: "small primary", type: "button", title: titel, onclick: () => versuche(() => fn(t)) }, knopf),
-          t.mitgeliefert ? null : h("button", { class: "small ghost", type: "button", onclick: () => { umbenannt = t.id; zeige(); } }, "Umbenennen"),
+          konto && eigen(t) ? h("button", { class: "small ghost", type: "button",
+            title: t.geteilt ? "Nur noch du siehst den Eintrag" : "Alle Lehrkräfte können den Eintrag laden, ändern kannst nur du",
+            onclick: () => versuche(async () => {
+              await api(`/api/${pfad}/${t.id}/geteilt`, { method: "PUT", body: JSON.stringify({ an: !t.geteilt }) });
+              await hole();
+            }) }, t.geteilt ? "Freigabe beenden" : "Für alle freigeben") : null,
+          !eigen(t) ? null : h("button", { class: "small ghost", type: "button", onclick: () => { umbenannt = t.id; zeige(); } }, "Umbenennen"),
           h("button", { class: "small ghost", type: "button", title: "Als Datei herunterladen, z. B. für einen anderen Server",
             onclick: () => versuche(() => herunterladen(t)) }, "Datei"),
-          t.mitgeliefert ? null : sicherKnopf("Löschen", "Wirklich löschen?", () =>
+          !eigen(t) ? null : sicherKnopf("Löschen", "Wirklich löschen?", () =>
             versuche(() => api(`/api/${pfad}/${t.id}`, { method: "DELETE" })).then(() => hole().catch(melde))),
         ),
       );
     }
 
     function zeige() {
-      const eigene = eintraege.filter((t) => !t.mitgeliefert);
+      const eigene = eintraege.filter(eigen);
+      const fremde = eintraege.filter((t) => t.von);
       const mit = eintraege.filter((t) => t.mitgeliefert);
       liste.replaceChildren(
         h("li", { class: "tpl-gruppe" }, "Eigene"),
         ...(eigene.length ? eigene.map(zeile) : [h("li", { class: "muted small-text" }, leer)]),
+        ...(fremde.length ? [h("li", { class: "tpl-gruppe" }, "Von anderen freigegeben"), ...fremde.map(zeile)] : []),
         ...(mit.length ? [h("li", { class: "tpl-gruppe" }, "Mitgeliefert"), ...mit.map(zeile)] : []),
       );
     }
@@ -384,8 +397,10 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     if ($("stage").getBoundingClientRect().left + 360 < box.right - weg) wrap.style.paddingRight = `${Math.round(weg)}px`;
   }
 
-  const optionen = (list, vor = "") => [["Eigene", false], ["Mitgeliefert", true]].flatMap(([titel, mit]) => {
-    const teil = list.filter((t) => !!t.mitgeliefert === mit);
+  const optionen = (list, vor = "") => [
+    ["Eigene", eigen], ["Freigegeben", (t) => t.von], ["Mitgeliefert", (t) => t.mitgeliefert],
+  ].flatMap(([titel, passt]) => {
+    const teil = list.filter(passt);
     return teil.length ? [h("optgroup", { label: vor ? `${vor} (${titel.toLowerCase()})` : titel }, ...teil.map((t) => h("option", { value: vor ? `${vor === "Verläufe" ? "verlauf" : "vorlage"}:${t.id}` : String(t.id) }, t.name)))] : [];
   });
   function setzeOptionen(sel, ...kinder) {
@@ -414,6 +429,15 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
       if (fenster.flow.offen()) fenster.flow.lege();
       // „Laden“ heißt im Verlauf „Als Phase“ und umgekehrt.
       if (!!lief !== !!verlauf()) vorlagen.zeige();
+    },
+    /** Angemeldete Lehrkraft (null ohne Lehrer-Konten). */
+    setKonto(k) {
+      konto = k;
+      for (const el of document.querySelectorAll("[data-wer-sieht]")) {
+        el.textContent = k
+          ? "Was du speicherst, siehst nur du, bis du es für alle freigibst."
+          : "Alle Lehrkräfte mit der PIN sehen, was hier gespeichert ist.";
+      }
     },
     close() {
       for (const f of Object.values(fenster)) f.zu();

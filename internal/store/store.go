@@ -1,7 +1,8 @@
 // Package store kapselt die lokale SQLite-Datenbank.
 //
 // Bewusst wird hier wenig gespeichert: Einstellungen wie der PIN-Hash der
-// Lehrkraft, Unterrichtsvorlagen und -verläufe. Schülerdaten landen nicht in der Datenbank, solange
+// Lehrkraft, Konten (Name oder Kürzel und PIN-Hash), Unterrichtsvorlagen und
+// -verläufe. Schülerdaten landen nicht in der Datenbank, solange
 // eine Lehrkraft das nicht ausdrücklich will (z. B. später für Sitzpläne).
 package store
 
@@ -47,6 +48,43 @@ var migrations = []string{
 		data    TEXT NOT NULL,
 		updated INTEGER NOT NULL
 	)`,
+	// Konten der Lehrkräfte (siehe konten.go). Vorlagen und Verläufe bekommen
+	// einen Besitzer (0 = gemeinsame PIN, noch keine Konten) und lassen sich
+	// für alle freigeben; Namen sind nur noch je Besitzer eindeutig.
+	`CREATE TABLE konten (
+		id         INTEGER PRIMARY KEY AUTOINCREMENT,
+		name       TEXT NOT NULL,
+		schluessel TEXT NOT NULL UNIQUE,
+		pin        TEXT NOT NULL DEFAULT '',
+		verwaltung INTEGER NOT NULL DEFAULT 0,
+		startpin   INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE neu (
+		id       INTEGER PRIMARY KEY AUTOINCREMENT,
+		besitzer INTEGER NOT NULL DEFAULT 0,
+		geteilt  INTEGER NOT NULL DEFAULT 0,
+		name     TEXT NOT NULL COLLATE NOCASE,
+		tools    TEXT NOT NULL DEFAULT '[]',
+		data     TEXT NOT NULL,
+		updated  INTEGER NOT NULL,
+		UNIQUE (besitzer, name)
+	);
+	INSERT INTO neu(id, name, tools, data, updated) SELECT id, name, tools, data, updated FROM vorlagen;
+	DROP TABLE vorlagen;
+	ALTER TABLE neu RENAME TO vorlagen;
+	CREATE TABLE neu (
+		id       INTEGER PRIMARY KEY AUTOINCREMENT,
+		besitzer INTEGER NOT NULL DEFAULT 0,
+		geteilt  INTEGER NOT NULL DEFAULT 0,
+		name     TEXT NOT NULL COLLATE NOCASE,
+		phasen   TEXT NOT NULL DEFAULT '[]',
+		data     TEXT NOT NULL,
+		updated  INTEGER NOT NULL,
+		UNIQUE (besitzer, name)
+	);
+	INSERT INTO neu(id, name, phasen, data, updated) SELECT id, name, phasen, data, updated FROM verlaeufe;
+	DROP TABLE verlaeufe;
+	ALTER TABLE neu RENAME TO verlaeufe;`,
 }
 
 // Open öffnet (oder erstellt) die Datenbank unter path. Nur der Benutzer,

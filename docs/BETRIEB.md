@@ -1,6 +1,6 @@
 # Betrieb für die Schul-IT
 
-Die DigiLernbühne ist eine einzige Programmdatei. Sie braucht keine Installation, keine Laufzeitumgebung und kein Internet. Was sie dauerhaft speichert (PIN-Hash, Einstellungen, Unterrichtsvorlagen und Unterrichtsverläufe), liegt in einem Datenordner, standardmäßig `daten` neben dem Ort, an dem das Programm gestartet wird.
+Die DigiLernbühne ist eine einzige Programmdatei. Sie braucht keine Installation, keine Laufzeitumgebung und kein Internet. Was sie dauerhaft speichert (PIN-Hash, Lehrer-Konten, Einstellungen, Unterrichtsvorlagen und Unterrichtsverläufe), liegt in einem Datenordner, standardmäßig `daten` neben dem Ort, an dem das Programm gestartet wird.
 
 ## Netzwerk
 
@@ -112,11 +112,26 @@ sha256sum -c SHA256SUMS.txt --ignore-missing
 
 ## Sichern
 
-Zu sichern ist nur der Datenordner. Er enthält die PIN als bcrypt-Hash, Einstellungen, Unterrichtsvorlagen und Unterrichtsverläufe, aber keine Schülerdaten.
+Zu sichern ist nur der Datenordner. Er enthält die PIN als bcrypt-Hash, Lehrer-Konten (Name oder Kürzel und PIN-Hash), Einstellungen, Unterrichtsvorlagen und Unterrichtsverläufe, aber keine Schülerdaten.
 
 Unter Linux und macOS darf nur der Benutzer die Datenbank lesen, unter dem der Server läuft. Die Sicherung muss deshalb unter diesem Benutzer oder als Administrator laufen. Einen neuen Datenordner legt das Programm ebenfalls geschützt an, die Rechte eines vorhandenen Ordners ändert es nicht. Unter Windows gelten die Rechte des Ordners: Er sollte dort liegen, wo andere Benutzer des Rechners keinen Zugriff haben.
 
+## Lehrer-Konten
+
+Nach der Installation und nach dem Aktualisieren nutzen alle Lehrkräfte eine gemeinsame PIN. Wer eigene Konten möchte, wählt „Lehrer-Konten“ im Menü „Mehr“ der Seite „Neue Tafel“ oder bei einer geöffneten Tafel im Menü „Tafel“.
+
+- **Einrichten:** Das erste Konto wird die Verwaltung und bekommt eine neue PIN. Die gemeinsame PIN gilt danach nicht mehr, alle anderen werden abgemeldet. Zurück zur gemeinsamen PIN geht es nicht, also vorher den Datenordner sichern, wenn es nur ein Versuch sein soll.
+- **Konten anlegen:** Die Verwaltung gibt nur einen Namen oder ein Kürzel ein und reicht die angezeigte Start-PIN weiter. Die Lehrkraft ersetzt sie beim ersten Anmelden durch eine eigene.
+- **PIN vergessen:** Die Verwaltung vergibt unter „Lehrer-Konten“ eine neue Start-PIN. Hat die Verwaltung ihre eigene PIN vergessen, helfen die Befehle unter [PIN verwalten](#pin-verwalten).
+- **Tafeln** sieht und steuert nur, wer sie angelegt hat, auch die Verwaltung sieht keine fremden.
+- **Vorlagen und Verläufe** sind privat, bis die Lehrkraft sie für alle freigibt. Vorhandene bleiben beim Einrichten freigegeben und gehören der Verwaltung.
+- **Konto löschen:** Laufende Tafeln des Kontos enden, private Vorlagen und Verläufe werden gelöscht, freigegebene übernimmt die Verwaltung.
+
+Die Verbindung ist nicht verschlüsselt. Konten schützen vor neugierigen Blicken, nicht vor jemandem, der das Netz abhört. Lehrkräfte sollten deshalb keine PIN nehmen, die sie auch woanders benutzen.
+
 ## PIN verwalten
+
+Die Befehle setzen die gemeinsame PIN oder, sobald [Lehrer-Konten](#lehrer-konten) eingerichtet sind, die PIN des Verwaltungskontos.
 
 PIN vergessen? Auf dem Rechner, auf dem der Server läuft, mit demselben Datenordner eine neue PIN setzen:
 
@@ -130,10 +145,9 @@ digilernbuehne -daten <Datenordner> -pin-status     # ist schon eine PIN gesetzt
 Die Befehle dürfen laufen, **während der Server läuft**. Ein Neustart ist nicht nötig:
 
 - Die neue PIN gilt sofort für jede neue Anmeldung, die alte PIN wird abgelehnt.
-- Alle bisherigen Anmeldungen der Lehrkraft verfallen. Wer angemeldet war, muss die neue PIN eingeben, sobald die Seite neu lädt oder die Verbindung neu aufbaut.
-- Eine bereits offene Lehrkraft-Seite mit stehender Verbindung bleibt bis dahin verbunden. Wer das ausschließen will (z. B. weil die alte PIN bekannt geworden ist), startet den Server einmal neu.
+- Alle bisherigen Anmeldungen mit der alten PIN verfallen. Offene Lehrkraft-Seiten trennt der Server innerhalb einer Minute, die Tafeln laufen weiter.
 
-Die PIN lässt sich bewusst **nicht über das Netz** zurücksetzen, sondern nur von jemandem, der auf dem Server-Rechner Zugriff auf den Datenordner hat.
+Diese PIN lässt sich bewusst **nicht über das Netz** zurücksetzen, sondern nur von jemandem, der auf dem Server-Rechner Zugriff auf den Datenordner hat.
 
 ### Für Programme (z. B. eine App-Verwaltung)
 
@@ -144,6 +158,8 @@ Mit `-json` schreibt jeder PIN-Befehl genau eine JSON-Zeile auf stdout:
 | `-neue-pin` | `{"ok":true,"action":"new","pin":"042137"}` |
 | `-pin` / `-pin-stdin` | `{"ok":true,"action":"set"}` |
 | `-pin-status` | `{"ok":true,"action":"status","pin_set":true}` |
+
+Sind Lehrer-Konten eingerichtet, steht zusätzlich der Name des Verwaltungskontos in der Antwort, z. B. `"account":"Eule"`.
 
 Bei einem Fehler: `{"ok":false,"error":"<Text>","error_code":"<Code>"}`.
 

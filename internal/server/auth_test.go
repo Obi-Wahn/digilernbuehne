@@ -22,7 +22,7 @@ func TestPINChangeFromOtherProcess(t *testing.T) {
 	if err := server.SetPIN("1111"); err != nil {
 		t.Fatal(err)
 	}
-	tok, err := server.Login("192.0.2.1", "1111")
+	tok, err := server.Login("192.0.2.1", "", "1111")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,10 +42,10 @@ func TestPINChangeFromOtherProcess(t *testing.T) {
 	if server.Valid(tok) {
 		t.Error("altes Token gilt nach PIN-Wechsel noch")
 	}
-	if _, err := server.Login("192.0.2.1", "1111"); !errors.Is(err, ErrWrongPIN) {
+	if _, err := server.Login("192.0.2.1", "", "1111"); !errors.Is(err, ErrWrongPIN) {
 		t.Errorf("alte PIN: erwartet ErrWrongPIN, bekommen %v", err)
 	}
-	tok2, err := server.Login("192.0.2.1", "2222")
+	tok2, err := server.Login("192.0.2.1", "", "2222")
 	if err != nil {
 		t.Fatalf("neue PIN wird nicht angenommen: %v", err)
 	}

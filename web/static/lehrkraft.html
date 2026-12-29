@@ -13,9 +13,23 @@
   <section id="login" class="panel narrow" hidden>
     <div class="panel-head"><h1>Anmeldung Lehrkraft</h1><span data-farbschema-knopf></span></div>
     <form id="loginForm">
+      <label id="loginNameRow" hidden>Name oder Kürzel <input id="loginName" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
       <label>PIN <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
       <button class="primary" type="submit">Anmelden</button>
       <p id="loginError" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="startPin" class="panel narrow" hidden>
+    <div class="panel-head"><h1>Eigene PIN festlegen</h1><span data-farbschema-knopf></span></div>
+    <p class="muted">Du hast dich mit einer Start-PIN angemeldet. Wähle jetzt eine eigene PIN, die nur du kennst.
+      Nimm keine PIN, die du auch woanders benutzt.</p>
+    <form id="startPinForm">
+      <label>Neue PIN (mindestens 6 Zeichen) <input type="password" autocomplete="new-password" maxlength="64" required data-neue-pin></label>
+      <label>PIN wiederholen <input type="password" autocomplete="new-password" maxlength="64" required data-neue-pin></label>
+      <div class="row"><button class="primary" type="submit">Speichern und weiter</button>
+        <button id="logout3" class="ghost" type="button">Abmelden</button></div>
+      <p id="startPinFehler" class="error" role="alert"></p>
     </form>
   </section>
 
@@ -25,10 +39,12 @@
       <span class="spacer"></span>
       <span data-farbschema-knopf></span>
       <div class="menu-pop">
-        <button id="startMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="startMenu">Mehr ▾</button>
+        <button id="startMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="startMenu"><span id="startMenuName">Mehr</span> ▾</button>
         <div id="startMenu" class="menu-panel" role="menu" hidden>
+          <button type="button" role="menuitem" data-konto="verwalten" aria-controls="kontenPanel">Lehrer-Konten …</button>
           <button id="statusStart" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
           <hr>
+          <button type="button" role="menuitem" data-konto="pin" aria-controls="pinPanel" hidden>Meine PIN ändern …</button>
           <button id="logout1" type="button" role="menuitem">Abmelden</button>
         </div>
       </div>
@@ -96,13 +112,16 @@
       <div class="menu-pop">
         <button id="boardMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="boardMenu">Tafel ▾</button>
         <div id="boardMenu" class="menu-panel" role="menu" hidden>
+          <p class="menu-konto small-text muted" data-konto-name hidden></p>
           <button id="switchRoom" type="button" role="menuitem" title="Zurück zur Auswahl. Diese Tafel läuft weiter.">Andere Tafel öffnen</button>
           <button id="demoBtn" type="button" role="menuitem" title="Ausgefüllte Tafel mit erfundener Klasse. Diese Tafel läuft weiter.">Demo-Tafel starten</button>
-          <button id="schoolBtn" type="button" role="menuitem" aria-controls="schulePanel">Einstellungen der Schule …</button>
+          <button id="schoolBtn" type="button" data-nur-verwaltung role="menuitem" aria-controls="schulePanel">Einstellungen der Schule …</button>
+          <button type="button" role="menuitem" data-konto="verwalten" aria-controls="kontenPanel">Lehrer-Konten …</button>
           <button id="statusBtn" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
           <hr>
           <button id="endBoard" class="danger" type="button" role="menuitem">Tafel beenden</button>
           <hr>
+          <button type="button" role="menuitem" data-konto="pin" aria-controls="pinPanel" hidden>Meine PIN ändern …</button>
           <button id="logout2" type="button" role="menuitem">Abmelden</button>
         </div>
       </div>
@@ -245,8 +264,31 @@
     <p class="muted small-text">Ohne Angabe gelten http:// und Port 8000. Leer lassen und „Verbinden“ trennt die Zentrale.</p>
     <p id="schuleStatus" class="schule-status small-text" role="status"></p>
     <h3>Speicher und PIN</h3>
-    <p class="muted small-text">Speichergrenzen für Bilder und Dateien und die PIN der Lehrkraft werden beim Start des Servers festgelegt
-      (siehe Anleitung: <code>-speicher-tafel</code>, <code>-speicher-gesamt</code>, <code>-pin</code>).</p>
+    <p class="muted small-text">Speichergrenzen für Bilder und Dateien werden beim Start des Servers festgelegt, die gemeinsame PIN bzw.
+      die PIN der Verwaltung lässt sich dort zurücksetzen (siehe Anleitung: <code>-speicher-tafel</code>, <code>-speicher-gesamt</code>, <code>-pin</code>).
+      Konten für einzelne Lehrkräfte stehen im Menü unter „Lehrer-Konten“.</p>
+  </section>
+  <section id="kontenPanel" class="bg-panel konten-panel" role="dialog" aria-labelledby="kontenTitel" hidden>
+    <div class="panel-head">
+      <h2 id="kontenTitel">Lehrer-Konten</h2>
+      <button id="kontenClose" class="ghost icon-btn" type="button" aria-label="Schließen" title="Schließen (Esc)">✕</button>
+    </div>
+    <div id="kontenInhalt"></div>
+    <p id="kontenFehler" class="error small-text" role="alert"></p>
+  </section>
+  <section id="pinPanel" class="bg-panel" role="dialog" aria-labelledby="pinTitel" hidden>
+    <div class="panel-head">
+      <h2 id="pinTitel">Meine PIN ändern</h2>
+      <button id="pinClose" class="ghost icon-btn" type="button" aria-label="Schließen" title="Schließen (Esc)">✕</button>
+    </div>
+    <form id="pinForm" class="konten-form">
+      <label>Bisherige PIN <input id="pinAlt" name="alt" type="password" autocomplete="current-password" maxlength="64" required></label>
+      <label>Neue PIN (mindestens 6 Zeichen) <input type="password" autocomplete="new-password" maxlength="64" required data-neue-pin></label>
+      <label>PIN wiederholen <input type="password" autocomplete="new-password" maxlength="64" required data-neue-pin></label>
+      <button class="primary" type="submit">Speichern</button>
+    </form>
+    <p class="muted small-text">Auf anderen Geräten wirst du dabei abgemeldet.</p>
+    <p id="pinFehler" class="error small-text" role="alert"></p>
   </section>
   <section id="statusPanel" class="bg-panel status-panel" role="dialog" aria-labelledby="statusTitle" hidden>
     <div class="panel-head">
@@ -280,7 +322,7 @@
     </div>
     <p class="muted small-text tpl-note">Gespeichert werden Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und
       Einstellungen (z. B. Aufgabentext, Timer-Dauer, Fragen, Links, Whiteboard-Zeichnung). Nichts von Schülern, keine
-      hochgeladenen Bilder oder Dateien. Alle Lehrkräfte mit der PIN sehen die Vorlagen.</p>
+      hochgeladenen Bilder oder Dateien. <span data-wer-sieht></span></p>
     <p id="tplError" class="error small-text" role="alert"></p>
   </section>
   <section id="flowPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="flowTitle" hidden>
@@ -323,7 +365,7 @@
     </div>
     <p class="muted small-text tpl-note">Gespeichert wird der Aufbau jeder Phase wie bei einer Vorlage, nichts von Schülern und keine
       hochgeladenen Dateien. Was im Unterricht entsteht, liegt nur im Arbeitsspeicher und ist mit „Tafel beenden“ gelöscht.
-      Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen.</p>
+      Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen. <span data-wer-sieht></span></p>
     <p id="flowError" class="error small-text" role="alert"></p>
   </section>
   <p id="error" class="toast" role="alert" hidden></p>
