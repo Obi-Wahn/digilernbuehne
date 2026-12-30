@@ -78,6 +78,9 @@ type Room struct {
 	demo          bool // Demo-Tafel mit erfundener Klasse (internal/demo)
 	// owner ist das Konto der Lehrkraft, 0 ohne Konten (gemeinsame PIN).
 	owner int64
+	// klasse ist die Klasse aus der Schulapp-Zentrale, für die die Tafel läuft
+	// (leer = ohne Klasse). Kinder dieser Klasse kommen ohne Raumcode hinein.
+	klasseID, klasseName string
 }
 
 func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *Room {
@@ -703,6 +706,7 @@ type Summary struct {
 	BoardOnline  bool   `json:"boardOnline"`
 	Created      int64  `json:"created"`
 	Demo         bool   `json:"demo,omitempty"`
+	Klasse       string `json:"klasse,omitempty"` // Name der Klasse aus der Zentrale
 }
 
 func (r *Room) summary() Summary {
@@ -710,7 +714,47 @@ func (r *Room) summary() Summary {
 	defer r.mu.Unlock()
 	// Nur Anwesenheit zählen, ohne den Zustand der Werkzeuge zu berechnen.
 	students, board := r.presenceLocked()
-	return Summary{r.Code, len(students), board, r.created.UnixMilli(), r.demo}
+	return Summary{r.Code, len(students), board, r.created.UnixMilli(), r.demo, r.klasseName}
+}
+
+// Created liefert, wann die Tafel angelegt wurde.
+func (r *Room) Created() time.Time {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.created
+}
+
+// SetKlasse ordnet die Tafel einer Klasse aus der Schulapp-Zentrale zu.
+func (r *Room) SetKlasse(id, name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.klasseID, r.klasseName = id, name
+}
+
+// Klasse liefert die Klasse aus der Zentrale (leer = ohne Klasse).
+func (r *Room) Klasse() (id, name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.klasseID, r.klasseName
+}
+
+// ForKlasse liefert die laufenden Tafeln einer Klasse aus der Zentrale,
+// älteste zuerst.
+func (h *Hub) ForKlasse(id string) []*Room {
+	if id == "" {
+		return nil
+	}
+	var out []*Room
+	for _, r := range h.roomList() {
+		r.mu.Lock()
+		passt := r.klasseID == id && !r.ended && !r.demo
+		r.mu.Unlock()
+		if passt {
+			out = append(out, r)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].created.Before(out[j].created) })
+	return out
 }
 
 func (r *Room) idleSince() (time.Time, bool) {

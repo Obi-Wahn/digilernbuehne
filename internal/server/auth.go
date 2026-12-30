@@ -56,6 +56,11 @@ type session struct {
 	exp     time.Time
 	account int64 // 0 = gemeinsame PIN
 	pinHash string
+	// zentrale: angemeldet mit einem Einmal-Schlüssel der Schulapp-Zentrale.
+	// Dann zählt nicht die PIN, sondern nur, dass es das Konto noch gibt.
+	zentrale bool
+	// klassen sind die Klassen der Lehrkraft in der Zentrale.
+	klassen []Klasse
 }
 
 // Teacher ist eine angemeldete Lehrkraft. Ohne Konten sind alle Felder leer.
@@ -64,6 +69,10 @@ type Teacher struct {
 	Name     string
 	Admin    bool
 	StartPIN bool // muss zuerst eine eigene PIN festlegen
+	// NurZentrale: Das Konto kommt nur über die Schulapp-Zentrale, ohne PIN.
+	NurZentrale bool
+	// Zentrale: Diese Anmeldung kam über die Schulapp-Zentrale.
+	Zentrale bool
 }
 
 // NewAuth legt die Anmeldung an.
@@ -194,7 +203,8 @@ func (a *Auth) issue(account int64, hash string) string {
 func (a *Auth) current(account int64) (Teacher, string, error) {
 	if account != 0 {
 		acc, err := a.st.Account(account)
-		return Teacher{acc.ID, acc.Name, acc.Admin, acc.StartPIN}, acc.PINHash, err
+		return Teacher{ID: acc.ID, Name: acc.Name, Admin: acc.Admin || acc.ZentraleAdmin, StartPIN: acc.StartPIN,
+			NurZentrale: acc.NurZentrale()}, acc.PINHash, err
 	}
 	hash, err := a.st.Setting(pinSettingKey)
 	if err != nil {
@@ -235,7 +245,35 @@ func (a *Auth) check(s *session) (Teacher, bool) {
 	was := *s
 	a.mu.Unlock()
 	t, hash, err := a.current(was.account)
-	return t, err == nil && was.pinHash == hash
+	if was.zentrale {
+		// Gilt, solange das Konto noch mit der Zentrale verbunden ist.
+		t.Zentrale, t.StartPIN = true, false
+		acc, aerr := a.st.Account(was.account)
+		return t, err == nil && aerr == nil && acc.Zentrale != ""
+	}
+	return t, err == nil && was.pinHash == hash && !t.NurZentrale
+}
+
+// IssueZentrale meldet ein Konto an, das mit einem Einmal-Schlüssel der
+// Schulapp-Zentrale gekommen ist.
+func (a *Auth) IssueZentrale(account int64, klassen []Klasse) string {
+	tok := a.issue(account, "")
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.tokens[tok].zentrale = true
+	a.tokens[tok].klassen = klassen
+	return tok
+}
+
+// Klassen liefert die Klassen aus der Zentrale zu einer Anmeldung.
+func (a *Auth) Klassen(tok string) []Klasse {
+	_, s, ok := a.session(tok)
+	if !ok {
+		return nil
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]Klasse(nil), s.klassen...)
 }
 
 // Valid meldet, ob tok ein gültiges Token ist.
@@ -323,7 +361,7 @@ func (a *Auth) keep(tok string, account int64, hash string) {
 // die Start-PIN, mit der man sich gerade erst angemeldet hat.
 func (a *Auth) ChangePIN(ip, tok, oldPIN, pin string) error {
 	t, ok := a.Teacher(tok)
-	if !ok || t.ID == 0 {
+	if !ok || t.ID == 0 || t.NurZentrale {
 		return store.ErrNotFound
 	}
 	_, old, err := a.current(t.ID)

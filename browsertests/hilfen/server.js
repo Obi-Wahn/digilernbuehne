@@ -9,8 +9,11 @@ import { join } from "node:path";
 /** Erfundene PIN, gilt nur für die Tests. */
 export const PIN = "4711";
 
-/** Startet einen Server; stopp() beendet ihn und löscht seine Daten. */
-export async function starteServer() {
+/**
+ * Startet einen Server; stopp() beendet ihn und löscht seine Daten.
+ * umgebung: weitere Umgebungsvariablen, z. B. das Geheimnis der Schulapp-Zentrale.
+ */
+export async function starteServer({ umgebung = {} } = {}) {
   const daten = await mkdtemp(join(tmpdir(), "dlb-daten-"));
   const aufraeumen = () => rm(daten, { recursive: true, force: true });
   let prozess;
@@ -25,6 +28,7 @@ export async function starteServer() {
     execFileSync(process.env.DLB_PROGRAMM, ["-daten", daten, "-pin", PIN], { stdio: "pipe" });
     prozess = spawn(process.env.DLB_PROGRAMM, ["-daten", daten, "-addr", "127.0.0.1:0"], {
       stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ...umgebung },
     });
     const port = await gemeldeterPort(prozess);
     return {
