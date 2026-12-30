@@ -74,6 +74,13 @@ export const BG_MOTIF_GROUPS = [
     ["kreidetafel", "Kreidetafel"], ["schreibtisch", "Schreibtisch", true],
     ["entdecken", "Entdecken"], ["heft", "Rechenheft", true],
   ]],
+  ["Fächer", [
+    ["musik", "Musik", true], ["sport", "Sport"], ["kunst", "Kunst", true],
+  ]],
+  ["Orte und Natur", [
+    ["unterwasser", "Unterwasser"], ["wald", "Wald", true], ["berge", "Berge", true],
+    ["dschungel", "Dschungel"], ["stadt", "Stadt bei Nacht"],
+  ]],
   ["Jahreszeiten", [
     ["fruehling", "Frühling", true], ["sommer", "Sommer", true],
     ["herbst", "Herbst", true], ["winter", "Winter"],

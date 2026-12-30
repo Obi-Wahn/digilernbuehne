@@ -545,6 +545,14 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 [data-motiv="schreibtisch"] { background-color: #f4ead8; background-image: url("/hintergruende/schreibtisch.svg"); }
 [data-motiv="entdecken"] { background-color: #132a4a; background-image: url("/hintergruende/entdecken.svg"); }
 [data-motiv="heft"] { background-color: #fbfcfe; background-image: url("/hintergruende/heft.svg"); }
+[data-motiv="musik"] { background-color: #faece8; background-image: url("/hintergruende/musik.svg"); }
+[data-motiv="sport"] { background-color: #2f7d4b; background-image: url("/hintergruende/sport.svg"); }
+[data-motiv="kunst"] { background-color: #faf5ec; background-image: url("/hintergruende/kunst.svg"); }
+[data-motiv="unterwasser"] { background-color: #165f84; background-image: url("/hintergruende/unterwasser.svg"); }
+[data-motiv="wald"] { background-color: #e0f1d8; background-image: url("/hintergruende/wald.svg"); }
+[data-motiv="berge"] { background-color: #deebef; background-image: url("/hintergruende/berge.svg"); }
+[data-motiv="dschungel"] { background-color: #175340; background-image: url("/hintergruende/dschungel.svg"); }
+[data-motiv="stadt"] { background-color: #2a2f66; background-image: url("/hintergruende/stadt.svg"); }
 [data-motiv="fruehling"] { background-color: #e6f4ff; background-image: url("/hintergruende/fruehling.svg"); }
 [data-motiv="sommer"] { background-color: #cfeefe; background-image: url("/hintergruende/sommer.svg"); }
 [data-motiv="herbst"] { background-color: #fbecd6; background-image: url("/hintergruende/herbst.svg"); }
