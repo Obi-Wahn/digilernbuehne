@@ -7,6 +7,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/abstimmung.spec.js` | Hinweis auf Feedback: Frage eintragen, vorherige Eingabe zurückholen, abstimmen |
 | `tests/anmelden.spec.js` | PIN, Sperre nach Fehlversuchen, Abmelden, Neuladen |
 | `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
+| `tests/hintergrund.spec.js` | mitgelieferte Motive wählen, Tafel zeigt sie, Werkzeuge liegen davor |
 | `tests/konten.spec.js` | Lehrer-Konten einrichten, Start-PIN, eigene Tafeln, Vorlagen freigeben, PIN ändern und zurücksetzen, Konto löschen |
 | `tests/leeren.spec.js` | Tafel leeren und zurücknehmen, Inhalte bleiben |
 | `tests/platz.spec.js` | volle Tafel: Kacheln rücken für ein neues Werkzeug zusammen (Klick und Hineinziehen) und danach zurück; Doppelklick legt jedes Werkzeug auf die Tafel |

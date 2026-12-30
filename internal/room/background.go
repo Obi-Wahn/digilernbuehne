@@ -29,6 +29,10 @@ var BackgroundMotifs = []string{
 	"",
 	// Schule
 	"kreidetafel", "schreibtisch", "entdecken", "heft",
+	// Fächer
+	"musik", "sport", "kunst",
+	// Orte und Natur
+	"unterwasser", "wald", "berge", "dschungel", "stadt",
 	// Jahreszeiten
 	"fruehling", "sommer", "herbst", "winter",
 	// Feste
