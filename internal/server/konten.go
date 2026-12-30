@@ -100,6 +100,8 @@ type accountView struct {
 	Name     string `json:"name"`
 	Admin    bool   `json:"verwaltung"`
 	StartPIN bool   `json:"startPin"`
+	// Zentrale: Das Konto kommt nur über die Schulapp-Zentrale (ohne PIN).
+	Zentrale bool `json:"zentrale,omitempty"`
 }
 
 func (s *Server) accountRoutes() {
@@ -152,7 +154,11 @@ func (s *Server) handleAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	out := map[string]any{}
 	if t.ID != 0 {
-		out["konto"] = accountView(t)
+		out["konto"] = accountView{t.ID, t.Name, t.Admin, t.StartPIN, t.NurZentrale}
+	}
+	if t.Zentrale {
+		out["zentrale"] = true
+		out["klassen"] = s.auth.Klassen(bearer(r))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -209,7 +215,7 @@ func (s *Server) handleSetupAccounts(w http.ResponseWriter, r *http.Request) {
 }
 
 func viewAccount(a store.Account) accountView {
-	return accountView{a.ID, a.Name, a.Admin, a.StartPIN}
+	return accountView{a.ID, a.Name, a.Admin, a.StartPIN, a.NurZentrale()}
 }
 
 func (s *Server) handleAccounts(w http.ResponseWriter, r *http.Request) {
@@ -270,6 +276,10 @@ func (s *Server) accountID(w http.ResponseWriter, r *http.Request, others bool) 
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if others && id == t.ID {
 		writeError(w, http.StatusConflict, "das geht nicht mit dem Verwaltungskonto")
+		return 0, false
+	}
+	if acc, err := s.auth.st.Account(id); err == nil && acc.NurZentrale() {
+		writeError(w, http.StatusConflict, "dieses Konto kommt aus der Schulapp-Zentrale und wird dort verwaltet")
 		return 0, false
 	}
 	return id, true

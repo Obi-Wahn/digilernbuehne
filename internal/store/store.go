@@ -85,6 +85,12 @@ var migrations = []string{
 	INSERT INTO neu(id, name, phasen, data, updated) SELECT id, name, phasen, data, updated FROM verlaeufe;
 	DROP TABLE verlaeufe;
 	ALTER TABLE neu RENAME TO verlaeufe;`,
+	// Konten aus der Schulapp-Zentrale (siehe zentrale.go): zentrale ist die
+	// Kennung des Kontos dort, zentrale_admin seine Rolle Admin. Solche Konten
+	// haben keine eigene PIN.
+	`ALTER TABLE konten ADD COLUMN zentrale TEXT;
+	ALTER TABLE konten ADD COLUMN zentrale_admin INTEGER NOT NULL DEFAULT 0;
+	CREATE UNIQUE INDEX konten_zentrale ON konten(zentrale) WHERE zentrale IS NOT NULL;`,
 }
 
 // Open öffnet (oder erstellt) die Datenbank unter path. Nur der Benutzer,

@@ -138,7 +138,8 @@ async function loadRooms() {
       ? rooms.map((r) =>
           h("li", {},
             h("button", { class: "card link", onclick: () => openRoom(r.code) },
-              h("strong", {}, formatCode(r.code), r.demo ? h("span", { class: "pill demo" }, "Demo") : null),
+              h("strong", {}, formatCode(r.code), r.demo ? h("span", { class: "pill demo" }, "Demo") : null,
+                r.klasse ? h("span", { class: "pill" }, r.klasse) : null),
               h("span", {}, `${r.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden"} · ${r.studentCount} Schüler`),
             ),
           ),
@@ -188,6 +189,7 @@ function sendToDisplay(display, room) {
 // start sagt, womit sie beginnt.
 async function newBoard(display, start = vorlagen.startWahl()) {
   $("roomsError").textContent = "";
+  if (!start.demo && !$("startKlasseRow").hidden && $("startKlasse").value) start = { ...start, klasse: $("startKlasse").value };
   try {
     const { code, hinweise } = await api("/api/rooms", { method: "POST", body: JSON.stringify(start) });
     if (hinweise?.length) alertToast(`Tafel angelegt, aber: ${hinweise.join("; ")}`);
@@ -1203,15 +1205,43 @@ function alertToast(msg, knopf) {
 }
 
 // ---- Start ----
+// Klassen aus der Schulapp-Zentrale: Kinder dieser Klasse kommen ohne Raumcode
+// in die Tafel. Bei einer Klasse ist sie vorausgewählt.
+function zeigeKlassen() {
+  const klassen = konten.klassen();
+  const sel = $("startKlasse");
+  const vorher = sel.value;
+  sel.replaceChildren(h("option", { value: "" }, "ohne Klasse"), ...klassen.map((k) => h("option", { value: k.id }, k.name)));
+  sel.value = klassen.some((k) => k.id === vorher) ? vorher : klassen.length === 1 ? klassen[0].id : "";
+  $("startKlasseRow").hidden = !klassen.length;
+}
+
 function showRooms() {
   setStartMenu(false);
+  zeigeKlassen();
   show("rooms");
   loadRooms().catch(() => {});
   loadDisplays().catch(() => {});
   vorlagen.loadStart().catch(() => {});
 }
 
+// Aus der Schulapp-Zentrale: /lehrkraft#zentrale=<Einmal-Schlüssel>. Der
+// Schlüssel verschwindet sofort aus der Adresse und gilt nur einmal.
+async function zentraleAnmelden() {
+  const m = location.hash.match(/zentrale=([^&]+)/);
+  if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const { token } = await api("/api/zentrale/anmelden", { method: "POST", body: JSON.stringify({ key: decodeURIComponent(m[1]) }) });
+    sessionStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.removeItem(ROOM_KEY);
+  } catch (err) {
+    $("loginError").textContent = `${err.message} Oder hier mit der PIN anmelden.`;
+  }
+}
+
 async function start() {
+  await zentraleAnmelden();
   if (!sessionStorage.getItem(TOKEN_KEY)) return show("login");
   try {
     if ((await konten.lade())?.startPin) return show("startPin");

@@ -36,6 +36,7 @@ type hello struct {
 	Room     string     `json:"room"`
 	Token    string     `json:"token,omitempty"`    // Lehrkraft
 	Name     string     `json:"name,omitempty"`     // Schüler
+	Kind     string     `json:"kind,omitempty"`     // Schüler: Anmeldung über die Zentrale
 	ClientID string     `json:"clientId,omitempty"` // zum Wiederverbinden
 	Display  string     `json:"display,omitempty"`  // Tafel: bisheriger Anzeigecode
 }
@@ -168,6 +169,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var rm *room.Room
+	var kindTok string
 	var teacher Teacher
 	var sess *session
 	switch h.Role {
@@ -191,6 +193,19 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		actor.Name = cleanName(h.Name)
+		if kname, klasse, ok := s.zentrale.kind(h.Kind, time.Now()); ok {
+			if rm, _ = s.hub.Get(h.Room); rm != nil {
+				if id, _ := rm.Klasse(); id == klasse.ID {
+					// Kind aus der Zentrale in der Tafel seiner Klasse: Name aus der Zentrale.
+					if kname != "" {
+						actor.Name = kname
+					}
+					kindTok = h.Kind
+				} else {
+					rm = nil // andere Tafel: wie ein Gast mit Raumcode
+				}
+			}
+		}
 		if actor.Name == "" {
 			closeWithError(ctx, conn, "Bitte gib einen Namen oder ein Kürzel ein")
 			return
@@ -223,6 +238,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if sess != nil {
 		s.live.add(c, sess)
 		defer s.live.remove(c)
+	}
+	if kindTok != "" {
+		s.zentrale.verbunden(kindTok, c, true)
+		defer s.zentrale.verbunden(kindTok, c, false)
 	}
 	ctx, cancelConn := context.WithCancel(ctx)
 	defer cancelConn()

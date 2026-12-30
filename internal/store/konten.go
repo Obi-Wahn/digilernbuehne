@@ -43,7 +43,14 @@ type Account struct {
 	Admin    bool
 	StartPIN bool   // die PIN ist vorläufig und muss ersetzt werden
 	PINHash  string // bcrypt
+	// Zentrale ist die Kennung des Kontos in der Schulapp-Zentrale, sonst leer.
+	Zentrale string
+	// ZentraleAdmin: Das Konto hat in der Zentrale die Rolle Admin.
+	ZentraleAdmin bool
 }
+
+// NurZentrale meldet ein Konto, das nur über die Zentrale ankommt (ohne PIN).
+func (a Account) NurZentrale() bool { return a.Zentrale != "" && !a.Admin }
 
 // CleanAccountName prüft einen Kontonamen und fasst Leerraum zusammen.
 func CleanAccountName(name string) (string, error) {
@@ -69,22 +76,29 @@ func AccountKey(name string) string {
 }
 
 const accountColumns = `SELECT id, name, verwaltung, startpin,
-	CASE WHEN verwaltung THEN COALESCE((SELECT value FROM settings WHERE key = '` + AdminPINKey + `'), '') ELSE pin END
+	CASE WHEN verwaltung THEN COALESCE((SELECT value FROM settings WHERE key = '` + AdminPINKey + `'), '') ELSE pin END,
+	COALESCE(zentrale, ''), zentrale_admin
 	FROM konten `
+
+// pinKonten sind die Konten, die sich mit PIN anmelden: alle außer denen, die
+// nur über die Zentrale ankommen.
+const pinKonten = `(zentrale IS NULL OR verwaltung = 1)`
 
 func scanAccount(row interface{ Scan(...any) error }) (Account, error) {
 	var a Account
-	err := row.Scan(&a.ID, &a.Name, &a.Admin, &a.StartPIN, &a.PINHash)
+	err := row.Scan(&a.ID, &a.Name, &a.Admin, &a.StartPIN, &a.PINHash, &a.Zentrale, &a.ZentraleAdmin)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrNotFound
 	}
 	return a, err
 }
 
-// HasAccounts meldet, ob Konten eingerichtet sind.
+// HasAccounts meldet, ob Lehrer-Konten mit PIN eingerichtet sind. Konten, die
+// nur über die Schulapp-Zentrale ankommen, zählen nicht: Mit ihnen gilt die
+// gemeinsame PIN weiter.
 func (s *Store) HasAccounts() (bool, error) {
 	var ok bool
-	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM konten)`).Scan(&ok)
+	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM konten WHERE ` + pinKonten + `)`).Scan(&ok)
 	return ok, err
 }
 
@@ -95,7 +109,7 @@ func (s *Store) Account(id int64) (Account, error) {
 
 // AccountByName sucht ein Konto nach seinem Namen.
 func (s *Store) AccountByName(name string) (Account, error) {
-	return scanAccount(s.db.QueryRow(accountColumns+`WHERE schluessel = ?`, AccountKey(name)))
+	return scanAccount(s.db.QueryRow(accountColumns+`WHERE schluessel = ? AND `+pinKonten, AccountKey(name)))
 }
 
 // AdminAccount liefert das Verwaltungskonto.
@@ -144,7 +158,7 @@ func (s *Store) SetupAccounts(name, pinHash string) (Account, error) {
 	a := Account{Name: name, Admin: true, PINHash: pinHash}
 	err = s.inTx(func(tx *sql.Tx) error {
 		var n int
-		if err := tx.QueryRow(`SELECT COUNT(*) FROM konten`).Scan(&n); err != nil {
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM konten WHERE ` + pinKonten).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {

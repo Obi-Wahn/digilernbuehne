@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -140,7 +141,14 @@ func run(addr, dataDir, publicURL string, sp speicher, gr grenzen) error {
 	hub.SetStorageLimits(sp.tafel<<20, sp.gesamt<<20)
 	hub.SetLimits(gr.schueler, gr.tafeln)
 	apps.OnChange(func() { hub.RefreshTool(schulapps.ID) })
-	srv := server.New(server.Config{PublicURL: publicURL, MaxConns: gr.verbindungen, Version: version, Apps: apps}, hub, auth, web.Static())
+	// Läuft die DigiLernbühne über die Schulapp-Zentrale, gibt die ihr ein
+	// Geheimnis für die Einmal-Schlüssel mit. Ohne bleibt alles wie immer.
+	zentraleGeheimnis := os.Getenv(server.ZentraleUmgebung)
+	srv := server.New(server.Config{PublicURL: publicURL, MaxConns: gr.verbindungen, Version: version, Apps: apps,
+		ZentraleSchluessel: zentraleGeheimnis}, hub, auth, web.Static())
+	if len(strings.TrimSpace(zentraleGeheimnis)) >= 32 {
+		log.Printf("Anmeldung über die Schulapp-Zentrale ist an.")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

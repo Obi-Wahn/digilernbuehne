@@ -14,6 +14,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
 | `tests/verbindung.spec.js` | Netzausfall bei Schülern, Tafel und Lehrkraft |
 | `tests/verlauf.spec.js` | Unterrichtsverlauf: Phasen wechseln, Stand behalten, Vorschau, speichern, löschen und zurücknehmen; Vorlage laden und zurückholen |
+| `tests/zentrale.spec.js` | Anmeldung über die Schulapp-Zentrale: Lehrkraft ohne PIN, Kind direkt in der Tafel seiner Klasse, Gast mit Raumcode, Alle abmelden; ungültiger Schlüssel |
 
 Jeder Test schlägt außerdem fehl, wenn auf einer Seite ein JavaScript-Fehler auftritt oder eine Seite etwas aus dem Internet laden will.
 

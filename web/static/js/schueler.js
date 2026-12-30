@@ -1,9 +1,12 @@
 // Schüler-Ansicht: Beitritt mit Raumcode und frei gewähltem Namen, ohne Konto.
+// Über die Schulapp-Zentrale angemeldete Kinder kommen mit ihrem Namen aus der
+// Zentrale direkt in die Tafel ihrer Klasse (siehe unten, „Zentrale“).
 import { connect, formatCode, h, normalizeCode, serverNow, tabClientId, ToolHost } from "/js/client.js";
 import { applyBackground, applyTileColor, applyTileScheme, placeSlot } from "/js/buehne.js";
 import "/js/farbschema.js";
 
 const JOIN_KEY = "dlb-schueler";
+const KIND_KEY = "dlb-kind"; // Anmeldung über die Zentrale: { token, name, klasse }
 const $ = (id) => document.getElementById(id);
 const stage = $("stage"); // Bühne wie auf der Tafel, bleibt beim Leeren erhalten
 
@@ -19,7 +22,9 @@ wide.addEventListener("change", () => last && arrange(last));
 
 function show(section) {
   $("join").hidden = section !== "join";
+  $("klasse").hidden = section !== "klasse";
   $("room").hidden = section !== "room";
+  if (section !== "klasse") clearTimeout(warteTimer);
 }
 
 const params = new URLSearchParams(location.search);
@@ -35,6 +40,7 @@ $("joinForm").addEventListener("submit", (e) => {
 
 $("leave").addEventListener("click", () => {
   sessionStorage.removeItem(JOIN_KEY);
+  sessionStorage.removeItem(KIND_KEY);
   conn?.close();
   conn = null;
   show("join");
@@ -68,7 +74,7 @@ function enter(join) {
   $("you").textContent = join.name;
   $("roomCode").textContent = formatCode(join.room);
   conn = connect(
-    () => ({ role: "schueler", room: join.room, name: join.name, clientId: tabClientId("dlb-schueler-id") }),
+    () => ({ role: "schueler", room: join.room, name: join.name, kind: join.kind || "", clientId: tabClientId("dlb-schueler-id") }),
     {
       onState(st) {
         if (st.room.you?.name) $("you").textContent = st.room.you.name;
@@ -82,6 +88,9 @@ function enter(join) {
       onError(msg, fatal) {
         if (fatal) {
           sessionStorage.removeItem(JOIN_KEY);
+          conn?.close();
+          conn = null;
+          if (kind()) return warten(msg); // z. B. Tafel beendet: auf die nächste warten
           show("join");
           $("joinError").textContent = msg;
           return;
@@ -204,6 +213,91 @@ function tick() {
 }
 setInterval(tick, 1000);
 
+// ---- Zentrale ----
+let warteTimer = 0;
+
+function kind() {
+  try {
+    return JSON.parse(sessionStorage.getItem(KIND_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function zumRaumcode(meldung = "") {
+  sessionStorage.removeItem(KIND_KEY);
+  show("join");
+  $("joinError").textContent = meldung;
+}
+$("mitCode").addEventListener("click", () => zumRaumcode());
+
+/** Betritt eine Tafel der eigenen Klasse. */
+function betreten(code) {
+  const k = kind();
+  const name = k.name || $("klasseName").value.trim();
+  if (!name) {
+    $("klasseFehler").textContent = "Bitte gib zuerst deinen Namen oder ein Kürzel ein.";
+    $("klasseName").focus();
+    return;
+  }
+  const join = { room: code, name, kind: k.token };
+  sessionStorage.setItem(JOIN_KEY, JSON.stringify(join));
+  enter(join);
+}
+
+/** Zeigt die laufenden Tafeln der Klasse oder wartet, bis eine startet. */
+async function warten(meldung = "") {
+  const k = kind();
+  show("klasse");
+  $("klasseHallo").textContent = k.name ? `Hallo ${k.name}!` : `Klasse ${k.klasse.name}`;
+  $("klasseNameRow").hidden = !!k.name;
+  $("klasseFehler").textContent = meldung;
+  let tafeln;
+  try {
+    const res = await fetch("/api/zentrale/tafeln", { headers: { Authorization: `Bearer ${k.token}` } });
+    if (res.status === 401) return zumRaumcode("Du bist abgemeldet. Öffne die DigiLernbühne noch einmal in der Schulapp-Zentrale.");
+    ({ tafeln } = await res.json());
+  } catch {
+    tafeln = null; // Netz weg: gleich noch einmal
+  }
+  if (tafeln?.length === 1 && !meldung && (k.name || $("klasseName").value.trim())) return betreten(tafeln[0].code);
+  const zeit = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit" });
+  $("klasseText").textContent = !tafeln?.length
+    ? `Warte auf die Tafel der Klasse ${k.klasse.name} …`
+    : tafeln.length === 1 ? "Die Tafel deiner Klasse läuft." : "Welche Tafel?";
+  $("klasseTafeln").replaceChildren(...(tafeln || []).map((t) =>
+    h("li", {}, h("button", { class: "card link", type: "button", onclick: () => betreten(t.code) },
+      h("strong", {}, t.lehrkraft || "Tafel"), h("span", {}, `seit ${zeit.format(new Date(t.created))} Uhr`)))));
+  clearTimeout(warteTimer);
+  warteTimer = setTimeout(() => warten(), tafeln?.length ? 10000 : 3000);
+}
+
+/** /schueler#zentrale=<Einmal-Schlüssel>: aus der Kachel der Zentrale. */
+async function zentraleAnmelden() {
+  const m = location.hash.match(/zentrale=([^&]+)/);
+  if (!m) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const res = await fetch("/api/zentrale/schueler", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: decodeURIComponent(m[1]) }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || "Fehler");
+    sessionStorage.removeItem(JOIN_KEY);
+    sessionStorage.setItem(KIND_KEY, JSON.stringify({ token: body.token, name: body.name, klasse: body.klasse }));
+    return true;
+  } catch (err) {
+    zumRaumcode(err.message);
+    return null;
+  }
+}
+
 const saved = sessionStorage.getItem(JOIN_KEY);
-if (saved) enter(JSON.parse(saved));
+const ausZentrale = await zentraleAnmelden();
+if (ausZentrale) warten();
+else if (ausZentrale === null) {
+  // Schlüssel ungültig: Beitritt mit Raumcode ist schon zu sehen.
+} else if (saved) enter(JSON.parse(saved));
+else if (kind()) warten();
 else show("join");

@@ -37,6 +37,9 @@ type Config struct {
 	Version string
 	// Apps ist die Verbindung zur Zentrale (nil = keine).
 	Apps *schulapps.Quelle
+	// ZentraleSchluessel ist das Geheimnis für die Einmal-Schlüssel der
+	// Schulapp-Zentrale (leer = Anmeldung über die Zentrale aus).
+	ZentraleSchluessel string
 }
 
 // Server ist der HTTP-Server der DigiLernbühne.
@@ -52,6 +55,7 @@ type Server struct {
 	conns     *connLimiter
 	started   time.Time
 	live      liveTeachers
+	zentrale  *zentrale
 }
 
 // Fehlversuchs-Bremse für Raumcodes: Nach roomMaxFails falschen Codes
@@ -100,7 +104,7 @@ func New(cfg Config, hub *room.Hub, auth *Auth, static fs.FS) *Server {
 	s := &Server{cfg: cfg, hub: hub, displays: newDisplays(), auth: auth, static: static, mux: http.NewServeMux(),
 		roomFails: newLimiter(roomMaxFails, roomFailWindow, roomLock, maxTrackedIPs),
 		conns:     newConnLimiter(cfg.MaxConns),
-		started:   time.Now()}
+		started:   time.Now(), zentrale: newZentrale(cfg.ZentraleSchluessel)}
 	s.routes()
 	return s
 }
@@ -152,6 +156,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
 	s.collectionRoutes()
 	s.accountRoutes()
+	s.zentraleRoutes()
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
 	s.mux.HandleFunc("GET /api/status", s.handleStatus)
@@ -285,9 +290,10 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p struct {
-		Vorlage int64 `json:"vorlage"`
-		Verlauf int64 `json:"verlauf"`
-		Demo    bool  `json:"demo"`
+		Vorlage int64  `json:"vorlage"`
+		Verlauf int64  `json:"verlauf"`
+		Demo    bool   `json:"demo"`
+		Klasse  string `json:"klasse"` // Klasse aus der Zentrale
 	}
 	if body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024)); err != nil || (len(body) > 0 && json.Unmarshal(body, &p) != nil) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
@@ -314,6 +320,11 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rm.SetOwner(t.ID)
+	if p.Klasse != "" && !p.Demo {
+		if k, ok := s.klasseFuerTafel(bearer(r), p.Klasse); ok {
+			rm.SetKlasse(k.ID, k.Name)
+		}
+	}
 	out := map[string]any{
 		"code":     rm.Code,
 		"boardUrl": s.boardURL(r, rm.Code),

@@ -25,6 +25,8 @@ function pinFeld(text, attrs = {}) {
  */
 export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
   let ich = null;
+  let klassen = [];
+  let ausZentrale = false;
   let liste = [];
   let startPin = null; // { name, pin } nach dem Anlegen oder Zurücksetzen
   let offen = 0; // Konto, dessen Zeile gerade umbenannt oder bestätigt wird
@@ -41,9 +43,11 @@ export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
       el.hidden = !ich;
       el.textContent = ich ? `Angemeldet als ${ich.name}` : "";
     }
-    for (const el of alle('[data-konto="pin"]')) el.hidden = !ich;
+    // Konten aus der Schulapp-Zentrale haben keine PIN.
+    for (const el of alle('[data-konto="pin"]')) el.hidden = !ich || !!ich.zentrale;
     // Ohne Konten führt derselbe Knopf zum Einrichten.
-    for (const el of alle('[data-konto="verwalten"]')) el.hidden = !!ich && !ich.verwaltung;
+    // Über die Zentrale angemeldet: Konten verwaltet die Zentrale.
+    for (const el of alle('[data-konto="verwalten"]')) el.hidden = ausZentrale || (!!ich && !ich.verwaltung);
     for (const el of alle("[data-nur-verwaltung]")) el.hidden = !!ich && !ich.verwaltung;
     geaendert(ich);
   }
@@ -163,8 +167,11 @@ export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
     return h("li", { class: "tpl-item" },
       h("div", { class: "tpl-info" },
         h("strong", {}, k.name),
-        k.verwaltung || k.startPin ? h("span", { class: "small-text muted" }, k.verwaltung ? "Verwaltung" : "hat noch die Start-PIN") : null),
-      h("div", { class: "tpl-actions" },
+        k.verwaltung || k.startPin || k.zentrale
+          ? h("span", { class: "small-text muted" },
+            k.zentrale ? "aus der Schulapp-Zentrale" : k.verwaltung ? "Verwaltung" : "hat noch die Start-PIN")
+          : null),
+      k.zentrale ? null : h("div", { class: "tpl-actions" },
         h("button", { class: "small ghost", type: "button", onclick: () => oeffne(k, "name") }, "Umbenennen"),
         k.verwaltung ? null : h("button", { class: "small ghost", type: "button", onclick: () => oeffne(k, "pin") }, "PIN zurücksetzen"),
         k.verwaltung ? null : h("button", { class: "small danger", type: "button", onclick: () => oeffne(k, "loeschen") }, "Löschen")));
@@ -259,12 +266,17 @@ export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
     konto: () => ich,
     /** Fragt, wer angemeldet ist. */
     async lade() {
-      setze((await api("/api/konto")).konto);
+      const antwort = await api("/api/konto");
+      ausZentrale = !!antwort.zentrale;
+      klassen = ausZentrale ? antwort.klassen || [] : [];
+      setze(antwort.konto);
       return ich;
     },
+    /** Klassen der Lehrkraft aus der Schulapp-Zentrale (leer ohne Zentrale). */
+    klassen: () => klassen,
     /** Formular der Seite „Eigene PIN festlegen“ nach einer Start-PIN. */
     ersetzeStartPin: (form, fehler, weiter) => pinFormular(form, fehler, weiter),
-    vergiss: () => setze(null),
+    vergiss: () => ((ausZentrale = false), (klassen = []), setze(null)),
     verwalten,
     pinAendern,
     close,

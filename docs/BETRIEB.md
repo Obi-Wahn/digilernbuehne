@@ -129,6 +129,16 @@ Nach der Installation und nach dem Aktualisieren nutzen alle Lehrkräfte eine ge
 
 Die Verbindung ist nicht verschlüsselt. Konten schützen vor neugierigen Blicken, nicht vor jemandem, der das Netz abhört. Lehrkräfte sollten deshalb keine PIN nehmen, die sie auch woanders benutzen.
 
+## Schulapp-Zentrale
+
+Startet die [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center) die DigiLernbühne, gibt sie ihr ein Geheimnis in der Umgebungsvariable `DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL` mit (mindestens 32 Zeichen). Fehlt sie, läuft alles wie immer.
+
+- **Lehrkräfte:** „Admin-Bereich“ öffnet `/lehrkraft` mit einem Einmal-Schlüssel (HMAC-SHA256, 60 Sekunden, nur einmal gültig) hinter dem `#`. Jedes Konto der Zentrale bekommt hier beim ersten Mal ein eigenes Konto ohne PIN. Der erste Admin der Zentrale wird mit einem schon vorhandenen Verwaltungskonto verbunden, dessen Vorlagen und Verläufe bleiben also bei ihm. Diese Konten zählen nicht als eingerichtete Lehrer-Konten: Die gemeinsame PIN bzw. die PIN der Verwaltung gilt weiter als Notzugang.
+- **Kinder:** Beim Anlegen einer Tafel wählt die Lehrkraft eine ihrer Klassen aus der Zentrale. Die Kachel der Zentrale öffnet `/schueler` mit einem Schlüssel für das Kind (Name und Klasse) oder nur für die Klasse (dann tippt das Kind seinen Namen). Das Kind landet direkt in der Tafel seiner Klasse, bei mehreren wählt es, bei keiner wartet die Seite. Gespeichert wird davon nichts.
+- **Alle abmelden** in der Zentrale trennt die Kinder dieser Klasse.
+- **Konto gelöscht** in der Zentrale: Die Tafeln des Kontos enden, alle seine Vorlagen und Verläufe (auch private) gehen an den Admin der Zentrale.
+- Aufrufe für die Zentrale: `GET /api/info`, `POST /api/zentrale/anmelden`, `POST /api/zentrale/schueler`, `GET /api/zentrale/tafeln`, `POST /api/zentrale/abmelden`, `POST /api/zentrale/konto`.
+
 ## PIN verwalten
 
 Die Befehle setzen die gemeinsame PIN oder, sobald [Lehrer-Konten](#lehrer-konten) eingerichtet sind, die PIN des Verwaltungskontos.

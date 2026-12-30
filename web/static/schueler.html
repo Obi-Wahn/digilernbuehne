@@ -21,6 +21,16 @@
     </form>
   </section>
 
+  <!-- Über die Schulapp-Zentrale angemeldet: direkt in die Tafel der eigenen Klasse. -->
+  <section id="klasse" class="panel narrow" hidden>
+    <div class="panel-head"><h1 id="klasseHallo">Hallo!</h1><span data-farbschema-knopf></span></div>
+    <p id="klasseText" class="muted">Warte auf die Tafel deiner Klasse …</p>
+    <ul id="klasseTafeln" class="room-list"></ul>
+    <label id="klasseNameRow" hidden>Name oder Kürzel <input id="klasseName" maxlength="24" autocomplete="off"></label>
+    <p class="row"><button id="mitCode" class="ghost small" type="button">Mit Raumcode beitreten</button></p>
+    <p id="klasseFehler" class="error" role="alert"></p>
+  </section>
+
   <section id="room" hidden>
     <header class="topbar">
       <strong id="you"></strong>
