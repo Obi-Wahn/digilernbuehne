@@ -197,6 +197,11 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
   display: flex; flex-wrap: wrap; align-items: center; gap: 1rem;
   padding: .6rem 1rem; background: var(--card); border-bottom: 1px solid var(--line);
 }
+/* Wer aus der Zentrale angemeldet ist: ein langer Name wird gekürzt, die Rolle bleibt. */
+.konto-wer { display: inline-flex; align-items: baseline; min-width: 0; font-size: .9rem; color: var(--muted); white-space: pre; }
+.konto-wer[hidden] { display: none; }
+.konto-name { max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .konto-name { max-width: 8em; } }
 .pill { font-size: .85rem; padding: .15rem .6rem; border-radius: 999px; background: var(--ok-soft); color: var(--ok); }
 .pill.warn { background: var(--help-soft); color: var(--help); }
 .pill.demo { background: var(--accent-soft); color: var(--accent-soft-fg); }

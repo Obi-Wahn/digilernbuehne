@@ -1108,9 +1108,9 @@ const konten = kontenBereich({
     vorlagen.close();
     status.close();
   },
-  geaendert: (konto) => {
+  geaendert: (konto, ausZentrale) => {
     vorlagen.setKonto(konto);
-    $("startMenuName").textContent = konto ? konto.name : "Mehr";
+    $("startMenuName").textContent = konto && !ausZentrale ? konto.name : "Mehr";
     $("laufendeTitel").textContent = konto ? "Meine Tafeln" : "Laufende Tafeln";
   },
 });

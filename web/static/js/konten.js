@@ -40,8 +40,15 @@ export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
   function setze(konto) {
     ich = konto || null;
     for (const el of alle("[data-konto-name]")) {
-      el.hidden = !ich;
+      el.hidden = !ich || ausZentrale;
       el.textContent = ich ? `Angemeldet als ${ich.name}` : "";
+    }
+    // Aus der Zentrale steht in allen Apps gleich in der Leiste: 👤 Name · Lehrkraft
+    // oder nur 👤 Admin
+    for (const el of alle("[data-konto-wer]")) {
+      el.hidden = !ich || !ausZentrale;
+      el.title = !ich ? "" : ich.verwaltung ? "Angemeldet als Admin" : `Angemeldet als ${ich.name}, Lehrkraft`;
+      el.replaceChildren(...(!ich ? [] : ich.verwaltung ? ["👤 Admin"] : ["👤 ", h("span", { class: "konto-name" }, ich.name), " · Lehrkraft"]));
     }
     // Konten aus der Schulapp-Zentrale haben keine PIN.
     for (const el of alle('[data-konto="pin"]')) el.hidden = !ich || !!ich.zentrale;
@@ -49,7 +56,7 @@ export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
     // Über die Zentrale angemeldet: Konten verwaltet die Zentrale.
     for (const el of alle('[data-konto="verwalten"]')) el.hidden = ausZentrale || (!!ich && !ich.verwaltung);
     for (const el of alle("[data-nur-verwaltung]")) el.hidden = !!ich && !ich.verwaltung;
-    geaendert(ich);
+    geaendert(ich, ausZentrale);
   }
 
   function lege(el) {
