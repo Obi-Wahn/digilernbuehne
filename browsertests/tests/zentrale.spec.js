@@ -33,7 +33,8 @@ test2("Lehrkraft und Kinder kommen über die Zentrale an", async ({ server, gera
   expect(lehrkraft.url()).not.toContain("zentrale=");
   await expect(lehrkraft.locator("#startKlasse")).toHaveValue("kl-5a");
   // Wer angemeldet ist, steht in der Leiste.
-  await expect(lehrkraft.locator("#rooms .konto-wer")).toHaveText("👤 Frau Müller · Lehrkraft");
+  await expect(lehrkraft.locator("#rooms .konto-wer")).toHaveText("Frau Müller · Lehrkraft");
+  await expect(lehrkraft.locator("#rooms .konto-wer svg")).toBeVisible();
   await expect(lehrkraft.locator("#startMenuBtn")).toHaveText("Mehr ▾");
   await expect(lehrkraft.locator("#startMenu [data-konto=\"pin\"]")).toBeHidden();
 
