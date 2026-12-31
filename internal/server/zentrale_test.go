@@ -82,11 +82,27 @@ func TestZentraleOhneGeheimnis(t *testing.T) {
 	if info["zentraleAktiv"] != false || info["zentrale"] != float64(1) {
 		t.Errorf("info: %v", info)
 	}
+	a, _ := info["anmeldung"].(map[string]any)
+	if info["app"] != "digilernbuehne" || a["lehrkraft"] != "/lehrkraft" || a["schueler"] != "/schueler" || a["namensliste"] != false {
+		t.Errorf("Anmeldung: %v", info)
+	}
 	k := key(map[string]any{"rolle": "lehrkraft", "id": "k-mueller", "name": "Frau Müller"})
 	want(t, "Schlüssel ohne Zentrale", apiCall(t, ts, "", "POST", "/api/zentrale/anmelden", body(k), nil), 410)
 	want(t, "Kind ohne Zentrale", apiCall(t, ts, "", "POST", "/api/zentrale/schueler", body(k), nil), 410)
 	_, st := login(t, ts, "1234")
 	want(t, "PIN wie immer", st, 200)
+}
+
+func TestZentraleGeheimnis(t *testing.T) {
+	for _, f := range []struct{ neu, frueher, will string }{
+		{"n", "f", "n"}, {"", "f", "f"}, {" ", "f", "f"}, {"n", "", "n"}, {"", "", ""},
+	} {
+		t.Setenv("ZENTRALE_SCHLUESSEL", f.neu)
+		t.Setenv("DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL", f.frueher)
+		if g := ZentraleGeheimnis(); g != f.will {
+			t.Errorf("%+v: %q", f, g)
+		}
+	}
 }
 
 func TestZentraleSchluesselPruefen(t *testing.T) {

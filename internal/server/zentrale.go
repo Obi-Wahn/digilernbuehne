@@ -3,7 +3,7 @@ package server
 // Anmeldung über die Schulapp-Zentrale.
 //
 // Startet die Schulapp-Zentrale die DigiLernbühne, gibt sie ihr ein Geheimnis
-// mit (Umgebungsvariable DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL). Öffnet eine
+// mit (Umgebungsvariable ZENTRALE_SCHLUESSEL). Öffnet eine
 // Lehrkraft dort „Admin-Bereich“ oder ein Kind die Kachel, hängt die Zentrale
 // einen Einmal-Schlüssel hinter das # der Adresse:
 //
@@ -28,6 +28,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -36,12 +37,14 @@ import (
 )
 
 const (
-	// ZentraleUmgebung ist die Umgebungsvariable mit dem Geheimnis.
-	ZentraleUmgebung = "DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL"
-	zentraleApp      = "digilernbuehne"
-	zentraleVersion  = 1
-	minGeheimnis     = 32
-	maxSchluessel    = 8000
+	// Die Umgebungsvariable mit dem Geheimnis: zentraleUmgebung gilt für alle Apps
+	// der Zentrale, eine ältere Zentrale kennt nur den früheren Namen.
+	zentraleUmgebung        = "ZENTRALE_SCHLUESSEL"
+	zentraleUmgebungFrueher = "DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL"
+	zentraleApp             = "digilernbuehne"
+	zentraleVersion         = 1
+	minGeheimnis            = 32
+	maxSchluessel           = 8000
 	// kindDauer: so lange gilt die Anmeldung eines Kindes (ein Schultag).
 	kindDauer = 12 * time.Hour
 	// maxKinder begrenzt die Anmeldungen von Kindern im Speicher.
@@ -224,10 +227,19 @@ func (s *Server) zentraleRoutes() {
 	s.mux.HandleFunc("POST /api/zentrale/konto", s.handleZentraleKonto)
 }
 
-// handleInfo sagt der Zentrale, ob sie Einmal-Schlüssel schicken kann.
+// ZentraleGeheimnis liest das Geheimnis der Zentrale aus der Umgebung ("" ohne Zentrale).
+func ZentraleGeheimnis() string {
+	if geheim := strings.TrimSpace(os.Getenv(zentraleUmgebung)); geheim != "" {
+		return geheim
+	}
+	return strings.TrimSpace(os.Getenv(zentraleUmgebungFrueher))
+}
+
+// handleInfo sagt der Zentrale, ob und wohin sie Einmal-Schlüssel schicken kann.
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"app": zentraleApp, "zentrale": zentraleVersion,
-		"zentraleAktiv": s.zentrale.aktiv(), "version": s.cfg.Version})
+		"zentraleAktiv": s.zentrale.aktiv(), "version": s.cfg.Version,
+		"anmeldung": map[string]any{"lehrkraft": "/lehrkraft", "schueler": "/schueler", "namensliste": false}})
 }
 
 // zentraleSchluessel liest den Schlüssel aus der Anfrage. Ohne gültigen

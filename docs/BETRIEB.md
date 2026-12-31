@@ -131,7 +131,7 @@ Die Verbindung ist nicht verschlüsselt. Konten schützen vor neugierigen Blicke
 
 ## Schulapp-Zentrale
 
-Startet die [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center) die DigiLernbühne, gibt sie ihr ein Geheimnis in der Umgebungsvariable `DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL` mit (mindestens 32 Zeichen). Fehlt sie, läuft alles wie immer.
+Startet die [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center) die DigiLernbühne, gibt sie ihr ein Geheimnis in der Umgebungsvariable `ZENTRALE_SCHLUESSEL` mit (ältere Zentralen: `DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL`; mindestens 32 Zeichen). Fehlt sie, läuft alles wie immer.
 
 - **Lehrkräfte:** „Admin-Bereich“ öffnet `/lehrkraft` mit einem Einmal-Schlüssel (HMAC-SHA256, 60 Sekunden, nur einmal gültig) hinter dem `#`. Jedes Konto der Zentrale bekommt hier beim ersten Mal ein eigenes Konto ohne PIN. Der erste Admin der Zentrale wird mit einem schon vorhandenen Verwaltungskonto verbunden, dessen Vorlagen und Verläufe bleiben also bei ihm. Diese Konten zählen nicht als eingerichtete Lehrer-Konten: Die gemeinsame PIN bzw. die PIN der Verwaltung gilt weiter als Notzugang.
 - **Kinder:** Beim Anlegen einer Tafel wählt die Lehrkraft eine ihrer Klassen aus der Zentrale. Die Kachel der Zentrale öffnet `/schueler` mit einem Schlüssel für das Kind (Name und Klasse) oder nur für die Klasse (dann tippt das Kind seinen Namen). Das Kind landet direkt in der Tafel seiner Klasse, bei mehreren wählt es, bei keiner wartet die Seite. Gespeichert wird davon nichts.
