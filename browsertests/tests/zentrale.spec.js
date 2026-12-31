@@ -18,7 +18,7 @@ function schluessel(inhalt) {
 const test2 = test.extend({
   // Server, den die Zentrale gestartet hätte (mit Geheimnis).
   server: async ({}, use) => {
-    const server = await starteServer({ umgebung: { DIGILERNBUEHNE_ZENTRALE_SCHLUESSEL: GEHEIMNIS } });
+    const server = await starteServer({ umgebung: { ZENTRALE_SCHLUESSEL: GEHEIMNIS } });
     await use(server);
     await server.stopp();
   },

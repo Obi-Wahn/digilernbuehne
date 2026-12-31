@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"time"
 
@@ -143,10 +142,10 @@ func run(addr, dataDir, publicURL string, sp speicher, gr grenzen) error {
 	apps.OnChange(func() { hub.RefreshTool(schulapps.ID) })
 	// Läuft die DigiLernbühne über die Schulapp-Zentrale, gibt die ihr ein
 	// Geheimnis für die Einmal-Schlüssel mit. Ohne bleibt alles wie immer.
-	zentraleGeheimnis := os.Getenv(server.ZentraleUmgebung)
+	zentraleGeheimnis := server.ZentraleGeheimnis()
 	srv := server.New(server.Config{PublicURL: publicURL, MaxConns: gr.verbindungen, Version: version, Apps: apps,
 		ZentraleSchluessel: zentraleGeheimnis}, hub, auth, web.Static())
-	if len(strings.TrimSpace(zentraleGeheimnis)) >= 32 {
+	if len(zentraleGeheimnis) >= 32 {
 		log.Printf("Anmeldung über die Schulapp-Zentrale ist an.")
 	}
 
