@@ -24,13 +24,19 @@ func zentraleSchluessel(id string) string { return "zentrale\x1f" + id }
 // ErrZentraleID bedeutet eine leere oder zu lange Kennung.
 var ErrZentraleID = errors.New("ungültige Kennung aus der Zentrale")
 
+// zentraleName kürzt einen langen Namen aus der Zentrale, dort dürfen sie länger
+// sein als hier. Nur ohne brauchbaren Namen steht die Kennung da.
 func zentraleName(name, id string) string {
-	name, err := CleanAccountName(name)
+	name, err := CleanAccountName(kuerzeKontoName(strings.Join(strings.Fields(name), " ")))
 	if err != nil {
-		name = id
-		if r := []rune(name); len(r) > MaxAccountName {
-			name = string(r[:MaxAccountName])
-		}
+		name = kuerzeKontoName(id)
+	}
+	return name
+}
+
+func kuerzeKontoName(name string) string {
+	if r := []rune(name); len(r) > MaxAccountName {
+		return strings.TrimSpace(string(r[:MaxAccountName-1])) + "…"
 	}
 	return name
 }
