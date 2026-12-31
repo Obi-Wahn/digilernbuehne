@@ -44,11 +44,16 @@ export function kontenBereich({ api, toast, beforeOpen, geaendert }) {
       el.textContent = ich ? `Angemeldet als ${ich.name}` : "";
     }
     // Aus der Zentrale steht in allen Apps gleich in der Leiste: 👤 Name · Lehrkraft
-    // oder nur 👤 Admin
+    // oder nur 👤 Admin. Das Zeichen ist je App eigen: hier steht die Figur vor der Tafel.
+    const symbol = () => {
+      const vorlage = document.createElement("template");
+      vorlage.innerHTML = '<svg class="konto-symbol" viewBox="0 0 24 24" aria-hidden="true"><path class="tafel" d="M3.5 2h17A2.5 2.5 0 0 1 23 4.5v11a2.5 2.5 0 0 1-2.5 2.5h-17A2.5 2.5 0 0 1 1 15.5v-11A2.5 2.5 0 0 1 3.5 2z"/><path class="fuss" d="M8 18l-2 4.2M16 18l2 4.2"/><path class="figur" d="M12 4.4a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM6.4 18a5.6 5.6 0 0 1 11.2 0z"/></svg>';
+      return vorlage.content.firstChild;
+    };
     for (const el of alle("[data-konto-wer]")) {
       el.hidden = !ich || !ausZentrale;
       el.title = !ich ? "" : ich.verwaltung ? "Angemeldet als Admin" : `Angemeldet als ${ich.name}, Lehrkraft`;
-      el.replaceChildren(...(!ich ? [] : ich.verwaltung ? ["👤 Admin"] : ["👤 ", h("span", { class: "konto-name" }, ich.name), " · Lehrkraft"]));
+      el.replaceChildren(...(!ich ? [] : ich.verwaltung ? [symbol(), "Admin"] : [symbol(), h("span", { class: "konto-name" }, ich.name), " · Lehrkraft"]));
     }
     // Konten aus der Schulapp-Zentrale haben keine PIN.
     for (const el of alle('[data-konto="pin"]')) el.hidden = !ich || !!ich.zentrale;
