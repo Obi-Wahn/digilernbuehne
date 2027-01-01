@@ -49,6 +49,8 @@ const (
 	kindDauer = 12 * time.Hour
 	// maxKinder begrenzt die Anmeldungen von Kindern im Speicher.
 	maxKinder = 5000
+	// zentralePrefix kennzeichnet Gerätekennungen von Kindern aus der Zentrale.
+	zentralePrefix = "z-"
 )
 
 // Klasse ist eine Klasse aus der Schulapp-Zentrale.
@@ -72,6 +74,7 @@ type schluessel struct {
 
 // kind ist ein über die Zentrale angemeldetes Kind (nur im Arbeitsspeicher).
 type kind struct {
+	id      string // Kennung in der Zentrale, leer bei Klassen ohne Kinderliste
 	name    string // leer: Klasse ohne Kinderliste, das Kind tippt seinen Namen
 	klasse  Klasse
 	exp     time.Time
@@ -152,7 +155,7 @@ func sauberKlasse(k Klasse) Klasse {
 }
 
 // kindAnmelden legt die Anmeldung eines Kindes an und liefert ihr Token.
-func (z *zentrale) kindAnmelden(name string, klasse Klasse, jetzt time.Time) (string, bool) {
+func (z *zentrale) kindAnmelden(id, name string, klasse Klasse, jetzt time.Time) (string, bool) {
 	z.mu.Lock()
 	defer z.mu.Unlock()
 	for t, k := range z.kinder {
@@ -164,7 +167,7 @@ func (z *zentrale) kindAnmelden(name string, klasse Klasse, jetzt time.Time) (st
 		return "", false
 	}
 	tok := neuesToken()
-	z.kinder[tok] = &kind{name: name, klasse: klasse, exp: jetzt.Add(kindDauer), clients: map[*wsClient]struct{}{}}
+	z.kinder[tok] = &kind{id: id, name: name, klasse: klasse, exp: jetzt.Add(kindDauer), clients: map[*wsClient]struct{}{}}
 	return tok, true
 }
 
@@ -180,6 +183,21 @@ func (z *zentrale) kind(tok string, jetzt time.Time) (name string, klasse Klasse
 		return "", Klasse{}, false
 	}
 	return k.name, k.klasse, true
+}
+
+// clientID liefert die Gerätekennung, unter der ein Kind in der Tafel raum
+// läuft, oder "" ohne Kennung aus der Zentrale. Sie ist je Tafel anders und
+// verrät die Kennung der Zentrale nicht.
+func (z *zentrale) clientID(tok, raum string) string {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	k := z.kinder[tok]
+	if k == nil || k.id == "" {
+		return ""
+	}
+	mac := hmac.New(sha256.New, []byte(z.geheimnis))
+	mac.Write([]byte("geraet\x00" + raum + "\x00" + k.klasse.ID + "\x00" + k.id))
+	return zentralePrefix + hex.EncodeToString(mac.Sum(nil))[:32]
 }
 
 // verbunden merkt sich das Gerät eines Kindes, damit „Alle abmelden“ es trennt.
@@ -307,15 +325,15 @@ func (s *Server) handleZentraleKind(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	klasse := sauberKlasse(k.Klassen[0])
-	name := ""
+	id, name := "", ""
 	if k.Rolle == "kind" {
-		name = cleanName(k.Name)
+		id, name = strings.TrimSpace(k.ID), cleanName(k.Name)
 	}
 	if klasse.ID == "" || (k.Rolle == "kind" && name == "") {
 		writeError(w, http.StatusBadRequest, "im Schlüssel fehlt die Klasse oder der Name")
 		return
 	}
-	tok, ok := s.zentrale.kindAnmelden(name, klasse, time.Now())
+	tok, ok := s.zentrale.kindAnmelden(id, name, klasse, time.Now())
 	if !ok {
 		writeError(w, http.StatusServiceUnavailable, errBusy)
 		return
@@ -348,7 +366,14 @@ func (s *Server) handleZentraleAbmelden(w http.ResponseWriter, r *http.Request) 
 	}
 	msg := mustMarshal(map[string]any{"type": "error", "fatal": true, "message": "Du wurdest abgemeldet."})
 	for _, c := range s.zentrale.abmelden(k.Klassen) {
+		c.left.Store(true)
 		c.End(msg)
+	}
+	// Auch wer gerade keine Verbindung hat, soll nicht in der Liste bleiben.
+	for _, kl := range k.Klassen {
+		for _, rm := range s.hub.ForKlasse(strings.TrimSpace(kl.ID)) {
+			rm.ForgetAway(zentralePrefix)
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -59,6 +60,9 @@ type wsClient struct {
 	// ending wird geschlossen, wenn der Raum beendet wurde.
 	ending  chan struct{}
 	endOnce sync.Once
+	// left: Der Schüler hat die Tafel verlassen oder wurde abgemeldet; sonst
+	// gilt das Ende der Verbindung als Abbruch (siehe room.Leave).
+	left atomic.Bool
 }
 
 func (c *wsClient) End(msg []byte) {
@@ -164,7 +168,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	actor := tools.Actor{Role: h.Role, ClientID: h.ClientID}
-	if !clientIDPattern.MatchString(actor.ClientID) {
+	// Kennungen mit zentralePrefix vergibt nur der Server.
+	if !clientIDPattern.MatchString(actor.ClientID) || strings.HasPrefix(actor.ClientID, zentralePrefix) {
 		actor.ClientID = newClientID()
 	}
 
@@ -201,6 +206,11 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 						actor.Name = kname
 					}
 					kindTok = h.Kind
+					// Dasselbe Kind bekommt auch nach geschlossenem Tab oder
+					// auf einem anderen Gerät seine Angaben zurück.
+					if id := s.zentrale.clientID(kindTok, rm.Code); id != "" {
+						actor.ClientID = id
+					}
 				} else {
 					rm = nil // andere Tafel: wie ein Gast mit Raumcode
 				}
@@ -283,7 +293,13 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		<-ctx.Done()
 		return
 	}
-	defer rm.Leave(c)
+	defer func() {
+		if c.left.Load() {
+			rm.Dismiss(c)
+		} else {
+			rm.Leave(c)
+		}
+	}()
 
 	for {
 		select {
@@ -294,6 +310,10 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			if err := json.Unmarshal(data, &m); err != nil || m.Type != "action" {
 				c.Send([]byte(`{"type":"error","message":"ungültige Nachricht"}`))
 				continue
+			}
+			if m.Tool == "" && m.Action == "leave" && actor.Role == tools.RoleStudent {
+				c.left.Store(true)
+				return
 			}
 			if m.Tool == schulapps.ID && m.Action == "address" && !teacher.mayManage() && actor.Role == tools.RoleTeacher {
 				c.Send([]byte(`{"type":"error","message":"Die Adresse der Zentrale ändert nur die Verwaltung."}`))

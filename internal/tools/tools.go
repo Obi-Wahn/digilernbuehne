@@ -82,8 +82,30 @@ type Instance interface {
 	// View liefert, was a sehen darf. nil bedeutet: nichts anzeigen.
 	View(a Actor) any
 	// Leave wird aufgerufen, wenn ein Schüler den Raum verlässt, damit
-	// keine Daten über die Sitzung hinaus liegen bleiben.
+	// keine Daten über die Sitzung hinaus liegen bleiben. Werkzeuge mit
+	// Keeper erfahren von einem bloßen Verbindungsabbruch nichts.
 	Leave(clientID string)
+}
+
+// Keeper können Werkzeuge implementieren, die etwas über einen Schüler
+// behalten sollen, wenn nur die Verbindung abreißt (WLAN weg, Handy gesperrt,
+// Seite neu geladen), z. B. Meldung, Ort und Gruppe. Der Raum ruft Leave dann
+// erst auf, wenn der Schüler die Tafel verlässt, abgemeldet wird oder die
+// Lehrkraft ihn aus der Liste nimmt.
+type Keeper interface {
+	KeepsAway()
+}
+
+// Grouper ist ein Werkzeug, das Schüler in Gruppen einteilt.
+type Grouper interface {
+	Groups() [][]Student
+}
+
+// GroupAware können Werkzeuge implementieren, die die Gruppen kennen müssen
+// (z. B. ein Ort für die ganze Gruppe). Der Raum ruft SetGroups nach jeder
+// Änderung auf.
+type GroupAware interface {
+	SetGroups([][]Student)
 }
 
 // ErrForbidden wird zurückgegeben, wenn eine Rolle eine Aktion nicht

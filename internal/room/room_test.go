@@ -105,7 +105,7 @@ func TestVisibilityAndPermissions(t *testing.T) {
 	}
 
 	// Verlässt der Schüler den Raum, ist seine Meldung weg.
-	r.Leave(student)
+	r.Dismiss(student)
 	bt = board.last(t)["tools"].(map[string]any)
 	if counts := bt["meldungen"].(map[string]any)["counts"].(map[string]any); counts["hilfe"] != float64(0) {
 		t.Fatalf("nach Verlassen: %v", counts)

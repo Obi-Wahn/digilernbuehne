@@ -9,11 +9,27 @@
 //     über „schreiben“ am Namen.
 //   - Zufallsauswahl: Namen ziehen, „dran“ am Namen.
 //   - Gruppen: Gruppennummer am Namen.
-import { h } from "/js/client.js";
+//   - Orte (Meldungen mit „Nach dem Ort fragen“): Ort am Namen oder Liste nach
+//     Orten, alle zurückrufen und sehen, wer sich zurückgemeldet hat.
+//   - Offline: Wer nur die Verbindung verloren hat, bleibt mit Meldung, Ort und
+//     Gruppe in der Liste.
+import { h, serverNow } from "/js/client.js";
 import { symbol } from "/js/symbole.js";
 import { groupColor } from "/tools/gruppen.js";
 
 const MAX = 300;
+
+/** „gerade eben“, „zuletzt vor 3 min“ */
+function zuletzt(sinceMs, nowMs) {
+  const zeit = wartezeit(sinceMs, nowMs);
+  return zeit === "jetzt" ? "gerade eben" : `zuletzt vor ${zeit}`;
+}
+
+/** Innerhalb der Reihenfolge Gruppen zusammenhalten, ohne Gruppe zuletzt. */
+function mitGruppe(students, groupOf) {
+  const nr = (s) => groupOf[s.clientId] ?? Infinity;
+  return [...students].sort((a, b) => (nr(a) === nr(b) ? 0 : nr(a) - nr(b)));
+}
 
 /** „jetzt“, „1 min“, „12 min“ */
 export function wartezeit(sinceMs, nowMs = Date.now()) {
@@ -32,6 +48,29 @@ export function ordne(students, meldungen) {
     .map((s, i) => ({ s, i }))
     .sort((a, b) => rang(a.s) - rang(b.s) || (rang(a.s) < 2 ? m.get(a.s.clientId).since - m.get(b.s.clientId).since : 0) || a.i - b.i)
     .map(({ s }) => s);
+}
+
+/**
+ * Ordnet Schüler nach Orten: Orte mit Hilferuf zuerst, dann die vorgegebenen in
+ * ihrer Reihenfolge, dann selbst eingetippte, der Klassenraum und zuletzt alle
+ * ohne Ort. Liefert [Ort, Schüler[]], Ort "" heißt ohne Angabe.
+ */
+export function nachOrten(students, { at = {}, places = [], home = "", entries = [] }) {
+  const hilfe = new Set(entries.filter((e) => e.status === "hilfe").map((e) => e.clientId));
+  const orte = new Map();
+  for (const s of students) {
+    const ort = at[s.clientId] ?? "";
+    if (!orte.has(ort)) orte.set(ort, []);
+    orte.get(ort).push(s);
+  }
+  const rang = (ort) => {
+    if (orte.get(ort).some((s) => hilfe.has(s.clientId))) return -1;
+    if (ort === "") return places.length + 2;
+    if (ort === home) return places.length + 1;
+    const i = places.indexOf(ort);
+    return i < 0 ? places.length : i;
+  };
+  return [...orte].sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, "de"));
 }
 
 /**
@@ -69,10 +108,50 @@ export function klasse(el, tools) {
   const groupsInfo = h("span", { class: "small-text muted" });
   const werkzeuge = h("div", { class: "klasse-werkzeuge" }, pick, dran, h("span", { class: "spacer" }), groupsInfo, groupsBtn);
 
+  // Orte
+  const ansicht = { orte: false };
+  const ansichtBtn = (orte, text) => h("button", {
+    type: "button", class: "small", "aria-pressed": "false",
+    onclick: () => {
+      ansicht.orte = orte;
+      update(last);
+    },
+  }, text);
+  const namenBtn = ansichtBtn(false, "Namen");
+  const orteBtn = ansichtBtn(true, "Orte");
+  const rufText = h("input", { type: "text", maxlength: String(MAX), "aria-label": "Text des Rückrufs" });
+  const rufForm = h("form", { class: "klasse-schreiben", hidden: true }, rufText, h("button", { class: "primary small", type: "submit" }, "Rufen"));
+  const rufBtn = h("button", { type: "button", class: "small", "aria-expanded": "false" }, "Alle zurückrufen");
+  rufBtn.addEventListener("click", () => {
+    rufForm.hidden = !rufForm.hidden;
+    rufBtn.setAttribute("aria-expanded", String(!rufForm.hidden));
+    if (rufForm.hidden) return;
+    rufText.value = "Bitte kommt zurück in den Klassenraum.";
+    rufText.focus();
+  });
+  rufForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!send(rufText.value, "")) return;
+    tools.action("meldungen", "recall");
+    tools.release("meldungen");
+    rufForm.hidden = true;
+    rufBtn.setAttribute("aria-expanded", "false");
+  });
+  const orteZeile = h("div", { class: "klasse-orte", hidden: true },
+    h("div", { class: "klasse-ansicht", role: "group", "aria-label": "Liste ordnen" }, namenBtn, orteBtn),
+    h("span", { class: "spacer" }), rufBtn);
+  const rufZahl = h("strong", { role: "status" });
+  const rufBalken = h("progress", { max: "1", value: "0", "aria-hidden": "true" });
+  const rufHinweis = h("p", { class: "klasse-hinweis small-text" });
+  const rufStand = h("div", { class: "klasse-ruf", hidden: true },
+    h("div", {}, rufZahl, rufBalken,
+      h("button", { type: "button", class: "small", onclick: () => tools.action("meldungen", "recallEnd") }, "Beenden")),
+    rufHinweis);
+
   const list = h("ul", { id: "studentList", class: "klasse-liste" });
   const empty = h("p", { class: "muted small-text" }, "Noch niemand beigetreten.");
   const note = h("p", { class: "students-note" }, "Namen sind frei gewählt und werden nicht gespeichert. Mitteilungen an einzelne sieht nur dieser Schüler.");
-  el.replaceChildren(title, chips, meldHint, allForm, allLast, werkzeuge, empty, list, note);
+  el.replaceChildren(title, chips, meldHint, allForm, allLast, werkzeuge, orteZeile, rufForm, rufStand, empty, list, note);
 
   function send(text, to) {
     const value = text.trim();
@@ -126,15 +205,21 @@ export function klasse(el, tools) {
   let last = null;
   function update(st) {
     last = st;
-    const students = st.room.students ?? [];
+    const verbunden = st.room.students ?? [];
     const t = st.tools ?? {};
     const meld = t.meldungen?.entries ?? [];
+    const ort = t.meldungen?.ask ? t.meldungen : null;
     const msgs = t.nachricht?.messages ?? [];
     const groupOf = t.gruppen?.groupOf ?? {};
     const dranId = t.zufall?.currentId || "";
-    const now = Date.now();
+    const now = serverNow();
+    // Ohne Verbindung nur, wer noch etwas in der Liste hat.
+    const weg = new Map((st.room.away ?? [])
+      .filter((s) => ort || groupOf[s.clientId] || meld.some((e) => e.clientId === s.clientId))
+      .map((s) => [s.clientId, s]));
+    const students = [...verbunden, ...weg.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
 
-    title.textContent = `Klasse · ${students.length} verbunden`;
+    title.textContent = `Klasse · ${verbunden.length} verbunden${weg.size ? `, ${weg.size} offline` : ""}`;
     const hilfe = meld.filter((e) => e.status === "hilfe").length;
     const fertig = meld.filter((e) => e.status === "fertig").length;
     chips.replaceChildren(...[
@@ -142,17 +227,18 @@ export function klasse(el, tools) {
       h("span", { class: `klasse-chip fertig${fertig ? "" : " leer"}` }, `✓ ${fertig} fertig`),
       meld.length ? h("button", { type: "button", class: "small ghost", onclick: () => tools.action("meldungen", "clearAll") }, "Alle zurücksetzen") : null,
     ].filter(Boolean));
-    meldHint.hidden = tools.released("meldungen") || students.length === 0;
+    meldHint.hidden = tools.released("meldungen") || verbunden.length === 0;
+    zeigeOrte(ort, students, weg);
 
     const toAll = msgs.find((m) => !m.to);
     allLast.hidden = !toAll;
     if (toAll) {
       const read = toAll.readBy.length;
       const text = toAll.text || `${toAll.files.length === 1 ? "1 Datei" : `${toAll.files.length} Dateien`}`;
-      allLast.textContent = `Zuletzt an alle: „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ · gelesen ${read} von ${Math.max(students.length, read)}`;
+      allLast.textContent = `Zuletzt an alle: „${text.length > 60 ? `${text.slice(0, 57)}…` : text}“ · gelesen ${read} von ${Math.max(verbunden.length + weg.size, read)}`;
     }
-    allBtn.disabled = students.length === 0;
-    pick.disabled = students.length === 0;
+    allBtn.disabled = verbunden.length === 0;
+    pick.disabled = verbunden.length === 0;
     const dranName = students.find((s) => s.clientId === dranId)?.name;
     dran.textContent = dranName ? `dran: ${dranName}` : "";
     const nGroups = t.gruppen?.groups?.length ?? 0;
@@ -163,11 +249,15 @@ export function klasse(el, tools) {
     for (const id of rows.keys()) if (!ids.has(id)) rows.delete(id);
     if (offen && !ids.has(offen)) offen = null;
     const m = new Map(meld.map((e) => [e.clientId, e]));
-    const lis = ordne(students, meld).map((s) => {
+    const zeile = (s) => {
       const r = row(s);
       r.name.textContent = s.name;
       const e = m.get(s.clientId);
       const parts = [];
+      const offline = weg.get(s.clientId);
+      const platz = ort?.at?.[s.clientId];
+      if (platz && !ansicht.orte) parts.push(h("span", { class: "ort-klein" }, symbol("ort"), platz));
+      if (offline) parts.push(h("span", { class: "klasse-chip offline" }, `offline, ${zuletzt(offline.since, now)}`));
       if (e?.status === "hilfe") {
         parts.push(h("button", {
           type: "button", class: "klasse-chip hilfe", title: "Braucht Hilfe. Klicken: erledigt",
@@ -184,15 +274,34 @@ export function klasse(el, tools) {
         g.style.setProperty("--g", groupColor(nr));
         parts.push(g);
       }
+      const fehlt = !!ort?.recall && platz !== ort.home;
+      if (fehlt) {
+        parts.push(h("button", {
+          type: "button", class: "small", "aria-label": `${s.name} ist da`,
+          onclick: () => tools.action("meldungen", "present", { clientId: s.clientId }),
+        }, "ist da"));
+      } else if (offline) {
+        parts.push(h("button", {
+          type: "button", class: "small ghost", title: "Aus der Liste nehmen", "aria-label": `${s.name} aus der Liste nehmen`,
+          onclick: () => tools.action("", "forget", { clientId: s.clientId }),
+        }, "✕"));
+      }
+      r.mail.hidden = fehlt || !!offline;
       r.badges.replaceChildren(...parts);
       const priv = msgs.find((x) => x.to === s.clientId);
       r.mailText.textContent = priv ? (priv.readBy.length ? "gelesen" : "ungelesen") : "schreiben";
       r.mail.title = `${s.name} eine Mitteilung schreiben`;
       r.mail.setAttribute("aria-expanded", String(offen === s.clientId));
+      if (r.mail.hidden && offen === s.clientId) offen = null;
       r.form.hidden = offen !== s.clientId;
       r.li.classList.toggle("hilfe", e?.status === "hilfe");
+      r.li.classList.toggle("offline", !!offline);
       return r.li;
-    });
+    };
+    const geordnet = ordne(students, meld);
+    const lis = ort && ansicht.orte
+      ? nachOrten(mitGruppe(geordnet, groupOf), ort).flatMap(([name, kinder]) => [ortKopf(name, kinder.length), ...kinder.map(zeile)])
+      : geordnet.map(zeile);
     // Nur umsortieren, wenn sich die Reihenfolge ändert: Umhängen nähme
     // einem gerade offenen Eingabefeld den Fokus.
     const same = lis.length === list.children.length && lis.every((li, i) => list.children[i] === li);
@@ -201,6 +310,35 @@ export function klasse(el, tools) {
       list.replaceChildren(...lis);
       if (focus && list.contains(focus)) focus.focus();
     }
+  }
+
+  const koepfe = new Map(); // Ort -> Überschrift
+  function ortKopf(name, n) {
+    let k = koepfe.get(name);
+    if (!k) {
+      k = h("li", { class: `klasse-ort${name ? "" : " ohne"}` }, symbol("ort"), h("strong", {}, name || "Noch ohne Ort"), h("span", { class: "muted" }));
+      koepfe.set(name, k);
+    }
+    k.lastChild.textContent = n;
+    return k;
+  }
+
+  /** Umschalter, Rückruf und wie viele sich zurückgemeldet haben. */
+  function zeigeOrte(ort, students, weg) {
+    orteZeile.hidden = !ort;
+    namenBtn.setAttribute("aria-pressed", String(!ansicht.orte));
+    orteBtn.setAttribute("aria-pressed", String(ansicht.orte));
+    rufBtn.hidden = !!ort?.recall;
+    rufBtn.disabled = students.length === 0;
+    if (!ort || ort.recall) rufForm.hidden = true;
+    rufStand.hidden = !ort?.recall;
+    if (!ort?.recall) return;
+    const fehlen = students.filter((s) => ort.at[s.clientId] !== ort.home);
+    const offline = fehlen.filter((s) => weg.has(s.clientId)).length;
+    rufZahl.textContent = `${students.length - fehlen.length} zurückgemeldet · ${fehlen.length} ${fehlen.length === 1 ? "fehlt" : "fehlen"}`;
+    rufBalken.value = students.length ? (students.length - fehlen.length) / students.length : 0;
+    rufHinweis.textContent = (offline ? `${offline} ${offline === 1 ? "Gerät ist" : "Geräte sind"} offline und ${offline === 1 ? "hat" : "haben"} den Rückruf vielleicht nicht bekommen. ` : "")
+      + "Gezählt werden nur Meldungen, bitte im Raum nachzählen.";
   }
 
   // Wartezeiten weiterzählen.

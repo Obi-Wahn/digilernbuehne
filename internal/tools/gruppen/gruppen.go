@@ -2,7 +2,7 @@
 // Gruppen. Jedes Kind sieht seine Gruppe auf dem eigenen Gerät.
 //
 // Gruppen liegen nur im Arbeitsspeicher. Wer den Raum verlässt, wird aus
-// seiner Gruppe entfernt.
+// seiner Gruppe entfernt; reißt nur die Verbindung ab, bleibt er darin.
 package gruppen
 
 import (
@@ -47,6 +47,12 @@ type instance struct {
 	groups   [][]tools.Student
 	seq      int
 }
+
+// KeepsAway: siehe tools.Keeper.
+func (in *instance) KeepsAway() {}
+
+// Groups liefert die Gruppen für andere Werkzeuge (z. B. Meldungen).
+func (in *instance) Groups() [][]tools.Student { return in.groups }
 
 func (in *instance) SetStudents(list []tools.Student) { in.students = list }
 
