@@ -6,7 +6,7 @@ Für alle Ideen gilt weiter: offline im Schulnetz, keine Schülerkonten, Schüle
 
 ## Schon da
 
-Timer, Meldungen (auf Wunsch mit Ort im Schulgebäude und Rückruf), Mitteilungen an Schüler (auch mit Dateien), Zufallsauswahl, Gruppen bilden, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Wortwolke, Whiteboard (mit Apple Pencil und Surface-Stift) und Schul-Apps. Dazu Unterrichtsvorlagen (acht liegen bei) und Unterrichtsverläufe mit mehreren Phasen, eine Demo-Tafel mit erfundener Klasse, eigene Konten für Lehrkräfte, eine frei anordenbare Bühne mit Hintergründen und Motiven, ein dunkler und ein heller Modus für alle Ansichten sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
+Timer, Meldungen (auf Wunsch mit Ort im Schulgebäude und Rückruf), Mitteilungen an Schüler (auch mit Dateien), Zufallsauswahl, Gruppen bilden, Sitzplan, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Wortwolke, Whiteboard (mit Apple Pencil und Surface-Stift) und Schul-Apps. Dazu Unterrichtsvorlagen (acht liegen bei) und Unterrichtsverläufe mit mehreren Phasen, eine Demo-Tafel mit erfundener Klasse, eigene Konten für Lehrkräfte, eine frei anordenbare Bühne mit Hintergründen und Motiven, ein dunkler und ein heller Modus für alle Ansichten sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
 
 ## Ideen
 
@@ -22,6 +22,5 @@ Timer, Meldungen (auf Wunsch mit Ort im Schulgebäude und Rückruf), Mitteilunge
 - **Whiteboard erweitern:** mehrere Seiten, Text und Formen, Zeichnen direkt an einer Touch-Tafel und auf Wunsch einzelne Schüler mitzeichnen lassen.
 - **Feedback und Stimmungsbarometer:** kurze Rückmeldung am Ende der Stunde, auf der Tafel nur als Summe.
 - **Schülerbeiträge:** Texte oder Fotos von Schülergeräten, die erst nach Freigabe der Lehrkraft auf der Tafel erscheinen.
-- **Sitzplan:** nur wenn die Lehrkraft ihn ausdrücklich speichern will, möglichst mit Kürzeln.
 - **Punktetafel** für Gruppen oder Teams.
 - **Lautstärke-Messung** über das Mikrofon der Tafel, ausgewertet nur im Browser (braucht HTTPS).

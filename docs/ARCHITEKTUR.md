@@ -51,7 +51,7 @@ Ein *Raum* ist der interne Name für eine laufende Tafel mit allen verbundenen G
 - Räume leben nur im Arbeitsspeicher. Ist ein Raum zwei Stunden lang leer, wird er verworfen.
 - „Tafel beenden“ (`DELETE /api/rooms/{code}`, nur mit Token) verwirft den Raum sofort samt Werkzeugdaten. Lehrkraft und Schüler werden getrennt, die Tafel erhält `{"type":"ended"}` und wird wieder zur wartenden Anzeige.
 
-Die Lehrkraft gibt Werkzeuge frei (Werkzeugleiste über der Bühne, Aktion `show`/`hide`). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
+Die Lehrkraft gibt Werkzeuge frei (Werkzeugleiste über der Bühne, Aktion `show`/`hide`). Tafel und Schüler sehen und bedienen nur freigegebene Werkzeuge. Für jede Rolle berechnet der Server einen eigenen Zustand. Die Tafel bekommt Schülernamen nur von Werkzeugen, deren Zweck das ist (gezogener Name bei der Zufallsauswahl, Gruppenlisten, Sitzplan), und nur solange die Lehrkraft das Werkzeug freigibt. Meldungen zeigt sie zum Beispiel nur als Anzahlen, und Schüler sehen bei der Zufallsauswahl nur, ob sie selbst dran sind.
 
 ## Lehrer-Konten
 
@@ -69,7 +69,7 @@ Ohne Konten gilt eine gemeinsame PIN, und alles gehört allen (Besitzer 0). `POS
 
 Ein Verlauf (`internal/room/verlauf.go`) reiht bis zu 12 Phasen aneinander, jede mit einer eigenen Unterrichtsvorlage.
 
-- **Stand:** Zu jeder Phase gehören eigene Instanzen der Werkzeuge mit `tools.Templater`, dazu gezeigte Werkzeuge, Freigaben, Anordnung und Hintergrund (`stand`). Der Stand der gezeigten Phase steckt im Raum, die anderen ruhen im Arbeitsspeicher. Eine Phase entsteht erst beim ersten Öffnen aus ihrer Vorlage. Werkzeuge ohne `Templater` (Bild, Mitteilung, Meldungen, Gruppen) gehören der ganzen Tafel.
+- **Stand:** Zu jeder Phase gehören eigene Instanzen der Werkzeuge mit `tools.Templater`, dazu gezeigte Werkzeuge, Freigaben, Anordnung und Hintergrund (`stand`). Der Stand der gezeigten Phase steckt im Raum, die anderen ruhen im Arbeitsspeicher. Eine Phase entsteht erst beim ersten Öffnen aus ihrer Vorlage. Werkzeuge ohne `Templater` (Bild, Mitteilung, Meldungen, Gruppen, Sitzplan) gehören der ganzen Tafel.
 - **Ruhen:** Erfüllt ein Werkzeug `tools.Rester`, ruft der Raum beim Verlassen der Phase `Rest()` auf; der Timer hält damit Countdown und Stoppuhr an. `Leave` gilt auch für ruhende Phasen, und ihre Dateien zählen bei den Speichergrenzen mit.
 - **Kennung:** Der Zustand nennt in `stands` je Werkzeug die Kennung seines Stands. Ändert sie sich, baut der Browser das Werkzeug neu auf. Aktionen und Uploads schicken sie als `stand` mit. Kommt etwas erst nach dem Wechsel an, trägt der Server es bei der Lehrkraft in der ruhenden Phase nach und verwirft es bei Schülern und Tafel.
 - **Vorschau:** `GET /api/rooms/{code}/phasen/{id}` (nur mit Token) liefert, was die Tafel in dieser Phase zeigen würde. Der Raum wechselt dabei nicht, und eine noch nie geöffnete Phase bleibt ungeöffnet. Bilder ruhender Phasen sind nur über ihre zufällige Adresse abrufbar.
@@ -81,7 +81,7 @@ Ein Verlauf (`internal/room/verlauf.go`) reiht bis zu 12 Phasen aneinander, jede
 
 `POST /api/rooms` mit `{"demo": true}` legt eine Tafel an, die `internal/demo` füllt. Zustand und Raumliste nennen sie mit `demo`, damit alle Ansichten sie kennzeichnen.
 
-- **Phasen:** eine je mitgelieferter Vorlage und eine mit weiteren Werkzeugen. `inhalt.go` ersetzt einzelne Einstellungen der Vorlagen und spielt danach die passenden Aktionen (Wörter, Stimmen, Gruppen). Eine neue Vorlage erscheint von selbst, ohne Eintrag dort aber unausgefüllt.
+- **Phasen:** eine je mitgelieferter Vorlage, eine mit weiteren Werkzeugen und eine mit dem Sitzplan. `inhalt.go` ersetzt einzelne Einstellungen der Vorlagen und spielt danach die passenden Aktionen (Wörter, Stimmen, Gruppen). Eine neue Vorlage erscheint von selbst, ohne Eintrag dort aber unausgefüllt.
 - **Klasse:** Jeder erfundene Schüler ist ein `room.Client` ohne Netzwerk. Er bekommt denselben Zustand wie ein Schülergerät und löst dieselben Aktionen aus, mit zufälliger Pause. Werkzeuge brauchen dafür nichts Eigenes. Soll die Klasse auf ein neues Werkzeug reagieren, kommt das in `klasse.go` dazu (`sicht`, `absicht`).
 - **Keine echten Geräte:** `Actor.Simulated` kennzeichnet sie. Sie zählen nicht bei den Höchstzahlen und halten die Tafel nicht am Leben: Ist zwei Stunden lang kein echtes Gerät verbunden, wird sie samt Klasse verworfen.
 
@@ -121,7 +121,7 @@ Die Werkzeuge liegen auf der Tafel frei auf einer Fläche, der Bühne. Position 
 - Das Raster (grob 12 × 6, mittel 24 × 12, fein 48 × 24) ist ein- und ausschaltbar. Ist es an, rasten Position und Größe auf dem Server ein.
 - Die Reihenfolge in `shown` ist der Stapel: Das zuletzt verschobene Werkzeug liegt oben.
 - Alle Rollen erhalten `room.layout` mit `grid`, `rects`, `aspect` und `screen`. Tafel und Lehrkraft bekommen Layout-Änderungen sofort, Schülergeräte gebündelt nach 250 ms (`scheduleStudentsLocked`), weil beim Ziehen viele Nachrichten kommen. Ab 700 px Breite zeigt die Schüleransicht die Werkzeuge damit wie auf der Tafel, schmaler als eine Spalte in Lesereihenfolge.
-- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`). Ein Klick auf ein Werkzeug öffnet daneben ein schwebendes Fenster mit seinen Einstellungen (dem Lehrkraft-Teil des Werkzeugs). Alle Lehrkraft-Teile bleiben dafür eingebunden, das Fenster zeigt nur das gewählte. Gruppen, Meldungen und Zufallsauswahl lassen sich auch einstellen, wenn sie nicht auf der Tafel liegen.
+- Die Lehrkraft sieht in ihrer Ansicht ein verkleinertes Abbild der Tafel (`boardTools` enthält dafür die Tafel-Ansicht der Werkzeuge) und zieht dort die Werkzeuge (`/js/buehne-editor.js`). Ein Klick auf ein Werkzeug öffnet daneben ein schwebendes Fenster mit seinen Einstellungen (dem Lehrkraft-Teil des Werkzeugs). Alle Lehrkraft-Teile bleiben dafür eingebunden, das Fenster zeigt nur das gewählte. Gruppen, Meldungen, Sitzplan und Zufallsauswahl lassen sich auch einstellen, wenn sie nicht auf der Tafel liegen.
 
 Werkzeuge mit Schüleransicht kann die Lehrkraft auch ohne Tafel für die Schülergeräte freigeben (Raum-Aktion `students` mit `{"tool":"zufall","on":true}`). Dann zieht sie zum Beispiel einen Namen nur für sich, und nur der gezogene Schüler sieht „Du bist dran“. Schüler finden solche Werkzeuge direkt in `room.shown`, die Lehrkraft zusätzlich in `room.forStudents`. Die Tafel sieht davon nichts.
 
@@ -177,9 +177,9 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 
 ### Verbindungsabbruch und Wiederkommen (`internal/room/abwesend.go`)
 
-- **Verlassen** (Nachricht `leave` des Schülers, „Alle abmelden“ der Zentrale): `Room.Dismiss` löscht alles über den Schüler in allen Werkzeugen.
+- **Verlassen** (Nachricht `leave` des Schülers, „Alle abmelden“ der Zentrale): `Room.Dismiss` ruft `Leave` in allen Werkzeugen auf, und diese löschen alles über den Schüler. Nur der Sitzplan behält vergebene Plätze.
 - **Abbruch** (jedes andere Ende der Verbindung, auch Neuladen): `Room.Leave` merkt sich den Schüler als abwesend. Werkzeuge mit `tools.Keeper` behalten seine Daten, alle anderen vergessen ihn sofort; so bleiben Abstimmung und Wortwolke anonym. Nur die Lehrkraft bekommt die Abwesenden (`room.away`) und kann sie mit `forget` entfernen. Höchstens 60, darüber fällt weg, wer am längsten fort ist.
-- **Wiedererkennen:** über die `clientId` des Tabs. Kommt ein Kind mit Kennung aus der Zentrale, bildet der Server die `clientId` selbst: `z-` und HMAC-SHA256 über Tafel, Klasse und Kennung. Dasselbe Kind ist damit auf jedem Gerät derselbe Schüler, in jeder Tafel aber ein anderer. Kennungen mit `z-` nimmt der Server von keinem Gerät an. Über den Namen wird nie zugeordnet.
+- **Wiedererkennen:** über die `clientId` des Tabs. Kommt ein Kind mit Kennung aus der Zentrale, bildet der Server die `clientId` selbst: `z-` und HMAC-SHA256 über Tafel, Klasse und Kennung. Dasselbe Kind ist damit auf jedem Gerät derselbe Schüler, in jeder Tafel aber ein anderer. Kennungen mit `z-` nimmt der Server von keinem Gerät an. Über den Namen ordnet der Raum nie zu; das macht nur der Sitzplan für seine Plätze.
 - Verbindet sich ein Gerät neu, bevor der Server das Ende der alten Verbindung bemerkt, zählt der Schüler durchgehend als verbunden.
 
 ### Orte (`internal/tools/meldungen/orte.go`)
@@ -218,6 +218,18 @@ Das Whiteboard (`internal/tools/whiteboard`) nutzt das so:
 - Farben sind Namen der CSS-Farbvariablen (`fg`, `rot`, `blau` …), damit die Striche zum Farbschema der Tafel passen.
 - Grenzen: 3000 Striche, 150 000 Punkte, 100 Schritte zum Rückgängigmachen. Alles nur im Arbeitsspeicher.
 - Im Browser zeichnet die Lehrkraft mit Pointer Events. Apple Pencil und Surface-Stift melden sich als `pen` mit Druckstärke; sobald ein Stift erkannt ist, zeichnet nur noch der Stift (Handballen). Der Stift hat immer Vorrang: Ein Strich, den ein Finger oder der Handballen gerade zieht, wird verworfen, sobald der Stift aufsetzt. Berührungen auf der Fläche und während eines Stiftstrichs auch daneben starten keine Gesten (Scrollen, Zoomen), weil Safari sonst den Stiftstrich abbricht. Die Radiertaste des Surface-Stifts radiert.
+
+## Sitzplan
+
+Der Server (`internal/tools/sitzplan`) hält Tische, Plätze und Personen und rechnet in einem Raum von 1000 × 640 Einheiten, oben ist vorn. Vorlagen, Zeichnung und PDF stehen in `web/static/js/sitzplaene.js`, die große Ansicht der Lehrkraft in `web/static/js/sitzplan-editor.js`, alles selbst geschrieben.
+
+- **Vorlagen** berechnet der Browser passend zur Zahl der Plätze und schickt die fertigen Tische mit `layout`. Danach lassen sie sich einzeln ändern (`addTable`, `moveTable`, `turnTable`, `removeTable`).
+- **Ohne Verbindung** behält eine Person ihren Platz; `Leave` löscht hier nichts. Wer keinen Platz hat und nicht von Hand ergänzt wurde, verschwindet wie bei den anderen Werkzeugen. Wiedererkannt wird zuerst das Gerät, dann der gleiche Name, dann ein Namensanfang („Mila“ und „Mila Marder“). Passt ein Name zu mehreren, entscheidet die Lehrkraft (`same`, `notSame`). „Fehlt“ setzt nur die Lehrkraft.
+- **Ansichten:** Die Tafel bekommt kurze Namen (`label`), ein Schülergerät nur `me` am eigenen Platz, beide keine Kennungen und keine Angaben wie „offline“ oder „fehlt“.
+- **Datei** (`datei.go`): JSON mit `format`, `version`, Raum, Tischen und Namen, im Browser erzeugt. Beim Laden (`load`) prüft der Server alles neu: Format, Version, Grenzen (60 Tische, 60 Plätze, 120 Namen), Namen werden bereinigt wie beim Beitreten.
+- **PDF:** Der Browser zeichnet die Seiten auf ein Canvas und legt sie als JPEG in ein kleines PDF ohne Metadaten. So stimmen auch Buchstaben, die den eingebauten PDF-Schriften fehlen.
+- „Rückgängig“ merkt sich die letzten 20 Stände im Arbeitsspeicher; `clear` löscht auch diese.
+- Kein `Templater`: Der Plan gehört der ganzen Tafel, und in Vorlagen sollen keine Namen stehen.
 
 ## Ein neues Werkzeug hinzufügen
 

@@ -13,6 +13,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/orte.spec.js` | Ort angeben (einzeln und als Gruppe), Anzahlen auf der Tafel, Liste nach Orten, Rückruf, Netzausfall ohne Verlust, Verlassen |
 | `tests/platz.spec.js` | volle Tafel: Kacheln rücken für ein neues Werkzeug zusammen (Klick und Hineinziehen) und danach zurück; Doppelklick legt jedes Werkzeug auf die Tafel |
 | `tests/serverstatus.spec.js` | Fenster „Serverstatus“: Zahlen, Aktualisierung, Warnungen |
+| `tests/sitzplan.spec.js` | Sitzplan: Vorlagen, Zufall, Antippen, Ziehen und Tastatur, Platz bleibt ohne Verbindung, gleiche Namen, Datei und PDF, schmales Gerät |
 | `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
 | `tests/verbindung.spec.js` | Netzausfall bei Schülern, Tafel und Lehrkraft |
 | `tests/verlauf.spec.js` | Unterrichtsverlauf: Phasen wechseln, Stand behalten, Vorschau, speichern, löschen und zurücknehmen; Vorlage laden und zurückholen |

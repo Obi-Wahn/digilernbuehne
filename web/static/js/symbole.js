@@ -31,6 +31,14 @@ const SYMBOLE = {
     ["circle", { cx: 19, cy: 9.5, r: 2.2 }],
     ["path", { d: "M22.5 18c0-2.5-1.5-4.5-3.5-4.5" }],
   ],
+  // Sitzplan: Tafel vorn, davor vier Tische, einer davon gefüllt
+  sitzplan: [
+    ["path", { d: "M7 3.5h10" }],
+    ["rect", { x: 3, y: 7.5, width: 7.5, height: 5, rx: 1 }],
+    ["rect", { x: 13.5, y: 7.5, width: 7.5, height: 5, rx: 1, fill: true }],
+    ["rect", { x: 3, y: 16, width: 7.5, height: 5, rx: 1 }],
+    ["rect", { x: 13.5, y: 16, width: 7.5, height: 5, rx: 1 }],
+  ],
   // Arbeitsform/Ampel: Ampelgehäuse mit drei Lampen
   arbeitsform: [
     ["rect", { x: 7, y: 2, width: 10, height: 20, rx: 3 }],

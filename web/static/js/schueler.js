@@ -49,10 +49,10 @@ $("leave").addEventListener("click", () => {
 });
 
 // Werkzeuge, die die Schüler direkt ansprechen (Mitteilung, „Du bist dran“,
-// eigene Gruppe). Sie stehen über allem, nicht unter der Tafel, wo man sie
+// eigene Gruppe, eigener Platz). Sie stehen über allem, nicht unter der Tafel, wo man sie
 // auf breiten Geräten erst nach dem Scrollen sieht. Liegt eins davon auf der
 // Bühne, bleibt es dort.
-const OBEN = new Set(["nachricht", "zufall", "gruppen"]);
+const OBEN = new Set(["nachricht", "zufall", "gruppen", "sitzplan"]);
 
 // Höhe der Kacheln oben an die Bühne weitergeben, damit sie samt Bühne ohne
 // Scrollen auf den Bildschirm passt (--oben-h im CSS). Kleine Schwankungen

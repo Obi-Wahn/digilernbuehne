@@ -37,7 +37,7 @@ func (r *Room) Leave(c Client) { r.leave(c, true) }
 
 // Dismiss entfernt einen Client, der die Tafel verlässt oder abgemeldet wird.
 // Hat der Schüler keine weitere Verbindung im Raum, werden seine Daten in
-// allen Werkzeugen gelöscht.
+// allen Werkzeugen gelöscht. Nur der Sitzplan behält vergebene Plätze.
 func (r *Room) Dismiss(c Client) { r.leave(c, false) }
 
 func (r *Room) leave(c Client, keep bool) {
