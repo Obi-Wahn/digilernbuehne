@@ -100,6 +100,25 @@ test2("Ein Kind bekommt auf einem anderen Gerät Ort und Meldung zurück", async
   await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 1 verbunden");
 });
 
+test2("Klassenliste: Die Lehrkraft sieht, wer noch nicht angemeldet ist", async ({ server, geraet }) => {
+  const lehrkraft = await geraet();
+  await lehrkraft.goto(`${server.adresse}/lehrkraft#zentrale=${schluessel({ rolle: "lehrkraft", id: "k-linde", name: "Frau Linde", klassen: [KLASSE] })}`);
+  await lehrkraft.locator("#newBoard").click();
+  await expect(lehrkraft.locator("#roomCode")).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  await lehrkraft.locator("#toggleStudents").click();
+  await expect(lehrkraft.locator(".klasse-fehlt")).toHaveCount(0);
+
+  const kinder = ["Ben", "Lea", "Mia"].map((name) => ({ id: `c-${name}`, name }));
+  const kind = await geraet();
+  await kind.goto(`${server.adresse}/schueler#zentrale=${schluessel({ rolle: "kind", id: "c-Mia", name: "Mia", klassen: [KLASSE], kinder })}`);
+  await expect(kind.locator("#you")).toHaveText("Mia");
+  await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 1 verbunden, 2 nicht angemeldet");
+  await expect(lehrkraft.locator(".klasse-fehlt")).toHaveText("Ben, Lea");
+
+  await kind.close();
+  await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 0 verbunden, 1 offline, 2 nicht angemeldet");
+});
+
 test2("Ohne gültigen Schlüssel bleibt die PIN", async ({ server, geraet }) => {
   const seite = await geraet();
   await seite.goto(`${server.adresse}/lehrkraft#zentrale=kaputt`);

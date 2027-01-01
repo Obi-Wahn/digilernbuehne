@@ -64,6 +64,8 @@ type Room struct {
 	clients map[Client]struct{}
 	// away: Schüler, deren Verbindung abgerissen ist (siehe abwesend.go).
 	away map[string]awayStudent
+	// roster: Klassenliste der Zentrale (siehe klassenliste.go), leer ohne.
+	roster []tools.Student
 	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
 	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
 	studentTimer *time.Timer
@@ -579,6 +581,7 @@ type RoomView struct {
 	Background   *BackgroundView `json:"background,omitempty"`
 	Students     []StudentInfo   `json:"students,omitempty"` // nur Lehrkraft
 	Away         []AwayInfo      `json:"away,omitempty"`     // nur Lehrkraft
+	Roster       *RosterView     `json:"roster,omitempty"`   // nur Lehrkraft
 	You          *YouInfo        `json:"you,omitempty"`
 	Flow         *FlowView       `json:"flow,omitempty"`       // nur Lehrkraft
 	CanRestore   bool            `json:"canRestore,omitempty"` // nur Lehrkraft
@@ -647,6 +650,7 @@ func (r *Room) stateLocked(a tools.Actor) State {
 	}
 	if a.Role == tools.RoleTeacher {
 		st.Room.Away = r.awayViewLocked()
+		st.Room.Roster = r.rosterViewLocked(students)
 		st.Room.ForStudents = slices.Clone(r.forStudents)
 		st.Room.Flow = r.flowViewLocked()
 		st.Room.CanRestore = r.former != nil
@@ -910,6 +914,7 @@ func (r *Room) end() {
 	}
 	clear(r.clients)
 	clear(r.away)
+	r.roster = nil
 	clear(r.tools)
 	r.shown = nil
 	r.forStudents = nil

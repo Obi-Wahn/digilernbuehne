@@ -13,6 +13,7 @@
 //     Orten, alle zurückrufen und sehen, wer sich zurückgemeldet hat.
 //   - Offline: Wer nur die Verbindung verloren hat, bleibt mit Meldung, Ort und
 //     Gruppe in der Liste.
+//   - Klassenliste der Schulapp-Zentrale: wer noch nicht angemeldet ist.
 import { h, serverNow } from "/js/client.js";
 import { symbol } from "/js/symbole.js";
 import { groupColor } from "/tools/gruppen.js";
@@ -215,11 +216,13 @@ export function klasse(el, tools) {
     const now = serverNow();
     // Ohne Verbindung nur, wer noch etwas in der Liste hat.
     const weg = new Map((st.room.away ?? [])
-      .filter((s) => ort || groupOf[s.clientId] || meld.some((e) => e.clientId === s.clientId))
+      .filter((s) => ort || s.listed || groupOf[s.clientId] || meld.some((e) => e.clientId === s.clientId))
       .map((s) => [s.clientId, s]));
     const students = [...verbunden, ...weg.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
 
-    title.textContent = `Klasse · ${verbunden.length} verbunden${weg.size ? `, ${weg.size} offline` : ""}`;
+    const fehlend = st.room.roster?.missing ?? [];
+    title.textContent = `Klasse · ${verbunden.length} verbunden${weg.size ? `, ${weg.size} offline` : ""}${fehlend.length ? `, ${fehlend.length} nicht angemeldet` : ""}`;
+    note.textContent = `${st.room.roster ? "Die Klassenliste kommt aus der Schulapp-Zentrale und wird hier nicht gespeichert." : "Namen sind frei gewählt und werden nicht gespeichert."} Mitteilungen an einzelne sieht nur dieser Schüler.`;
     const hilfe = meld.filter((e) => e.status === "hilfe").length;
     const fertig = meld.filter((e) => e.status === "fertig").length;
     chips.replaceChildren(...[
@@ -228,7 +231,7 @@ export function klasse(el, tools) {
       meld.length ? h("button", { type: "button", class: "small ghost", onclick: () => tools.action("meldungen", "clearAll") }, "Alle zurücksetzen") : null,
     ].filter(Boolean));
     meldHint.hidden = tools.released("meldungen") || verbunden.length === 0;
-    zeigeOrte(ort, students, weg);
+    zeigeOrte(ort, students, weg, fehlend.length);
 
     const toAll = msgs.find((m) => !m.to);
     allLast.hidden = !toAll;
@@ -302,6 +305,11 @@ export function klasse(el, tools) {
     const lis = ort && ansicht.orte
       ? nachOrten(mitGruppe(geordnet, groupOf), ort).flatMap(([name, kinder]) => [ortKopf(name, kinder.length), ...kinder.map(zeile)])
       : geordnet.map(zeile);
+    if (fehlend.length) {
+      fehltKopf.lastChild.textContent = fehlend.length;
+      fehltNamen.textContent = fehlend.join(", ");
+      lis.push(fehltKopf, fehltNamen);
+    }
     // Nur umsortieren, wenn sich die Reihenfolge ändert: Umhängen nähme
     // einem gerade offenen Eingabefeld den Fokus.
     const same = lis.length === list.children.length && lis.every((li, i) => list.children[i] === li);
@@ -311,6 +319,10 @@ export function klasse(el, tools) {
       if (focus && list.contains(focus)) focus.focus();
     }
   }
+
+  // Wer laut Klassenliste noch gar nicht in der Tafel war
+  const fehltKopf = h("li", { class: "klasse-ort ohne" }, h("strong", {}, "Nicht angemeldet"), h("span", { class: "muted" }));
+  const fehltNamen = h("li", { class: "klasse-fehlt" });
 
   const koepfe = new Map(); // Ort -> Überschrift
   function ortKopf(name, n) {
@@ -324,7 +336,7 @@ export function klasse(el, tools) {
   }
 
   /** Umschalter, Rückruf und wie viele sich zurückgemeldet haben. */
-  function zeigeOrte(ort, students, weg) {
+  function zeigeOrte(ort, students, weg, nichtDa) {
     orteZeile.hidden = !ort;
     namenBtn.setAttribute("aria-pressed", String(!ansicht.orte));
     orteBtn.setAttribute("aria-pressed", String(ansicht.orte));
@@ -338,6 +350,7 @@ export function klasse(el, tools) {
     rufZahl.textContent = `${students.length - fehlen.length} zurückgemeldet · ${fehlen.length} ${fehlen.length === 1 ? "fehlt" : "fehlen"}`;
     rufBalken.value = students.length ? (students.length - fehlen.length) / students.length : 0;
     rufHinweis.textContent = (offline ? `${offline} ${offline === 1 ? "Gerät ist" : "Geräte sind"} offline und ${offline === 1 ? "hat" : "haben"} den Rückruf vielleicht nicht bekommen. ` : "")
+      + (nichtDa ? `${nichtDa} ${nichtDa === 1 ? "Kind ist" : "Kinder sind"} nicht angemeldet und nicht mitgezählt. ` : "")
       + "Gezählt werden nur Meldungen, bitte im Raum nachzählen.";
   }
 

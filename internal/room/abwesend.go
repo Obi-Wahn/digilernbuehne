@@ -1,6 +1,7 @@
 package room
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +29,8 @@ type AwayInfo struct {
 	ClientID string `json:"clientId"`
 	Name     string `json:"name"`
 	Since    int64  `json:"since"`
+	// Listed: steht in der Klassenliste der Zentrale.
+	Listed bool `json:"listed,omitempty"`
 }
 
 // Leave entfernt einen Client, dessen Verbindung abgerissen ist. Hat ein
@@ -97,7 +100,8 @@ func (r *Room) leaveToolsLocked(clientID string, all bool) {
 func (r *Room) awayViewLocked() []AwayInfo {
 	out := make([]AwayInfo, 0, len(r.away))
 	for id, s := range r.away {
-		out = append(out, AwayInfo{id, s.name, s.since.UnixMilli()})
+		listed := slices.ContainsFunc(r.roster, func(k tools.Student) bool { return k.ClientID == id })
+		out = append(out, AwayInfo{id, s.name, s.since.UnixMilli(), listed})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)

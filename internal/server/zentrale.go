@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/obi-wahn/digilernbuehne/internal/store"
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
 const (
@@ -44,11 +45,14 @@ const (
 	zentraleApp             = "digilernbuehne"
 	zentraleVersion         = 1
 	minGeheimnis            = 32
-	maxSchluessel           = 8000
+	// maxSchluessel reicht für die Liste einer Klasse mit 60 Kindern.
+	maxSchluessel = 16000
 	// kindDauer: so lange gilt die Anmeldung eines Kindes (ein Schultag).
 	kindDauer = 12 * time.Hour
 	// maxKinder begrenzt die Anmeldungen von Kindern im Speicher.
 	maxKinder = 5000
+	// maxListe begrenzt die Klassenliste in einem Schlüssel.
+	maxListe = 100
 	// zentralePrefix kennzeichnet Gerätekennungen von Kindern aus der Zentrale.
 	zentralePrefix = "z-"
 )
@@ -67,9 +71,24 @@ type schluessel struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
 	Klassen []Klasse `json:"klassen"`
-	An      string   `json:"an"`
-	Exp     float64  `json:"exp"`
-	N       string   `json:"n"`
+	// Kinder ist die Klassenliste. Die Zentrale legt sie nur dem Schlüssel
+	// eines Kindes bei („namensliste“ in /api/info).
+	Kinder []listenKind `json:"kinder"`
+	An     string       `json:"an"`
+	Exp    float64      `json:"exp"`
+	N      string       `json:"n"`
+}
+
+// listenKind ist ein Kind aus der Klassenliste der Zentrale.
+type listenKind struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// klassenliste ist die zuletzt bekommene Liste einer Klasse (nur im Arbeitsspeicher).
+type klassenliste struct {
+	kinder []listenKind
+	exp    time.Time
 }
 
 // kind ist ein über die Zentrale angemeldetes Kind (nur im Arbeitsspeicher).
@@ -86,8 +105,9 @@ type zentrale struct {
 	geheimnis string
 
 	mu      sync.Mutex
-	benutzt map[string]time.Time // Zufallsnummern bis zu ihrem Ablauf
-	kinder  map[string]*kind     // Token -> Kind
+	benutzt map[string]time.Time    // Zufallsnummern bis zu ihrem Ablauf
+	kinder  map[string]*kind        // Token -> Kind
+	listen  map[string]klassenliste // Kennung der Klasse -> Liste
 }
 
 func newZentrale(geheimnis string) *zentrale {
@@ -95,7 +115,7 @@ func newZentrale(geheimnis string) *zentrale {
 	if len(geheimnis) < minGeheimnis {
 		geheimnis = ""
 	}
-	return &zentrale{geheimnis: geheimnis, benutzt: map[string]time.Time{}, kinder: map[string]*kind{}}
+	return &zentrale{geheimnis: geheimnis, benutzt: map[string]time.Time{}, kinder: map[string]*kind{}, listen: map[string]klassenliste{}}
 }
 
 func (z *zentrale) aktiv() bool { return z != nil && z.geheimnis != "" }
@@ -163,6 +183,7 @@ func (z *zentrale) kindAnmelden(id, name string, klasse Klasse, jetzt time.Time)
 			delete(z.kinder, t)
 		}
 	}
+	z.altesLoeschen(jetzt)
 	if len(z.kinder) >= maxKinder {
 		return "", false
 	}
@@ -195,9 +216,55 @@ func (z *zentrale) clientID(tok, raum string) string {
 	if k == nil || k.id == "" {
 		return ""
 	}
+	return z.geraet(raum, k.klasse.ID, k.id)
+}
+
+func (z *zentrale) geraet(raum, klasse, id string) string {
 	mac := hmac.New(sha256.New, []byte(z.geheimnis))
-	mac.Write([]byte("geraet\x00" + raum + "\x00" + k.klasse.ID + "\x00" + k.id))
+	mac.Write([]byte("geraet\x00" + raum + "\x00" + klasse + "\x00" + id))
 	return zentralePrefix + hex.EncodeToString(mac.Sum(nil))[:32]
+}
+
+func (z *zentrale) altesLoeschen(jetzt time.Time) {
+	for id, l := range z.listen {
+		if l.exp.Before(jetzt) {
+			delete(z.listen, id)
+		}
+	}
+}
+
+// listeMerken hebt die Klassenliste aus dem Schlüssel eines Kindes auf. Sie
+// kommt oft an, bevor die Lehrkraft die Tafel öffnet.
+func (z *zentrale) listeMerken(klasse string, kinder []listenKind, jetzt time.Time) {
+	var l []listenKind
+	for _, k := range kinder {
+		k.ID, k.Name = strings.TrimSpace(k.ID), cleanName(k.Name)
+		if k.ID != "" && k.Name != "" && len(l) < maxListe {
+			l = append(l, k)
+		}
+	}
+	if len(l) == 0 {
+		return
+	}
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	z.listen[klasse] = klassenliste{l, jetzt.Add(kindDauer)}
+}
+
+// liste liefert die Kinder einer Klasse mit den Gerätekennungen, unter denen
+// sie in der Tafel raum laufen würden.
+func (z *zentrale) liste(raum, klasse string, jetzt time.Time) []tools.Student {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	l := z.listen[klasse]
+	if l.exp.Before(jetzt) {
+		return nil
+	}
+	out := make([]tools.Student, len(l.kinder))
+	for i, k := range l.kinder {
+		out[i] = tools.Student{ClientID: z.geraet(raum, klasse, k.ID), Name: k.Name}
+	}
+	return out
 }
 
 // verbunden merkt sich das Gerät eines Kindes, damit „Alle abmelden“ es trennt.
@@ -222,6 +289,9 @@ func (z *zentrale) abmelden(klassen []Klasse) []*wsClient {
 	}
 	z.mu.Lock()
 	defer z.mu.Unlock()
+	for id := range ids {
+		delete(z.listen, id)
+	}
 	var out []*wsClient
 	for t, k := range z.kinder {
 		if ids[k.klasse.ID] {
@@ -257,7 +327,7 @@ func ZentraleGeheimnis() string {
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"app": zentraleApp, "zentrale": zentraleVersion,
 		"zentraleAktiv": s.zentrale.aktiv(), "version": s.cfg.Version,
-		"anmeldung": map[string]any{"lehrkraft": "/lehrkraft", "schueler": "/schueler", "namensliste": false}})
+		"anmeldung": map[string]any{"lehrkraft": "/lehrkraft", "schueler": "/schueler", "namensliste": true}})
 }
 
 // zentraleSchluessel liest den Schlüssel aus der Anfrage. Ohne gültigen
@@ -266,7 +336,9 @@ func (s *Server) zentraleSchluessel(w http.ResponseWriter, r *http.Request) (sch
 	var p struct {
 		Key string `json:"key"`
 	}
-	if !decode(w, r, &p) {
+	// Mit Klassenliste ist ein Schlüssel größer als andere Anfragen.
+	if json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSchluessel+200)).Decode(&p) != nil {
+		writeError(w, http.StatusBadRequest, "ungültige Anfrage")
 		return schluessel{}, false
 	}
 	k, ok := s.zentrale.pruefen(p.Key, time.Now())
@@ -338,6 +410,12 @@ func (s *Server) handleZentraleKind(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, errBusy)
 		return
 	}
+	if k.Rolle == "kind" {
+		s.zentrale.listeMerken(klasse.ID, k.Kinder, time.Now())
+		for _, rm := range s.hub.ForKlasse(klasse.ID) {
+			rm.SetRoster(s.zentrale.liste(rm.Code, klasse.ID, time.Now()))
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "name": name, "klasse": klasse,
 		"tafeln": s.tafelnDerKlasse(klasse.ID)})
 }
@@ -372,6 +450,7 @@ func (s *Server) handleZentraleAbmelden(w http.ResponseWriter, r *http.Request) 
 	// Auch wer gerade keine Verbindung hat, soll nicht in der Liste bleiben.
 	for _, kl := range k.Klassen {
 		for _, rm := range s.hub.ForKlasse(strings.TrimSpace(kl.ID)) {
+			rm.SetRoster(nil)
 			rm.ForgetAway(zentralePrefix)
 		}
 	}
