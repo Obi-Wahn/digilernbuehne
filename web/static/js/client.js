@@ -306,6 +306,7 @@ export function formatDuration(ms) {
 export const ABSCHNITTE = {
   inhalt: ["Inhalt", true],
   bedienen: ["Bedienen", true],
+  sichern: ["Sichern", true],
   darstellung: ["Darstellung", false],
   schueler: ["Schülergeräte", false],
 };

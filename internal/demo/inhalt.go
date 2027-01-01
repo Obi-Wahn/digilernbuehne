@@ -123,7 +123,7 @@ var ausgefuellt = map[string]struct {
 }
 
 // phasen liefert die Phasen der Demo: alle mitgelieferten Vorlagen und am Ende
-// die Werkzeuge, die in keiner Vorlage vorkommen.
+// die Werkzeuge, die in keiner Vorlage vorkommen, darunter der Sitzplan.
 func phasen() []phasenInhalt {
 	var out []phasenInhalt
 	for _, e := range mitgeliefert.Templates() {
@@ -142,7 +142,7 @@ func phasen() []phasenInhalt {
 		p.spiele = inhalt.spiele
 		out = append(out, p)
 	}
-	return append(out, weitere())
+	return append(out, weitere(), sitzplanPhase())
 }
 
 // ersetze überschreibt einzelne Einstellungen eines Werkzeugs.
@@ -188,6 +188,28 @@ func weitere() phasenInhalt {
 					r.schueler(i, "nachricht", "read", daten{"id": 2})
 				}
 			}
+		},
+	}
+}
+
+// sitzplanPhase zeigt die Klasse an Vierertischen.
+func sitzplanPhase() phasenInhalt {
+	return phasenInhalt{
+		name: "Sitzplan",
+		vorlage: room.Template{
+			Version:    room.TemplateVersion,
+			Shown:      []string{"sitzplan"},
+			Grid:       room.Grid{On: true, Cols: 24, Rows: 12},
+			Rects:      map[string]room.Rect{"sitzplan": {X: 0, Y: 0, W: 1, H: 1}},
+			Background: room.TemplateBackground{Color: "standard", Scheme: "dunkel"},
+		},
+		spiele: func(r *regie) {
+			var tische []daten
+			for i := range (len(r.klasse.schueler) + 3) / 4 {
+				tische = append(tische, daten{"x": 180 + i%3*320, "y": 190 + i/3*260, "cols": 2, "rows": 2})
+			}
+			r.tu("sitzplan", "layout", daten{"scale": 1.25, "tables": tische})
+			r.tu("sitzplan", "random", daten{"all": true})
 		},
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/tools/links"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/meldungen"
 	mitteilung "github.com/obi-wahn/digilernbuehne/internal/tools/nachricht"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/sitzplan"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/uhr"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/whiteboard"
@@ -29,7 +30,7 @@ func testHub() *room.Hub {
 	return room.NewHub(tools.NewRegistry(
 		timer.Tool{}, meldungen.Tool{}, mitteilung.Tool{}, zufall.Tool{}, gruppen.Tool{}, arbeitsform.Tool{},
 		uhr.Tool{}, wuerfel.Tool{}, aufgabe.Tool{}, beitreten.Tool{}, links.Tool{}, abstimmung.Tool{},
-		wortwolke.Tool{}, bild.Tool{}, whiteboard.Tool{},
+		wortwolke.Tool{}, bild.Tool{}, whiteboard.Tool{}, sitzplan.Tool{},
 	))
 }
 
@@ -63,6 +64,11 @@ type lehrkraftSicht struct {
 				Status string `json:"status"`
 			} `json:"entries"`
 		} `json:"meldungen"`
+		Sitzplan struct {
+			People []struct {
+				Seated bool `json:"seated"`
+			} `json:"people"`
+		} `json:"sitzplan"`
 		Nachricht struct {
 			Messages []struct {
 				ReadBy []string `json:"readBy"`
@@ -154,6 +160,14 @@ func TestDemoIstAusgefuellt(t *testing.T) {
 	m := p.st.Tools
 	if len(m.Gruppen.Groups) != 6 || len(m.Gruppen.Groups[0].Members) != 4 || len(m.Meldungen.Entries) != 7 || len(m.Nachricht.Messages) != 2 {
 		t.Errorf("Gruppen, Meldungen oder Mitteilungen fehlen: %+v", m)
+	}
+	if len(m.Sitzplan.People) != len(namen) {
+		t.Errorf("%d Personen auf dem Sitzplan", len(m.Sitzplan.People))
+	}
+	for _, q := range m.Sitzplan.People {
+		if !q.Seated {
+			t.Error("nicht alle haben einen Platz")
+		}
 	}
 }
 
