@@ -13,7 +13,7 @@
 // und gehören nach dem Senden zur Mitteilung. Alles liegt nur im
 // Arbeitsspeicher (internal/ablage). Verlässt ein Schüler den Raum, werden
 // Mitteilungen nur an ihn (samt Dateien) und seine Lesebestätigungen
-// gelöscht. Das frühere Werkzeug „Dateien“ ist hierin aufgegangen.
+// gelöscht; reißt nur die Verbindung ab, bleiben sie. Das frühere Werkzeug „Dateien“ ist hierin aufgegangen.
 package nachricht
 
 import (
@@ -111,6 +111,9 @@ func (in *instance) Size() int {
 	}
 	return n
 }
+
+// KeepsAway: siehe tools.Keeper.
+func (in *instance) KeepsAway() {}
 
 func (in *instance) SetStudents(list []tools.Student) { in.students = list }
 

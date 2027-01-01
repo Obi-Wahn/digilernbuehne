@@ -175,6 +175,19 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 {"type":"action","tool":"bild","action":"fit","data":{"fit":"fuellen"}} // Lehrkraft: Kachel füllen statt ganzes Bild
 ```
 
+### Verbindungsabbruch und Wiederkommen (`internal/room/abwesend.go`)
+
+- **Verlassen** (Nachricht `leave` des Schülers, „Alle abmelden“ der Zentrale): `Room.Dismiss` ruft `Leave` in allen Werkzeugen auf, und diese löschen alles über den Schüler. Nur der Sitzplan behält vergebene Plätze.
+- **Abbruch** (jedes andere Ende der Verbindung, auch Neuladen): `Room.Leave` merkt sich den Schüler als abwesend. Werkzeuge mit `tools.Keeper` behalten seine Daten, alle anderen vergessen ihn sofort; so bleiben Abstimmung und Wortwolke anonym. Nur die Lehrkraft bekommt die Abwesenden (`room.away`) und kann sie mit `forget` entfernen. Höchstens 60, darüber fällt weg, wer am längsten fort ist.
+- **Wiedererkennen:** über die `clientId` des Tabs. Kommt ein Kind mit Kennung aus der Zentrale, bildet der Server die `clientId` selbst: `z-` und HMAC-SHA256 über Tafel, Klasse und Kennung. Dasselbe Kind ist damit auf jedem Gerät derselbe Schüler, in jeder Tafel aber ein anderer. Kennungen mit `z-` nimmt der Server von keinem Gerät an. Steht `namensliste` in `/api/info` auf `true`, kann die Zentrale dem Schlüssel eines Kindes die ganze Klassenliste beilegen (`kinder`). Der Server hält sie höchstens 12 Stunden im Arbeitsspeicher und gibt sie mit `Room.SetRoster` an die Tafeln der Klasse; `room.roster` nennt nur der Lehrkraft die Namen, die weder verbunden noch offline sind. Über den Namen ordnet der Raum nie zu; das macht nur der Sitzplan für seine Plätze.
+- Verbindet sich ein Gerät neu, bevor der Server das Ende der alten Verbindung bemerkt, zählt der Schüler durchgehend als verbunden.
+
+### Orte (`internal/tools/meldungen/orte.go`)
+
+- Aktionen der Lehrkraft: `places` (Einstellungen und vorgegebene Orte), `recall` und `recallEnd` (Rückruf), `present` (jemand ist wieder da), `deleteAll`. Schüler: `place` und `back`.
+- Die Gruppen kommen vom Raum: Das Werkzeug mit `tools.Grouper` liefert sie, `tools.GroupAware` bekommt sie nach jeder Änderung. Während eines Rückrufs gilt `place` nur für das eigene Gerät, sonst gälte die ganze Gruppe als zurück, sobald ein Kind da ist.
+- Den Text des Rückrufs schickt die Seite der Lehrkraft als normale Mitteilung.
+
 ### Schul-Apps der Zentrale (`internal/tools/schulapps`)
 
 Das Werkzeug „Schul-Apps“ zeigt die Apps der Schulapp-Zentrale als Kacheln; ein Tipp öffnet die App in einem neuen Tab, eingebettet wird nichts. Der Server der DigiLernbühne holt die Liste selbst von der öffentlichen Schnittstelle der Zentrale (`GET <Zentrale>/api/startseite`, dieselbe wie ihre Startseite für die Klasse). So braucht die Zentrale keine Änderung und der Browser keine Ausnahme in der CSP. Es kommen nur Apps an, die die Zentrale für Schüler freigegeben hat und die laufen.
@@ -225,7 +238,7 @@ Der Server (`internal/tools/sitzplan`) hält Tische, Plätze und Personen und re
    - `New()` liefert eine `tools.Instance` pro Raum:
      - `Handle(actor, action, data)` prüft die Rolle und ändert den Zustand.
      - `View(actor)` legt fest, was diese Rolle sieht (`nil` heißt nichts).
-     - `Leave(clientID)` löscht die Daten eines Schülers, der gegangen ist.
+     - `Leave(clientID)` löscht die Daten eines Schülers, der gegangen ist. Erfüllt die Instanz `tools.Keeper` (Meldungen, Gruppen, Mitteilung), ruft der Raum `Leave` bei einem bloßen Verbindungsabbruch noch nicht auf, siehe „Verbindungsabbruch“.
    - Methoden laufen unter der Sperre des Raums, eigene Mutexe sind also nicht nötig.
    - Hat ein Werkzeug viele kleine Änderungen in kurzer Zeit (wie das Whiteboard), erfüllt es zusätzlich `tools.Streamer` (siehe „Live-Nachrichten“).
    - Braucht ein Werkzeug die Liste der gerade verbundenen Schüler (wie Zufallsauswahl und Gruppen), erfüllt die Instanz zusätzlich `tools.StudentAware`. Der Raum ruft dann `SetStudents(liste)` beim Anlegen und bei jedem Beitritt und Verlassen auf. Eine gespeicherte Namensliste gibt es nicht.

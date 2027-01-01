@@ -6,8 +6,11 @@
 //   - Tafel: nur Anzahlen, damit niemand bloßgestellt wird;
 //   - Schüler: nur der eigene Status.
 //
-// Meldungen liegen nur im Arbeitsspeicher und verschwinden, sobald ein
-// Schüler den Raum verlässt.
+// Auf Wunsch fragt es auch nach dem Ort, wenn die Klasse im Schulgebäude
+// verteilt arbeitet (orte.go).
+//
+// Meldungen und Orte liegen nur im Arbeitsspeicher und verschwinden, sobald
+// ein Schüler den Raum verlässt. Reißt nur die Verbindung ab, bleiben sie.
 package meldungen
 
 import (
@@ -34,7 +37,7 @@ func (Tool) Info() tools.Info {
 	return tools.Info{
 		ID:          "meldungen",
 		Name:        "Meldungen",
-		Description: "Schüler melden „fertig“ oder „Hilfe“. Die Tafel zeigt nur Anzahlen.",
+		Description: "Schüler melden „fertig“ oder „Hilfe“, auf Wunsch auch, wo sie arbeiten. Die Tafel zeigt nur Anzahlen.",
 		StudentView: true,
 		Size:        [2]float64{6.0 / 24, 3.0 / 12},
 	}
@@ -45,7 +48,7 @@ func (t Tool) New() tools.Instance {
 	if now == nil {
 		now = time.Now
 	}
-	return &instance{now: now, entries: map[string]*entry{}}
+	return &instance{now: now, entries: map[string]*entry{}, orte: newOrte()}
 }
 
 type entry struct {
@@ -57,11 +60,18 @@ type entry struct {
 type instance struct {
 	now     func() time.Time
 	entries map[string]*entry // nach ClientID
+	orte    orte
 }
+
+// KeepsAway: siehe tools.Keeper.
+func (in *instance) KeepsAway() {}
 
 func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) error {
 	switch a.Role {
 	case tools.RoleStudent:
+		if action == "place" || action == "back" {
+			return in.handleOrtStudent(a, action, data)
+		}
 		if action != "set" {
 			return tools.ErrUnknownAction(action)
 		}
@@ -91,8 +101,11 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 			delete(in.entries, p.ClientID)
 		case "clearAll":
 			clear(in.entries)
+		case "deleteAll":
+			clear(in.entries)
+			in.orte.reset()
 		default:
-			return tools.ErrUnknownAction(action)
+			return in.handleOrtTeacher(action, data)
 		}
 	default:
 		return tools.ErrForbidden
@@ -121,23 +134,30 @@ func (in *instance) View(a tools.Actor) any {
 			}
 			return list[i].Since < list[j].Since
 		})
-		return map[string]any{"entries": list}
+		v := map[string]any{"entries": list}
+		in.orte.teacherView(v)
+		return v
 	case tools.RoleBoard:
 		counts := map[string]int{StatusFertig: 0, StatusHilfe: 0}
 		for _, e := range in.entries {
 			counts[e.Status]++
 		}
-		return map[string]any{"counts": counts}
+		v := map[string]any{"counts": counts}
+		in.orte.boardView(v)
+		return v
 	case tools.RoleStudent:
 		status := ""
 		if e, ok := in.entries[a.ClientID]; ok {
 			status = e.Status
 		}
-		return map[string]any{"status": status}
+		v := map[string]any{"status": status}
+		in.orte.studentView(v, a.ClientID)
+		return v
 	}
 	return nil
 }
 
 func (in *instance) Leave(clientID string) {
 	delete(in.entries, clientID)
+	delete(in.orte.at, clientID)
 }

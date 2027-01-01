@@ -18,7 +18,7 @@ import (
 	"github.com/obi-wahn/digilernbuehne/web"
 )
 
-// Anmeldung über die Schulapp-Zentrale. Gewünscht von Tobias am 30.12.2026:
+// Anmeldung über die Schulapp-Zentrale:
 // Lehrkräfte und Kinder kommen mit ihren Konten aus der Zentrale an. Ohne
 // Zentrale bleibt alles wie bisher. Alle Namen sind erfunden.
 
@@ -83,7 +83,7 @@ func TestZentraleOhneGeheimnis(t *testing.T) {
 		t.Errorf("info: %v", info)
 	}
 	a, _ := info["anmeldung"].(map[string]any)
-	if info["app"] != "digilernbuehne" || a["lehrkraft"] != "/lehrkraft" || a["schueler"] != "/schueler" || a["namensliste"] != false {
+	if info["app"] != "digilernbuehne" || a["lehrkraft"] != "/lehrkraft" || a["schueler"] != "/schueler" || a["namensliste"] != true {
 		t.Errorf("Anmeldung: %v", info)
 	}
 	k := key(map[string]any{"rolle": "lehrkraft", "id": "k-mueller", "name": "Frau Müller"})

@@ -323,6 +323,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	if p.Klasse != "" && !p.Demo {
 		if k, ok := s.klasseFuerTafel(bearer(r), p.Klasse); ok {
 			rm.SetKlasse(k.ID, k.Name)
+			rm.SetRoster(s.zentrale.liste(rm.Code, k.ID, time.Now()))
 		}
 	}
 	out := map[string]any{

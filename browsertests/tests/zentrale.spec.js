@@ -2,7 +2,7 @@
 // über die Kachel direkt in die Tafel seiner Klasse. Die Einmal-Schlüssel
 // baut der Test selbst, so wie die Zentrale. Namen sind erfunden.
 import { createHmac, randomBytes } from "node:crypto";
-import { anmelden, expect, test } from "../hilfen/buehne.js";
+import { anmelden, expect, test, werkzeugOeffnen } from "../hilfen/buehne.js";
 import { starteServer } from "../hilfen/server.js";
 
 const GEHEIMNIS = "geheimnis-nur-fuer-browsertests-0123456789";
@@ -67,6 +67,56 @@ test2("Lehrkraft und Kinder kommen über die Zentrale an", async ({ server, gera
   expect(antwort.ok()).toBeTruthy();
   await expect(mia.locator("#joinError")).toContainText("abgemeldet");
   await expect(gast.locator("#you")).toHaveText("Igel");
+});
+
+test2("Ein Kind bekommt auf einem anderen Gerät Ort und Meldung zurück", async ({ server, geraet }) => {
+  const lehrkraft = await geraet();
+  await lehrkraft.goto(`${server.adresse}/lehrkraft#zentrale=${schluessel({ rolle: "lehrkraft", id: "k-linde", name: "Frau Linde", klassen: [KLASSE] })}`);
+  await lehrkraft.locator("#newBoard").click();
+  await expect(lehrkraft.locator("#roomCode")).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  const fenster = await werkzeugOeffnen(lehrkraft, "meldungen");
+  await fenster.getByLabel("Nach dem Ort fragen").check();
+  await fenster.getByLabel("Ort hinzufügen").fill("U001");
+  await fenster.getByRole("button", { name: "Hinzufügen" }).click();
+  await lehrkraft.locator("#toolPanel .auf-tafel").click();
+
+  const oeffnen = async () => {
+    const seite = await geraet();
+    await seite.goto(`${server.adresse}/schueler#zentrale=${schluessel({ rolle: "kind", id: "c1", name: "Mia", klassen: [KLASSE] })}`);
+    await expect(seite.locator("#you")).toHaveText("Mia");
+    return seite;
+  };
+  const altes = await oeffnen();
+  await altes.getByRole("button", { name: "U001" }).click();
+  await altes.getByRole("button", { name: "Ich bin fertig" }).click();
+  await expect(altes.getByRole("button", { name: "Ich bin fertig" })).toHaveClass(/active/);
+  await altes.close();
+  await lehrkraft.locator("#toggleStudents").click();
+  await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 0 verbunden, 1 offline");
+
+  const neues = await oeffnen();
+  await expect(neues.locator(".ort-gewaehlt strong")).toHaveText("U001");
+  await expect(neues.getByRole("button", { name: "Ich bin fertig" })).toHaveClass(/active/);
+  await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 1 verbunden");
+});
+
+test2("Klassenliste: Die Lehrkraft sieht, wer noch nicht angemeldet ist", async ({ server, geraet }) => {
+  const lehrkraft = await geraet();
+  await lehrkraft.goto(`${server.adresse}/lehrkraft#zentrale=${schluessel({ rolle: "lehrkraft", id: "k-linde", name: "Frau Linde", klassen: [KLASSE] })}`);
+  await lehrkraft.locator("#newBoard").click();
+  await expect(lehrkraft.locator("#roomCode")).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+  await lehrkraft.locator("#toggleStudents").click();
+  await expect(lehrkraft.locator(".klasse-fehlt")).toHaveCount(0);
+
+  const kinder = ["Ben", "Lea", "Mia"].map((name) => ({ id: `c-${name}`, name }));
+  const kind = await geraet();
+  await kind.goto(`${server.adresse}/schueler#zentrale=${schluessel({ rolle: "kind", id: "c-Mia", name: "Mia", klassen: [KLASSE], kinder })}`);
+  await expect(kind.locator("#you")).toHaveText("Mia");
+  await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 1 verbunden, 2 nicht angemeldet");
+  await expect(lehrkraft.locator(".klasse-fehlt")).toHaveText("Ben, Lea");
+
+  await kind.close();
+  await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 0 verbunden, 1 offline, 2 nicht angemeldet");
 });
 
 test2("Ohne gültigen Schlüssel bleibt die PIN", async ({ server, geraet }) => {

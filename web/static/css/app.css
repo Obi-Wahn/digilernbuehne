@@ -397,6 +397,21 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .klasse-schreiben.einzeln { margin: .3rem 0 .15rem; }
 .klasse-schreiben[hidden] { display: none; }
 .klasse-letzte { margin: -.15rem 0 0; overflow-wrap: anywhere; }
+.klasse-chip.offline { background: var(--soft-2); color: var(--muted); }
+.klasse-zeile.offline .klasse-name { color: var(--muted); }
+.klasse-orte { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .35rem; border-top: 1px solid var(--line); }
+.klasse-ansicht { display: inline-flex; }
+.klasse-ansicht button:first-child { border-radius: 8px 0 0 8px; }
+.klasse-ansicht button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.klasse-ansicht button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.klasse-ruf { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; }
+.klasse-ruf > div { display: flex; align-items: center; gap: .5rem; }
+.klasse-ruf strong { flex: none; }
+.klasse-ruf progress { flex: 1; width: 0; min-width: 0; height: .5rem; accent-color: var(--ok); }
+.klasse-ort { display: flex; align-items: center; gap: .35rem; padding: .4rem .25rem .25rem; background: var(--soft); border-bottom: 1px solid var(--line); }
+.klasse-ort .muted { margin-left: auto; padding-right: .3rem; font-weight: 600; }
+.klasse-ort.ohne strong { color: var(--muted); }
+.klasse-fehlt { padding: .35rem .25rem; color: var(--muted); line-height: 1.5; border-bottom: 1px solid var(--line); }
 .klasse-werkzeuge { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .35rem; border-top: 1px solid var(--line); }
 .klasse-dran-info { font-weight: 600; }
 .klasse-liste { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; border-top: 1px solid var(--line); }
@@ -801,6 +816,38 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .meldungen .entries .name { flex: 1; font-weight: 600; }
 .meldungen .badge { font-size: .8rem; padding: .1rem .5rem; border-radius: 99px; color: #fff; background: var(--ok); }
 .meldungen .entries li.hilfe .badge { background: var(--help); }
+/* Orte: wo die Schüler im Gebäude arbeiten */
+.ort-box, .ort-schueler { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+.ort-box { margin-top: .5rem; }
+.ort-box[hidden], .ort-schueler[hidden], .ort-tafel[hidden], .klasse-orte[hidden], .klasse-ruf[hidden], .klasse-mail[hidden] { display: none; }
+.ort-box p, .ort-gilt { margin: 0; }
+.ort-schalter { display: flex; align-items: center; gap: .5rem; }
+.ort-schalter input { flex: none; width: auto; margin: 0; }
+.ort-chips, .ort-wahl { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ort-chip { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; padding: .2rem .6rem; border-radius: 99px; background: var(--accent-soft); color: var(--accent-soft-fg); font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+.ort-chip.fest { background: var(--soft-2); color: inherit; }
+.ort-chip button { border: 0; background: none; color: inherit; padding: .1rem .25rem; font-size: .8rem; line-height: 1; }
+.ort-chip .symbol, .ort-klein .symbol, .ort-wahl .symbol, .ort-tafel .symbol, .klasse-ort .symbol { width: 1.05em; height: 1.05em; flex: none; }
+.ort-klein { display: inline-flex; align-items: center; gap: .2rem; font-size: .8rem; font-weight: 600; color: var(--accent-text); overflow-wrap: anywhere; }
+.meldungen .entries .ort-klein { margin-left: .5rem; }
+.ort-eigener { display: flex; gap: .35rem; }
+.ort-eigener input { flex: 1; min-width: 0; }
+.ort-schueler { margin-bottom: 1rem; text-align: left; }
+.ort-frage { font-size: 1.2em; }
+.ort-wahl button { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; padding: .55rem .8rem; overflow-wrap: anywhere; }
+.ort-wahl button.active { background: var(--accent); color: var(--accent-fg); }
+.ort-gewaehlt { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border-radius: 10px; background: var(--soft); }
+.ort-gewaehlt > .symbol { width: 1.8em; height: 1.8em; flex: none; color: var(--accent-text); }
+.ort-gewaehlt > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ort-gewaehlt small { display: block; color: var(--muted); }
+.ort-gewaehlt strong { font-size: 1.25em; line-height: 1.2; }
+.ort-tafel { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6cqh 1.6cqw; margin: 4cqh 0 0; padding: 0; font-size: clamp(.8rem, min(4.6cqw, 9cqh), 2.4rem); }
+.ort-tafel li { display: inline-flex; align-items: center; gap: .4em; padding: .2em .7em; border-radius: 99px; background: var(--soft-2); }
+.meldungen-tafel.mit-orten .count strong { font-size: clamp(1.5rem, min(18cqw, 32cqh), 12rem); }
+/* Auf der Bühne breiter Schülergeräte wächst die Schrift mit der Kachel. */
+.meldungen-tafel .ort-schueler { font-size: clamp(.75rem, min(5cqh, 4cqw), 1.4rem); margin-bottom: min(3cqh, .8rem); }
+.meldungen-tafel .ort-schueler button, .meldungen-tafel .ort-schueler input { font-size: 1em; }
+.meldungen button.big[hidden] { display: none; }
 .meldungen button.big { font-size: 1.25rem; padding: 1rem; }
 .meldungen button.big.active.fertig { background: var(--ok); color: #fff; border-color: var(--ok); }
 .meldungen button.big.active.hilfe { background: var(--help); color: #fff; border-color: var(--help); }

@@ -41,6 +41,8 @@ $("joinForm").addEventListener("submit", (e) => {
 $("leave").addEventListener("click", () => {
   sessionStorage.removeItem(JOIN_KEY);
   sessionStorage.removeItem(KIND_KEY);
+  // Ohne diese Nachricht gälte das Gerät nur als „offline“.
+  conn?.action("", "leave");
   conn?.close();
   conn = null;
   show("join");

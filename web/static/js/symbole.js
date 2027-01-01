@@ -73,6 +73,11 @@ const SYMBOLE = {
     ["path", { d: "M14.5 2.5V7H19" }],
     ["path", { d: "M9 11h7M9 14.5h7M9 18h4.5" }],
   ],
+  // Ort eines Schülers: Stecknadel
+  ort: [
+    ["path", { d: "M12 21.5C8 16.5 5 13.2 5 9.5a7 7 0 0 1 14 0c0 3.7-3 7-7 12z" }],
+    ["circle", { cx: 12, cy: 9.5, r: 2.4 }],
+  ],
   // Meldungen: Sprechblase mit Ausrufezeichen
   meldungen: [
     ["path", { d: "M4 4h16a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 20 17h-9l-5 4v-4H4a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 4 4z" }],

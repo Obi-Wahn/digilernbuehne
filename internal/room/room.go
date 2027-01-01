@@ -62,6 +62,10 @@ type Room struct {
 	// deleted ist der gerade gelöschte Verlauf, solange er sich zurückholen lässt.
 	deleted *flow
 	clients map[Client]struct{}
+	// away: Schüler, deren Verbindung abgerissen ist (siehe abwesend.go).
+	away map[string]awayStudent
+	// roster: Klassenliste der Zentrale (siehe klassenliste.go), leer ohne.
+	roster []tools.Student
 	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
 	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
 	studentTimer *time.Timer
@@ -91,6 +95,7 @@ func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *
 		layout:     newLayout(),
 		bg:         newBackground(),
 		clients:    map[Client]struct{}{},
+		away:       map[string]awayStudent{},
 		lastActive: now,
 		created:    now,
 		standID:    1,
@@ -116,32 +121,11 @@ func (r *Room) Join(c Client, greeting ...[]byte) error {
 		c.Send(msg)
 	}
 	r.clients[c] = struct{}{}
+	delete(r.away, c.Actor().ClientID)
 	r.usedLocked(c.Actor())
 	r.updateStudentsLocked()
 	r.announceLocked(c)
 	return nil
-}
-
-// Leave entfernt einen Client. Hat ein Schüler keine weitere Verbindung im
-// Raum, werden seine Daten in allen Werkzeugen gelöscht.
-func (r *Room) Leave(c Client) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	delete(r.clients, c)
-	a := c.Actor()
-	r.usedLocked(a)
-	if a.Role == tools.RoleStudent && !r.hasClientLocked(a.ClientID) {
-		for _, in := range r.tools {
-			in.Leave(a.ClientID)
-		}
-		for _, s := range r.restingLocked() {
-			for _, in := range s.tools {
-				in.Leave(a.ClientID)
-			}
-		}
-	}
-	r.updateStudentsLocked()
-	r.announceLocked(nil)
 }
 
 func (r *Room) touchLocked() { r.lastActive = time.Now() }
@@ -298,6 +282,8 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		Pattern string      `json:"pattern"`
 		Motif   string      `json:"motif"`
 		Scheme  string      `json:"scheme"`
+		// ClientID nennt einen Schüler (Aktion forget).
+		ClientID string `json:"clientId"`
 	}
 	if len(m.Data) > 0 {
 		if err := json.Unmarshal(m.Data, &p); err != nil {
@@ -327,6 +313,13 @@ func (r *Room) handleRoomLocked(a tools.Actor, m Message) (layoutOnly bool, err 
 		} else {
 			r.shown = append(r.shown, p.Tool)
 		}
+	case "forget":
+		// Einen Schüler ohne Verbindung aus der Liste nehmen.
+		if _, ok := r.away[p.ClientID]; !ok {
+			return false, errors.New("dieser Schüler ist wieder verbunden oder schon entfernt")
+		}
+		r.forgetLocked(p.ClientID)
+		r.updateStudentsLocked()
 	case "hide":
 		if slices.Contains(r.shown, p.Tool) {
 			r.shown = slices.DeleteFunc(r.shown, func(id string) bool { return id == p.Tool })
@@ -421,7 +414,13 @@ func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
 	if err != nil {
 		return err
 	}
-	return in.Handle(a, m.Action, m.Data)
+	if err := in.Handle(a, m.Action, m.Data); err != nil {
+		return err
+	}
+	if _, ok := in.(tools.Grouper); ok {
+		r.updateGroupsLocked()
+	}
+	return nil
 }
 
 // usableLocked liefert die Instanz eines Werkzeugs, wenn a es bedienen darf.
@@ -531,6 +530,7 @@ func (r *Room) updateStudentsLocked() {
 			sa.SetStudents(list)
 		}
 	}
+	r.updateGroupsLocked()
 }
 
 func (r *Room) instanceLocked(id string) (tools.Instance, error) {
@@ -546,6 +546,7 @@ func (r *Room) instanceLocked(id string) (tools.Instance, error) {
 		sa.SetStudents(r.studentsLocked())
 	}
 	r.tools[id] = in
+	r.updateGroupsLocked()
 	return in, nil
 }
 
@@ -579,6 +580,8 @@ type RoomView struct {
 	Layout       *LayoutView     `json:"layout,omitempty"`
 	Background   *BackgroundView `json:"background,omitempty"`
 	Students     []StudentInfo   `json:"students,omitempty"` // nur Lehrkraft
+	Away         []AwayInfo      `json:"away,omitempty"`     // nur Lehrkraft
+	Roster       *RosterView     `json:"roster,omitempty"`   // nur Lehrkraft
 	You          *YouInfo        `json:"you,omitempty"`
 	Flow         *FlowView       `json:"flow,omitempty"`       // nur Lehrkraft
 	CanRestore   bool            `json:"canRestore,omitempty"` // nur Lehrkraft
@@ -646,6 +649,8 @@ func (r *Room) stateLocked(a tools.Actor) State {
 		visible = st.Room.Shown
 	}
 	if a.Role == tools.RoleTeacher {
+		st.Room.Away = r.awayViewLocked()
+		st.Room.Roster = r.rosterViewLocked(students)
 		st.Room.ForStudents = slices.Clone(r.forStudents)
 		st.Room.Flow = r.flowViewLocked()
 		st.Room.CanRestore = r.former != nil
@@ -908,6 +913,8 @@ func (r *Room) end() {
 		c.End(endMessage(c.Actor().Role))
 	}
 	clear(r.clients)
+	clear(r.away)
+	r.roster = nil
 	clear(r.tools)
 	r.shown = nil
 	r.forStudents = nil
