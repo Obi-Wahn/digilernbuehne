@@ -1723,3 +1723,121 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .status-balken.knapp i { background: var(--gelb); }
 .status-fuss { margin: .6rem 0 0; }
 @media (max-width: 700px) { .bg-panel.status-panel, .bg-panel.konten-panel { width: auto; } }
+
+/* ---------- Werkzeug: Sitzplan ---------- */
+.sp-plan { display: block; width: 100%; height: 100%; max-height: 100%; }
+.sp-vorn { fill: var(--accent); }
+.sp-vorn-text { fill: #fff; font-weight: 600; }
+.sp-seite-fenster { fill: #9fd0f5; stroke: #3b82c4; stroke-width: 2; }
+.sp-seite-tuer { fill: #e3c9a4; stroke: #9a6b2f; stroke-width: 2; }
+.sp-seite-text { fill: #1d2733; font-weight: 600; }
+.sp-platte { fill: var(--soft-2); stroke: var(--muted); stroke-width: 1.5; }
+.sp-teil { stroke: var(--muted); stroke-width: 1.2; opacity: .6; fill: none; }
+.sp-flaeche { fill: transparent; }
+.sp-name { fill: var(--fg); font-weight: 600; }
+.sp-status { fill: var(--muted); font-weight: 600; }
+.sp-plan.mini .sp-platte { stroke-width: 3; }
+.sp-plan.mini .sp-teil { stroke-width: 2.5; }
+.sp-platz.ich .sp-flaeche { fill: var(--accent); }
+.sp-platz.ich .sp-name { fill: #fff; }
+.sp-platz.fehlt .sp-name { opacity: .5; text-decoration: line-through; }
+.sp-schloss rect { fill: var(--accent-text); }
+.sp-schloss path { fill: none; stroke: var(--accent-text); stroke-width: 2; }
+.board-tool .tool-body.sitzplan-tafel { height: 100%; display: grid; place-items: center; }
+.sitzplan-tafel .sp-plan { min-height: 0; }
+.sitzplan-schueler .sp-plan { height: auto; }
+.sp-dein { margin: 0 0 .5rem; text-align: center; font-size: 1.3rem; font-weight: 700; }
+.student-stage .tool-body.sitzplan-schueler { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.student-stage .sitzplan-schueler .sp-plan { flex: 1; height: auto; min-height: 0; }
+.sp-vorschau.page-board { display: block; min-height: 0; height: auto; padding: .4rem; border-radius: 8px; background: var(--b-tile); }
+.sp-vorschau[hidden] { display: none; }
+.sp-vorschau .sp-plan { height: auto; }
+
+/* Große Ansicht der Lehrkraft. Unter der Fehlermeldung (#error, 60). */
+.sp-gross { position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; background: var(--bg); color: var(--fg); }
+:root.sp-offen, :root.sp-offen body { overflow: hidden; }
+.sp-leiste { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; padding: .55rem 1rem; background: var(--card); border-bottom: 1px solid var(--line); }
+.sp-leiste h2 { margin: 0 .5rem 0 0; font-size: 1.25rem; }
+.sp-leiste .spacer { flex: 1; }
+.sp-wahl { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.sp-wahl button { border: 0; border-radius: 0; padding: .3rem .6rem; font-size: .9rem; background: transparent; }
+.sp-wahl button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-fg); font-weight: 600; }
+.sp-wahl button:focus-visible { outline-offset: -3px; }
+.sp-reiter { display: none; }
+.sp-hinweis { margin: .75rem 1rem 0; padding: .55rem .9rem; border-radius: 8px; background: var(--note-bg); color: var(--note-fg); }
+.sp-hinweis[hidden] { display: none; }
+.sp-hinweis p { margin: 0; }
+.sp-hinweis p + p { margin-top: .5rem; }
+.sp-frage { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.sp-inhalt { flex: 1; min-height: 0; display: flex; gap: 1rem; padding: 1rem; }
+.sp-inhalt aside { flex: none; width: 15.5rem; padding: .8rem; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.sp-inhalt h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.sp-ohne { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .35rem; }
+.sp-ohne li { display: flex; gap: .2rem; align-items: center; }
+.sp-name-knopf { flex: 1; min-width: 0; padding: .4rem .6rem; text-align: left; overflow-wrap: anywhere; background: var(--bg); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.sp-name-knopf.an { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.sp-name-knopf.fehlt { opacity: .6; }
+.sp-ohne .ghost { flex: none; border-color: transparent; color: var(--muted); padding: .25rem .4rem; }
+.sp-tipp { margin: 0 0 .75rem; padding: .5rem .6rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-fg); }
+.sp-neu { display: flex; gap: .4rem; }
+.sp-neu input { flex: 1; min-width: 0; }
+.sp-haupt { position: relative; flex: 1; min-width: 0; padding: .6rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.sp-haupt .sp-plan { touch-action: none; user-select: none; -webkit-user-select: none; }
+.sp-leer { position: absolute; inset: 40% 1rem auto; text-align: center; }
+.sp-haupt [data-platz] { cursor: pointer; }
+.sp-haupt [data-tisch] { cursor: grab; }
+/* Deckend, damit man überlappende Tische auseinanderhalten kann. */
+.sp-haupt .sp-platte { fill: color-mix(in srgb, var(--fg) 10%, var(--card)); }
+.sp-haupt .beweglich .sp-platte { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 8 4; }
+.sp-haupt :is([data-platz], [data-tisch]):focus { outline: none; }
+.sp-haupt [data-platz]:focus-visible .sp-flaeche, .sp-haupt [data-tisch]:focus-visible .sp-platte { stroke: var(--accent); stroke-width: 4; stroke-dasharray: none; }
+.sp-haupt [data-platz]:hover .sp-flaeche { fill: var(--soft); }
+.sp-haupt .ziel .sp-flaeche { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 7 5; }
+.sp-haupt :is(.an, .unter) .sp-flaeche, .sp-haupt [data-platz].unter:hover .sp-flaeche { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 4; }
+.sp-haupt .zu .sp-flaeche { fill: var(--soft-2); }
+.sp-zug { position: fixed; z-index: 70; pointer-events: none; padding: .4rem .7rem; border-radius: 8px; background: var(--accent); color: var(--accent-fg); font-weight: 600; box-shadow: 0 8px 20px var(--shadow); }
+.sp-menue { position: fixed; z-index: 65; left: 0; top: 0; display: grid; gap: .5rem; width: min(27rem, calc(100vw - 16px)); padding: .75rem .9rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px var(--shadow); justify-items: start; }
+.sp-menue :is(h3, p) { margin: 0; }
+.sp-menue.reihe { display: flex; flex-wrap: wrap; align-items: center; width: auto; max-width: calc(100vw - 16px); padding: .4rem .5rem .4rem .7rem; }
+.sp-zeile { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; justify-content: space-between; width: 100%; }
+.sp-eintrag { display: grid; gap: .15rem; width: 100%; padding: .6rem .8rem; text-align: left; }
+.sp-toast { position: fixed; z-index: 60; left: 50%; bottom: 1.5rem; transform: translateX(-50%); display: flex; gap: .8rem; align-items: center; width: max-content; max-width: calc(100vw - 2rem); padding: .6rem .9rem; border-radius: 10px; background: var(--toast-bg); color: var(--toast-fg); }
+.sp-toast[hidden] { display: none; }
+.sp-toast button { color: var(--fg); background: var(--card); }
+
+.sp-dialog { width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 1rem 1.25rem; overflow: auto; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px var(--shadow); }
+.sp-dialog.breit { width: min(76rem, calc(100vw - 2rem)); }
+.sp-dialog::backdrop { background: rgba(0, 0, 0, .4); }
+.sp-form { display: grid; gap: .7rem; }
+.sp-form input:not([type="checkbox"]) { width: 100%; }
+.sp-form .error:empty, .sitzplan-lehrkraft .error:empty { display: none; }
+.sp-rechts { justify-content: flex-end; }
+.sp-vorlagen { list-style: none; margin: .8rem 0; padding: 0; display: grid; gap: .7rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.5rem), 1fr)); }
+.sp-vorlagen button { display: grid; gap: .15rem; width: 100%; height: 100%; padding: .6rem; text-align: left; align-content: start; }
+.sp-vorlagen .sp-plan { height: auto; }
+.sp-paar { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.sp-paar figure { margin: 0; padding: .7rem; border: 1px solid var(--line); border-radius: 10px; }
+.sp-paar figcaption { margin-bottom: .4rem; font-weight: 600; }
+.sp-paar .sp-plan { height: auto; }
+
+.sp-liste { list-style: none; margin: 0; padding: 0; }
+.sp-liste li { display: flex; gap: .75rem; align-items: center; padding: .4rem 0; border-top: 1px solid var(--line); }
+.sp-liste li > span { flex: none; width: 4rem; }
+.sp-liste li > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+.sp-liste button { flex: 1; min-width: 5rem; min-height: 2.75rem; }
+.sp-liste .ziel { border: 2px dashed var(--accent); background: var(--accent-soft); color: var(--accent-soft-fg); }
+.sp-liste .an { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-fg); }
+.sp-liste .fehlt { opacity: .6; }
+@media (max-width: 700px) {
+  .sp-gross { overflow: auto; }
+  .sp-leiste { padding: .5rem .6rem; }
+  .sp-leiste .spacer { display: none; }
+  .sp-leiste h2 { order: -2; flex: 1 1 55%; }
+  .sp-leiste .sp-fertig { order: -1; }
+  .sp-reiter { display: flex; flex: none; margin: .6rem .6rem 0; }
+  .sp-reiter button { flex: 1; }
+  .sp-inhalt { flex: none; flex-direction: column; padding: .6rem; }
+  .sp-inhalt aside { width: auto; overflow: visible; }
+  .sp-ohne { display: flex; flex-wrap: wrap; }
+  .sp-haupt .sp-plan { height: auto; }
+}

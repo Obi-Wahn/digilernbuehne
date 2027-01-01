@@ -8,7 +8,7 @@ test("Demo-Tafel: ausgefüllte Vorlagen und eine Klasse, die mitmacht", async ({
   await lehrkraft.getByRole("button", { name: "Demo-Tafel starten" }).click();
   await expect(lehrkraft.locator("#demoPill")).toBeVisible();
   await expect(lehrkraft.locator("#studentCount")).toHaveText("24");
-  await expect(lehrkraft.locator("#phaseList li")).toHaveCount(9);
+  await expect(lehrkraft.locator("#phaseList li")).toHaveCount(10);
   const code = await lehrkraft.locator("#roomCode").textContent();
 
   const tafel = await geraet();

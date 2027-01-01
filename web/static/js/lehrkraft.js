@@ -45,12 +45,12 @@ const stage = new StageEditor(
   },
 );
 
-// Werkzeuge, die auch ohne Tafel etwas tun (Gruppen bilden, Meldungen lesen,
+// Werkzeuge, die auch ohne Tafel etwas tun (Gruppen bilden, Sitzplan bearbeiten, Meldungen lesen,
 // einen Namen nur für sich ziehen, Nachrichten schicken): Ein Klick in der Werkzeugleiste öffnet nur
 // die Einstellungen, damit Namen nicht ungewollt auf der Tafel landen. Ein
 // Doppelklick legt sie wie jedes Werkzeug auf die Tafel. Im Fenster lassen sie sich auch ohne Tafel für die
 // Schülergeräte freigeben.
-const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "zufall"]);
+const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "sitzplan", "zufall"]);
 
 function show(section) {
   status.close();
@@ -457,7 +457,7 @@ function restoreSections(item) {
 // Holt den Abschnitt art eines Werkzeugs; fehlt er, wird er an der richtigen
 // Stelle (Reihenfolge Inhalt, Bedienen, Darstellung, Schülergeräte, Fuß)
 // angelegt. Das Whiteboard hat seine Teile im Menü über der Fläche.
-const AB_ORDER = ["inhalt", "bedienen", "darstellung", "schueler"];
+const AB_ORDER = ["inhalt", "bedienen", "sichern", "darstellung", "schueler"];
 function sectionBody(item, art) {
   const found = item.querySelector(`[data-ab="${art}"] > .ab-body`);
   if (found) return found;
@@ -769,8 +769,8 @@ $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }))
 // auf die Werkzeugleiste nicht (die entscheiden selbst).
 document.addEventListener("pointerdown", (e) => {
   if (!panel.id) return;
-  // .wb-vollbild: große Ansicht des Whiteboards gehört zum Fenster.
-  if (e.target.closest("#toolPanel, .stage-item, #toolbar, .wb-vollbild")) return;
+  // .wb-vollbild, .sp-gross: große Ansichten von Whiteboard und Sitzplan gehören zum Fenster.
+  if (e.target.closest("#toolPanel, .stage-item, #toolbar, .wb-vollbild, .sp-gross, .sp-dialog")) return;
   closePanel();
 }, true);
 document.addEventListener("pointerdown", (e) => {
