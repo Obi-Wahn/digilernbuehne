@@ -34,7 +34,7 @@ export function mount(el, role, ctx) {
   }
 
   let view = null;
-  const editor = sitzplanEditor(ctx);
+  const editor = sitzplanEditor(ctx, maleVorschau);
   const mini = h("div", { class: "sp-vorschau page-board" });
   const info = h("p", { class: "muted small-text" });
   const fehler = h("p", { class: "error small-text", role: "alert" });
@@ -86,16 +86,22 @@ export function mount(el, role, ctx) {
       rechts: [loeschen],
     }),
   );
+  /** Kleiner Plan im Fenster, in derselben Blickrichtung wie die große Ansicht. */
+  function maleVorschau() {
+    if (!view) return;
+    const plaetze = view.tables.reduce((n, t) => n + t.seats.length, 0);
+    const ohne = view.people.filter((p) => !p.seated && !p.absent).length;
+    const pult = editor.vomPult();
+    mini.hidden = !view.tables.length;
+    mini.replaceChildren(zeichne(view, { pult }));
+    info.textContent = plaetze ? `${pult ? "Sicht vom Pult" : "Sicht der Klasse"} · ${plaetze} Plätze · ${ohne ? `${ohne} ohne Platz` : "alle haben einen Platz"}` : "Noch kein Plan. Beginne mit einer Vorlage.";
+    for (const b of [zufall, datei, pdf]) b.disabled = !plaetze;
+  }
   return {
     update(v) {
       if (!v) return;
       view = v;
-      const plaetze = v.tables.reduce((n, t) => n + t.seats.length, 0);
-      const ohne = v.people.filter((p) => !p.seated && !p.absent).length;
-      mini.hidden = !v.tables.length;
-      mini.replaceChildren(zeichne(v));
-      info.textContent = plaetze ? `${plaetze} Plätze · ${ohne ? `${ohne} ohne Platz` : "alle haben einen Platz"}` : "Noch kein Plan. Beginne mit einer Vorlage.";
-      for (const b of [zufall, datei, pdf]) b.disabled = !plaetze;
+      maleVorschau();
       editor.update(v);
     },
     destroy() {
