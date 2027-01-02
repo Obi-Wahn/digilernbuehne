@@ -397,7 +397,7 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .klasse-schreiben.einzeln { margin: .3rem 0 .15rem; }
 .klasse-schreiben[hidden] { display: none; }
 .klasse-letzte { margin: -.15rem 0 0; overflow-wrap: anywhere; }
-.klasse-chip.offline { background: var(--soft-2); color: var(--muted); }
+.klasse-chip.offline, .klasse-chip.arbeitet { background: var(--soft-2); color: var(--muted); }
 .klasse-zeile.offline .klasse-name { color: var(--muted); }
 .klasse-orte { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .35rem; border-top: 1px solid var(--line); }
 .klasse-ansicht { display: inline-flex; }
@@ -929,11 +929,18 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .meldungen-tafel .count span { display: block; font-size: clamp(.9rem, min(5.5cqw, 17cqh), 3rem); line-height: 1.15; }
 .meldungen .count.fertig strong { color: var(--gruen); }
 .meldungen .count.hilfe strong { color: var(--rot); }
-.meldungen .entries { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
-.meldungen .entries li { display: flex; align-items: center; gap: .5rem; }
-.meldungen .entries .name { flex: 1; font-weight: 600; }
-.meldungen .badge { font-size: .8rem; padding: .1rem .5rem; border-radius: 99px; color: #fff; background: var(--ok); }
-.meldungen .entries li.hilfe .badge { background: var(--help); }
+/* Liste der Lehrkraft (js/meldungen-liste.js) */
+.meld-liste { display: grid; gap: .55rem; }
+.meld-liste > p { margin: 0; }
+.meld-liste > [hidden] { display: none; }
+.meld-block > summary { cursor: pointer; padding: .15rem 0; font-size: .9rem; font-weight: 700; }
+.meld-block.hilfe > summary { color: var(--help); }
+.meld-block.fertig > summary { color: var(--ok); }
+.meldungen .entries { list-style: none; padding: 0; margin: 0; }
+.meldungen .entries li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .1rem .45rem; min-height: 1.9rem; padding: .22rem .35rem; border-top: 1px solid var(--line); }
+.meld-block.hilfe .entries li { background: var(--help-soft); }
+.meldungen .entries .name { flex: 1 1 auto; max-width: 100%; font-weight: 600; overflow-wrap: break-word; }
+.meld-liste .klasse-chips:focus { outline: none; }
 /* Orte: wo die Schüler im Gebäude arbeiten */
 .ort-box, .ort-schueler { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .ort-box { margin-top: .5rem; }
@@ -947,7 +954,6 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .ort-chip button { border: 0; background: none; color: inherit; padding: .1rem .25rem; font-size: .8rem; line-height: 1; }
 .ort-chip .symbol, .ort-klein .symbol, .ort-wahl .symbol, .ort-tafel .symbol, .klasse-ort .symbol { width: 1.05em; height: 1.05em; flex: none; }
 .ort-klein { display: inline-flex; align-items: center; gap: .2rem; font-size: .8rem; font-weight: 600; color: var(--accent-text); overflow-wrap: anywhere; }
-.meldungen .entries .ort-klein { margin-left: .5rem; }
 .ort-eigener { display: flex; gap: .35rem; }
 .ort-eigener input { flex: 1; min-width: 0; }
 .ort-schueler { margin-bottom: 1rem; text-align: left; }

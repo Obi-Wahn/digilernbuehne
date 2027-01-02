@@ -38,7 +38,7 @@ export function zieheNamen(tools) {
 }
 
 /** „gerade eben“, „zuletzt vor 3 min“ */
-function zuletzt(sinceMs, nowMs) {
+export function zuletzt(sinceMs, nowMs) {
   const zeit = wartezeit(sinceMs, nowMs);
   return zeit === "jetzt" ? "gerade eben" : `zuletzt vor ${zeit}`;
 }
@@ -89,6 +89,23 @@ export function nachOrten(students, { at = {}, places = [], home = "", entries =
     return i < 0 ? places.length : i;
   };
   return [...orte].sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, "de"));
+}
+
+/**
+ * Wer in den Listen der Lehrkraft steht: alle Verbundenen und ohne Verbindung
+ * nur, wer dort noch etwas hat. students ist nach Namen sortiert, weg nach
+ * clientId.
+ */
+export function inDerListe(st) {
+  const t = st.tools ?? {};
+  const verbunden = st.room.students ?? [];
+  const meld = t.meldungen?.entries ?? [];
+  const groupOf = t.gruppen?.groupOf ?? {};
+  const weg = new Map((st.room.away ?? [])
+    .filter((s) => t.meldungen?.ask || s.listed || groupOf[s.clientId] || meld.some((e) => e.clientId === s.clientId))
+    .map((s) => [s.clientId, s]));
+  const students = [...verbunden, ...weg.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
+  return { verbunden, weg, students };
 }
 
 /**
@@ -211,7 +228,7 @@ export function klasse(el, tools) {
   let last = null;
   function update(st) {
     last = st;
-    const verbunden = st.room.students ?? [];
+    const { verbunden, weg, students } = inDerListe(st);
     const t = st.tools ?? {};
     const meld = t.meldungen?.entries ?? [];
     const ort = t.meldungen?.ask ? t.meldungen : null;
@@ -219,20 +236,18 @@ export function klasse(el, tools) {
     const groupOf = t.gruppen?.groupOf ?? {};
     const dranId = t.zufall?.currentId || "";
     const now = serverNow();
-    // Ohne Verbindung nur, wer noch etwas in der Liste hat.
-    const weg = new Map((st.room.away ?? [])
-      .filter((s) => ort || s.listed || groupOf[s.clientId] || meld.some((e) => e.clientId === s.clientId))
-      .map((s) => [s.clientId, s]));
-    const students = [...verbunden, ...weg.values()].sort((a, b) => a.name.localeCompare(b.name, "de"));
 
     const fehlend = st.room.roster?.missing ?? [];
     title.textContent = `Klasse · ${verbunden.length} verbunden${weg.size ? `, ${weg.size} offline` : ""}${fehlend.length ? `, ${fehlend.length} nicht angemeldet` : ""}`;
     note.textContent = `${st.room.roster ? "Die Klassenliste kommt aus der Schulapp-Zentrale und wird hier nicht gespeichert." : "Namen sind frei gewählt und werden nicht gespeichert."} Mitteilungen an einzelne sieht nur dieser Schüler.`;
     const hilfe = meld.filter((e) => e.status === "hilfe").length;
     const fertig = meld.filter((e) => e.status === "fertig").length;
+    // Ohne Meldung, aber verbunden. Sind Meldungen aus, sagt die Zahl nichts.
+    const arbeiten = verbunden.filter((s) => !meld.some((e) => e.clientId === s.clientId)).length;
     chips.replaceChildren(...[
       h("span", { class: `klasse-chip hilfe${hilfe ? "" : " leer"}` }, `✋ ${hilfe} ${hilfe === 1 ? "braucht" : "brauchen"} Hilfe`),
       h("span", { class: `klasse-chip fertig${fertig ? "" : " leer"}` }, `✓ ${fertig} fertig`),
+      arbeiten && tools.released("meldungen") ? h("span", { class: "klasse-chip arbeitet" }, `${arbeiten} ${arbeiten === 1 ? "arbeitet" : "arbeiten"}`) : null,
       meld.length ? h("button", { type: "button", class: "small ghost", onclick: () => tools.action("meldungen", "clearAll") }, "Alle zurücksetzen") : null,
     ].filter(Boolean));
     meldHint.hidden = tools.released("meldungen") || verbunden.length === 0;

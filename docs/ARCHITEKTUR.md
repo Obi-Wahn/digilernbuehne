@@ -188,6 +188,7 @@ PDFs wandelt die Lehrkraft-Ansicht mit PDF.js (`js/pdf.js`) in JPEG-Seitenbilder
 
 - Aktionen der Lehrkraft: `places` (Einstellungen und vorgegebene Orte), `recall` und `recallEnd` (Rückruf), `present` (jemand ist wieder da), `deleteAll`. Schüler: `place` und `back`.
 - Die Gruppen kommen vom Raum: Das Werkzeug mit `tools.Grouper` liefert sie, `tools.GroupAware` bekommt sie nach jeder Änderung. Während eines Rückrufs gilt `place` nur für das eigene Gerät, sonst gälte die ganze Gruppe als zurück, sobald ein Kind da ist.
+- Die Liste im Fenster „Meldungen“ (`/js/meldungen-liste.js`) zeigt alle Schüler, auch ohne Meldung. „Arbeitet“ ist kein eigener Status, sondern heißt: verbunden und nichts gemeldet. Wer verbunden oder offline ist, nimmt sie wie der Bereich „Klasse“ aus dem Zustand des Raums (`inDerListe` in `/js/klasse.js`).
 - Den Text des Rückrufs schickt die Seite der Lehrkraft als normale Mitteilung.
 
 ### Schul-Apps der Zentrale (`internal/tools/schulapps`)
