@@ -226,7 +226,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		var ok, blocked bool
 		if h.Role == tools.RoleTeacher {
 			// Angemeldet: keine Bremse nötig.
-			if rm, ok = s.hub.Get(h.Room); ok && rm.Owner() != teacher.ID {
+			if rm, ok = s.hub.Get(h.Room); ok && !rm.MaySteer(teacher.ID) {
 				ok = false // wie eine unbekannte Tafel, verrät also nichts
 			}
 		} else {

@@ -99,7 +99,7 @@ Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. B
 
 ## Lehrer-Konten
 
-Anfangs nutzen alle Lehrkräfte eine gemeinsame PIN. Auf Wunsch bekommt jede ein eigenes Konto mit Name oder Kürzel und eigener PIN („Lehrer-Konten“ im Menü „Mehr“ der Seite „Neue Tafel“ oder im Menü einer laufenden Tafel). Dann sieht jede Lehrkraft nur ihre eigenen Tafeln. Vorlagen und Verläufe sind privat, bis man sie für alle freigibt. Ein Verwaltungskonto legt die Konten an und hilft bei vergessenen PINs. Einzelheiten stehen in [docs/BETRIEB.md](docs/BETRIEB.md#lehrer-konten).
+Anfangs nutzen alle Lehrkräfte eine gemeinsame PIN. Auf Wunsch bekommt jede ein eigenes Konto mit Name oder Kürzel und eigener PIN („Lehrer-Konten“ im Menü „Mehr“ der Seite „Neue Tafel“ oder im Menü einer laufenden Tafel). Dann sieht jede Lehrkraft nur ihre eigenen Tafeln und kann für eine Stunde zu zweit andere zum Mitsteuern einladen. Vorlagen und Verläufe sind privat, bis man sie für alle freigibt. Ein Verwaltungskonto legt die Konten an und hilft bei vergessenen PINs. Einzelheiten stehen in [docs/BETRIEB.md](docs/BETRIEB.md#lehrer-konten).
 
 ## Mit der Schulapp-Zentrale
 

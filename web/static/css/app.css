@@ -210,6 +210,7 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .pill.warn { background: var(--help-soft); color: var(--help); }
 .pill.demo { background: var(--accent-soft); color: var(--accent-soft-fg); }
 .pill[hidden] { display: none; }
+.team-panel { width: min(25rem, calc(100vw - 16px)); }
 .room-list .pill { margin-left: .5rem; font-weight: 400; }
 /* Seite „Neue Tafel“: links neu anlegen, rechts laufende Tafeln, darunter die
    Demo. Auf schmalen Geräten untereinander, auf großen Bildschirmen größer. */

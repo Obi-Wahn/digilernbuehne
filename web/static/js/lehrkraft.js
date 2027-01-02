@@ -5,6 +5,7 @@ import { stumm } from "/js/klang.js";
 import { klasse } from "/js/klasse.js";
 import { kontenBereich } from "/js/konten.js";
 import { serverstatus } from "/js/serverstatus.js";
+import { teamBereich } from "/js/team.js";
 import { symbol } from "/js/symbole.js";
 import { vorlagenBereich } from "/js/vorlagen.js";
 import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
@@ -66,6 +67,7 @@ const SETTINGS_ONLY = new Set(["gruppen", "meldungen", "nachricht", "sitzplan", 
 function show(section) {
   status.close();
   konten.close();
+  team.close();
   for (const id of ["login", "startPin", "rooms", "control"]) $(id).hidden = id !== section;
   closeTileMenu();
   closeAllTools();
@@ -151,7 +153,8 @@ async function loadRooms() {
           h("li", {},
             h("button", { class: "card link", onclick: () => openRoom(r.code) },
               h("strong", {}, formatCode(r.code), r.demo ? h("span", { class: "pill demo" }, "Demo") : null,
-                r.klasse ? h("span", { class: "pill" }, r.klasse) : null),
+                r.klasse ? h("span", { class: "pill" }, r.klasse) : null,
+                r.von ? h("span", { class: "pill" }, `von ${r.von}`) : null),
               h("span", {}, `${r.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden"} · ${r.studentCount} Schüler`),
             ),
           ),
@@ -263,14 +266,15 @@ let endArmed = null;
 $("endBoard").addEventListener("click", async () => {
   const btn = $("endBoard");
   if (!endArmed) {
-    btn.textContent = "Wirklich beenden?";
+    btn.textContent = team.eigene() ? "Wirklich beenden?" : "Wirklich aufhören?";
     btn.classList.add("armed");
     endArmed = setTimeout(disarmEnd, 4000);
     return;
   }
   disarmEnd();
   try {
-    await api(`/api/rooms/${encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "")}`, { method: "DELETE" });
+    if (team.eigene()) await api(`/api/rooms/${encodeURIComponent(sessionStorage.getItem(ROOM_KEY) || "")}`, { method: "DELETE" });
+    else await team.aufhoeren();
   } catch (err) {
     alertToast(err.message);
   }
@@ -278,7 +282,7 @@ $("endBoard").addEventListener("click", async () => {
 function disarmEnd() {
   clearTimeout(endArmed);
   endArmed = null;
-  $("endBoard").textContent = "Tafel beenden";
+  $("endBoard").textContent = team.eigene() ? "Tafel beenden" : "Nicht mehr mitsteuern";
   $("endBoard").classList.remove("armed");
 }
 
@@ -305,6 +309,7 @@ function openRoom(code) {
   lastState = null;
   stand = null;
   vorlagen.update(null);
+  team.update(null);
   show("control");
   conn = connect(
     () => ({ role: "lehrkraft", room: sessionStorage.getItem(ROOM_KEY), token: sessionStorage.getItem(TOKEN_KEY) || "" }),
@@ -498,6 +503,8 @@ function render(st) {
   $("boardState").textContent = st.room.boardOnline ? "Tafel verbunden" : "Tafel nicht verbunden";
   $("boardState").classList.toggle("warn", !st.room.boardOnline);
   $("demoPill").hidden = !st.room.demo;
+  team.update(st.room.team);
+  if (!endArmed) disarmEnd();
   $("demoBtn").hidden = !!st.room.demo;
   $("demoHint").hidden = !st.room.demo || demoHintClosed;
   const hintWasHidden = $("boardHint").hidden;
@@ -1353,6 +1360,25 @@ for (const [menue, knopf, setze] of [["boardMenu", "boardMenuBtn", setBoardMenu]
   }
 }
 konten.ersetzeStartPin($("startPinForm"), $("startPinFehler"), () => start());
+
+// ---- Team-Teaching (js/team.js): andere Lehrkräfte einladen ----
+const team = teamBereich({
+  api,
+  konto: () => konten.konto(),
+  room: () => sessionStorage.getItem(ROOM_KEY) || "",
+  beforeOpen: () => {
+    closePanel();
+    closeBgPanel();
+    closeSchulePanel();
+    vorlagen.close();
+    konten.close();
+    status.close();
+  },
+});
+$("inviteBtn").addEventListener("click", () => {
+  setBoardMenu(false);
+  team.open($("boardMenuBtn"));
+});
 
 // ---- Serverstatus (js/serverstatus.js): im Menü der Kopfzeile und auf „Neue Tafel“ ----
 const status = serverstatus({

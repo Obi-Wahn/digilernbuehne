@@ -84,6 +84,8 @@ type Room struct {
 	demo          bool // Demo-Tafel mit erfundener Klasse (internal/demo)
 	// owner ist das Konto der Lehrkraft, 0 ohne Konten (gemeinsame PIN).
 	owner int64
+	// guests sind eingeladene Lehrkräfte (siehe team.go).
+	guests []guest
 	// klasse ist die Klasse aus der Schulapp-Zentrale, für die die Tafel läuft
 	// (leer = ohne Klasse). Kinder dieser Klasse kommen ohne Raumcode hinein.
 	klasseID, klasseName string
@@ -115,6 +117,11 @@ func (r *Room) Join(c Client, greeting ...[]byte) error {
 	defer r.mu.Unlock()
 	if r.ended {
 		c.End(endMessage(c.Actor().Role))
+		return nil
+	}
+	// Die Einladung kann gerade erst zurückgenommen worden sein.
+	if a := c.Actor(); a.Role == tools.RoleTeacher && !a.Simulated && !r.maySteerLocked(a.Account) {
+		c.End(mustJSON(map[string]any{"type": "error", "fatal": true, "message": errNoAccess.Error()}))
 		return nil
 	}
 	if err := r.admitLocked(c.Actor()); err != nil {
@@ -168,6 +175,10 @@ func (r *Room) Handle(c Client, m Message) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	a := c.Actor()
+	// Die Einladung kann zurückgenommen worden sein, während die Nachricht kam.
+	if a.Role == tools.RoleTeacher && !r.maySteerLocked(a.Account) {
+		return
+	}
 	r.usedLocked(a)
 
 	if r.restingActionLocked(c, a, m) {
@@ -617,6 +628,7 @@ type RoomView struct {
 	You          *YouInfo        `json:"you,omitempty"`
 	Flow         *FlowView       `json:"flow,omitempty"`       // nur Lehrkraft
 	CanRestore   bool            `json:"canRestore,omitempty"` // nur Lehrkraft
+	Team         *TeamView       `json:"team,omitempty"`       // nur Lehrkraft
 }
 
 // StudentInfo beschreibt einen verbundenen Schüler (nur für die Lehrkraft).
@@ -688,6 +700,7 @@ func (r *Room) stateLocked(a tools.Actor) State {
 		st.Room.ForStudents = slices.Clone(r.forStudents)
 		st.Room.Flow = r.flowViewLocked()
 		st.Room.CanRestore = r.former != nil
+		st.Room.Team = r.teamViewLocked(a)
 		st.BoardTools = map[string]any{}
 		boardActor := tools.Actor{Role: tools.RoleBoard}
 		for _, id := range r.shown {
@@ -746,6 +759,10 @@ type Summary struct {
 	Created      int64  `json:"created"`
 	Demo         bool   `json:"demo,omitempty"`
 	Klasse       string `json:"klasse,omitempty"` // Name der Klasse aus der Zentrale
+	// Guest: Die Lehrkraft ist eingeladen, die Tafel gehört dem Konto Owner.
+	Guest bool   `json:"guest,omitempty"`
+	Owner int64  `json:"-"`
+	Von   string `json:"von,omitempty"` // Name zu Owner, trägt der Server ein
 }
 
 func (r *Room) summary() Summary {
@@ -753,7 +770,8 @@ func (r *Room) summary() Summary {
 	defer r.mu.Unlock()
 	// Nur Anwesenheit zählen, ohne den Zustand der Werkzeuge zu berechnen.
 	students, board := r.presenceLocked()
-	return Summary{r.Code, len(students), board, r.created.UnixMilli(), r.demo, r.klasseName}
+	return Summary{Code: r.Code, StudentCount: len(students), BoardOnline: board, Created: r.created.UnixMilli(),
+		Demo: r.demo, Klasse: r.klasseName, Owner: r.owner}
 }
 
 // Created liefert, wann die Tafel angelegt wurde.
@@ -875,8 +893,8 @@ func (h *Hub) Get(code string) (*Room, bool) {
 	return r, ok
 }
 
-// List liefert die Tafeln des Kontos owner, neueste zuerst.
-func (h *Hub) List(owner int64) []Summary {
+// List liefert die Tafeln, die das Konto bedienen darf, neueste zuerst.
+func (h *Hub) List(account int64) []Summary {
 	h.mu.Lock()
 	rooms := make([]*Room, 0, len(h.rooms))
 	for _, r := range h.rooms {
@@ -885,8 +903,10 @@ func (h *Hub) List(owner int64) []Summary {
 	h.mu.Unlock()
 	out := make([]Summary, 0, len(rooms))
 	for _, r := range rooms {
-		if r.Owner() == owner {
-			out = append(out, r.summary())
+		if r.MaySteer(account) {
+			s := r.summary()
+			s.Guest = s.Owner != account
+			out = append(out, s)
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Created > out[j].Created })
@@ -916,11 +936,13 @@ func (h *Hub) AssignOwner(from, to int64) {
 	}
 }
 
-// EndOwned beendet alle Tafeln eines Kontos.
+// EndOwned beendet alle Tafeln eines Kontos und seine Einladungen zu anderen.
 func (h *Hub) EndOwned(owner int64) {
 	for _, r := range h.roomList() {
 		if r.Owner() == owner {
 			h.End(r.Code)
+		} else {
+			r.Uninvite(owner)
 		}
 	}
 }
@@ -950,6 +972,7 @@ func (r *Room) end() {
 	clear(r.away)
 	clear(r.absences)
 	r.roster = nil
+	r.guests = nil
 	clear(r.tools)
 	r.shown = nil
 	r.forStudents = nil

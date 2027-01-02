@@ -139,6 +139,7 @@
           <p class="menu-konto small-text muted" data-konto-name hidden></p>
           <button id="switchRoom" type="button" role="menuitem" title="Zurück zur Auswahl. Diese Tafel läuft weiter.">Andere Tafel öffnen</button>
           <button id="demoBtn" type="button" role="menuitem" title="Ausgefüllte Tafel mit erfundener Klasse. Diese Tafel läuft weiter.">Demo-Tafel starten</button>
+          <button id="inviteBtn" type="button" role="menuitem" aria-controls="teamPanel" hidden>Lehrkraft einladen …</button>
           <button id="schoolBtn" type="button" data-nur-verwaltung role="menuitem" aria-controls="schulePanel">Einstellungen der Schule …</button>
           <button type="button" role="menuitem" data-konto="verwalten" aria-controls="kontenPanel">Lehrer-Konten …</button>
           <button id="statusBtn" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
@@ -295,6 +296,19 @@
     </div>
     <div id="kontenInhalt"></div>
     <p id="kontenFehler" class="error small-text" role="alert"></p>
+  </section>
+  <section id="teamPanel" class="bg-panel team-panel" role="dialog" aria-labelledby="teamTitel" hidden>
+    <div class="panel-head">
+      <h2 id="teamTitel">Lehrkraft einladen</h2>
+      <button id="teamClose" class="ghost icon-btn" type="button" aria-label="Schließen" title="Schließen (Esc)">✕</button>
+    </div>
+    <form id="teamForm" class="konten-form">
+      <label>Wen einladen? <input id="teamName" maxlength="24" required placeholder="Name oder Kürzel, ganz genau" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button class="primary" type="submit">Einladen</button>
+    </form>
+    <p id="teamFehler" class="error small-text" role="alert"></p>
+    <ul id="teamListe" class="tpl-list"></ul>
+    <p class="muted small-text">Eingeladene bedienen diese Tafel wie du und sehen auch die Namen der Schüler, Meldungen mit Ort, Mitteilungen, Gruppen und den Sitzplan. Nur du kannst die Tafel beenden. Die Einladung endet mit der Tafel.</p>
   </section>
   <section id="pinPanel" class="bg-panel" role="dialog" aria-labelledby="pinTitel" hidden>
     <div class="panel-head">

@@ -246,7 +246,7 @@ func (s *Server) handleSaveEntry(t Teacher, sh *shelf, w http.ResponseWriter, r 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	rm, ok := s.ownRoom(w, t, p.Room)
+	rm, ok := s.teamRoom(w, t, p.Room)
 	if !ok {
 		return
 	}
@@ -296,7 +296,7 @@ func (s *Server) target(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Req
 	if !decode(w, r, &p) {
 		return 0, nil, false
 	}
-	rm, ok := s.ownRoom(w, t, p.Room)
+	rm, ok := s.teamRoom(w, t, p.Room)
 	return id, rm, ok
 }
 
@@ -380,7 +380,7 @@ func (s *Server) handlePhasePreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
+	rm, ok := s.teamRoom(w, t, r.PathValue("code"))
 	if !ok {
 		return
 	}

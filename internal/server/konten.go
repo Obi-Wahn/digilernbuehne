@@ -44,10 +44,11 @@ func (s *Server) admin(w http.ResponseWriter, r *http.Request) (Teacher, bool) {
 	return t, ok
 }
 
-// ownRoom sucht eine Tafel von t. Fremde Tafeln meldet es wie unbekannte.
-func (s *Server) ownRoom(w http.ResponseWriter, t Teacher, code string) (*room.Room, bool) {
+// teamRoom sucht eine Tafel, die t bedienen darf, also eine eigene oder eine
+// mit Einladung. Fremde Tafeln meldet es wie unbekannte.
+func (s *Server) teamRoom(w http.ResponseWriter, t Teacher, code string) (*room.Room, bool) {
 	rm, ok := s.hub.Get(code)
-	if !ok || rm.Owner() != t.ID {
+	if !ok || !rm.MaySteer(t.ID) {
 		writeError(w, http.StatusNotFound, "diese Tafel gibt es nicht (mehr)")
 		return nil, false
 	}
