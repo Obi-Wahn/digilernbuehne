@@ -509,6 +509,8 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .stage-wrap { display: flex; gap: .6rem; align-items: flex-start; }
 .stage-wrap .stage { flex: 1; min-width: 0; }
 .leiste { flex: none; display: grid; gap: .3rem; justify-items: stretch; }
+/* Nicht breiter als die Werkzeuge darüber, sonst kostet der Text Bühnenbreite. */
+.leiste .alle-btn { width: 0; min-width: 100%; }
 .toolbar { display: grid; grid-template-columns: 5rem; gap: .3rem; align-content: start; }
 .toolbar.zwei { grid-template-columns: repeat(2, 4.6rem); }
 .tool-btn[hidden] { display: none; }
@@ -554,14 +556,15 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .symbol .filled { fill: currentColor; stroke: none; }
 .symbol-letter { fill: currentColor; stroke: none; font-size: 15px; font-weight: 700; }
 
-/* Schwebendes Einstellungsfenster eines Werkzeugs. */
+/* Einstellungsfenster eines Werkzeugs: immer am rechten Rand, von der Kopfzeile bis unten. */
 .tool-panel {
-  position: fixed; z-index: 50; left: 0; top: 0;
-  width: min(24rem, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto;
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-  box-shadow: 0 12px 32px var(--shadow), 0 2px 6px rgba(15, 23, 32, .12);
+  position: fixed; z-index: 50; right: 0; top: 0; bottom: 0;
+  width: 24rem; overflow: auto; overscroll-behavior: contain;
+  background: var(--card); border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px var(--shadow);
   padding: .75rem 1rem 1rem;
 }
+.tool-panel.durchlass { pointer-events: none; }
 .tool-panel > header { display: flex; align-items: flex-start; gap: .5rem; }
 .tool-panel-head { flex: 1; min-width: 0; }
 .tool-panel-head h2 { margin: .2rem 0 .1rem; }
@@ -570,12 +573,12 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; font-size: 1.1rem; flex: none; }
 @media (max-width: 700px) {
   .tool-panel {
-    left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto;
-    max-height: 60vh; border-radius: var(--radius) var(--radius) 0 0;
+    left: 0; top: auto; width: auto; max-height: 60vh; border: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0;
   }
   .stage-wrap { flex-direction: column; align-items: stretch; }
   .leiste, .toolbar, .toolbar.zwei { display: flex; flex-flow: row wrap; width: auto; }
   .toolbar { flex: 1 1 100%; }
+  .leiste .alle-btn { width: auto; min-width: 4rem; }
   .leiste .leiste-btn { flex: none; width: auto; min-height: 2.5rem; padding: .2rem .6rem; }
   .tool-btn { min-width: 4rem; flex: 1 0 4rem; }
 }
@@ -861,7 +864,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .zeit.um .zeit-rest { font-size: 1.15em; }
 .timer-tafel .timer-zeiten { align-content: space-evenly; gap: 3cqh; font-size: min(5.4cqw, 9.5cqh); }
 .timer-schueler .timer-zeiten { font-size: clamp(.8rem, 4.3cqw, 1.6rem); }
-.timer-extra { margin-top: .9rem; }
+.timer .selten { margin-top: .7rem; }
 .timer-extra .row { justify-content: start; }
 .timer-extra > .row + .row { margin-top: .4rem; }
 .timer-extra p { text-align: left; }
@@ -1324,8 +1327,9 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .abstimmung-tafel .abst-hinweis { color: var(--muted); font-size: .75em; }
 
 /* Lehrkraft */
+.selten.ohne-kopf > summary { display: none; }
 .abst-form { display: grid; gap: .5rem; }
-.abst-form p, .abst-form label { margin: 0; }
+.abst-form p, .abst-form label, .abst-tipp p { margin: 0; }
 .abst-form textarea { width: 100%; resize: vertical; }
 .abst-vorlagen { gap: .3rem; align-items: center; }
 .abst-tipp { display: grid; gap: .4rem; margin-top: .3rem; padding: .6rem .7rem; border-radius: .6rem; background: var(--soft); }
@@ -1465,8 +1469,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 
 /* Anhänge an Aufgabe und Bild */
 .aufgabe-tafel .datei-hinweis, .aufgabe-tafel + .datei-hinweis { margin-top: 2cqmin; }
-.aufgabe-dateien, .bild-downloads { margin-top: .75rem; }
-.aufgabe-dateien summary, .bild-downloads summary { cursor: pointer; font-weight: 600; }
+.bild-downloads { margin-top: .75rem; }
+.bild-downloads summary { cursor: pointer; font-weight: 600; }
 .bild-dateien.datei-hinweis { position: absolute; left: 50%; transform: translateX(-50%); bottom: 2cqmin; white-space: nowrap; padding: .35em .7em; border-radius: 2em; background: rgba(255, 255, 255, .92); color: #1f2328; box-shadow: 0 1px 6px rgba(0, 0, 0, .25); }
 .board-tool .tool-body.bild-tafel { position: relative; }
 .bild-pdf { display: grid; gap: .45rem; justify-items: start; margin-top: .6rem; padding: .75rem; border: 1px solid var(--accent); border-radius: .6rem; }
@@ -1752,6 +1756,9 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .ab-body { display: grid; gap: .55rem; padding: .45rem 0 .2rem; min-width: 0; }
 .ab-body > * { margin-top: 0; margin-bottom: 0; }
 .ab-body .kachelfarbe-row { margin: 0; }
+/* Seltenes in einem Abschnitt, zugeklappt (siehe selten() in client.js) */
+.selten > summary { cursor: pointer; font-weight: 600; font-size: .92rem; text-align: left; }
+.selten[open] > summary { margin-bottom: .45rem; }
 .ab-fuss { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; border-top: 1px solid var(--line); padding-top: .6rem; }
 .ab-datenschutz { flex: 1 1 12rem; min-width: 0; }
 .ab-datenschutz > summary { cursor: pointer; color: var(--muted); }

@@ -101,3 +101,60 @@ test("Phasen blättern: Nummer und Name stehen in der Kopfzeile", async ({ serve
   await lehrkraft.keyboard.press("Escape");
   await expect(jetzt).toBeFocused();
 });
+
+test("Einstellungen stehen immer rechts, Seltenes ist zugeklappt", async ({ server, geraet }) => {
+  const lehrkraft = await geraet({ viewport: { width: 1366, height: 768 } });
+  await tafelAnlegen(lehrkraft, server.adresse);
+  const fenster = lehrkraft.locator("#toolPanel");
+  const lage = async () => {
+    const f = await fenster.boundingBox();
+    const kopf = await lehrkraft.locator("#control > .topbar").boundingBox();
+    return { rechts: f.x + f.width, unten: f.y + f.height, oben: Math.abs(f.y - kopf.height) <= 1, x: f.x };
+  };
+
+  await werkzeugOeffnen(lehrkraft, "timer");
+  const timer = await lage();
+  expect(timer).toMatchObject({ rechts: 1366, unten: 768, oben: true });
+  // Weitere Zeiten: zugeklappt, offen sobald sie in Gebrauch sind.
+  const zeitB = fenster.getByRole("checkbox", { name: "Zeit B" });
+  await expect(zeitB).toBeHidden();
+  await fenster.getByText("Weitere Zeiten (Prüfung)").click();
+  await zeitB.check();
+  await fenster.getByRole("button", { name: "Übernehmen" }).click();
+  await lehrkraft.reload();
+  await lehrkraft.locator('#toolbar [data-tool="timer"]').click();
+  await expect(zeitB).toBeVisible();
+  await expect(zeitB).toBeChecked();
+
+  // Dasselbe Fenster an derselben Stelle, auch ohne Werkzeug auf der Tafel.
+  await werkzeugOeffnen(lehrkraft, "nachricht");
+  expect(await lage()).toEqual(timer);
+  await expect(fenster.getByRole("button", { name: "Datei anhängen …" })).toBeHidden();
+
+  // Läuft eine Abstimmung, klappt das Formular ein; entfernt man sie, steht es wieder offen da.
+  await lehrkraft.keyboard.press("Escape");
+  await (await werkzeugKnopf(lehrkraft, "abstimmung")).click();
+  const frage = fenster.getByLabel("Frage", { exact: true });
+  await expect(frage).toBeVisible();
+  await expect(fenster.getByText("Frage ändern oder neu starten")).toBeHidden();
+  await fenster.getByLabel("Antworten").fill("Ja\nNein");
+  await fenster.getByRole("button", { name: "Abstimmung starten" }).click();
+  await expect(fenster.getByRole("button", { name: "Abstimmung beenden" })).toBeVisible();
+  await expect(fenster.locator(".abst-lk-status")).toBeFocused();
+  await expect(frage).toBeHidden();
+  await fenster.getByText("Frage ändern oder neu starten").click();
+  await expect(frage).toBeVisible();
+  await fenster.getByRole("button", { name: "Abstimmung entfernen" }).click();
+  await expect(frage).toBeVisible();
+  await expect(fenster.getByText("Frage ändern oder neu starten")).toBeHidden();
+});
+
+test("Doppelklick auf eine Kachel unter dem Fenster macht sie groß", async ({ server, geraet }) => {
+  const lehrkraft = await geraet({ viewport: { width: 1366, height: 768 } });
+  await anmelden(lehrkraft, server.adresse);
+  await lehrkraft.getByRole("button", { name: "Demo-Tafel starten" }).click();
+  const wolke = lehrkraft.locator('.stage-item[data-tool="wortwolke"]');
+  const k = await wolke.boundingBox();
+  await lehrkraft.mouse.dblclick(k.x + k.width - 120, k.y + k.height / 2, { delay: 40 });
+  await expect.poll(() => wolke.evaluate((el) => el.style.width)).toBe("100%");
+});

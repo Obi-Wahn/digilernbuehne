@@ -2,7 +2,7 @@
 // Schülergerät nur den eigenen Platz. Die Lehrkraft bearbeitet ihn in einer
 // großen Ansicht (js/sitzplan-editor.js); Zeichnung, Vorlagen und PDF stehen
 // in js/sitzplaene.js.
-import { abschnitt, fuss, h } from "/js/client.js";
+import { abschnitt, fuss, h, kurz } from "/js/client.js";
 import { zeichne } from "/js/sitzplaene.js";
 import { dateiWaehlen, alsDateiSpeichern, pdfDialog, sitzplanEditor } from "/js/sitzplan-editor.js";
 
@@ -73,14 +73,16 @@ export function mount(el, role, ctx) {
     loeschen.classList.remove("armed");
     loeschen.textContent = "Alles löschen";
   }
+  const sichern = abschnitt("sichern",
+    h("p", { class: "small-text" }, "Der Plan gilt nur, solange diese Tafel läuft. Zum Aufheben sicherst du ihn auf deinem Gerät. ",
+      h("strong", {}, "Datei und PDF enthalten Namen.")),
+    h("div", { class: "row" }, datei, pdf),
+    h("div", { class: "row" }, laden),
+    fehler);
+  kurz(sichern, "als Datei oder PDF");
   el.append(
     abschnitt("bedienen", mini, info, h("div", { class: "row" }, bearbeiten, zufall, vorlage)),
-    abschnitt("sichern",
-      h("p", { class: "small-text" }, "Der Plan gilt nur, solange diese Tafel läuft. Zum Aufheben sicherst du ihn auf deinem Gerät. ",
-        h("strong", {}, "Datei und PDF enthalten Namen.")),
-      h("div", { class: "row" }, datei, pdf),
-      h("div", { class: "row" }, laden),
-      fehler),
+    sichern,
     fuss({
       datenschutz: "Der Plan liegt nur im Arbeitsspeicher und ist mit „Tafel beenden“ gelöscht. Wer einen Platz hat, bleibt auch nach einem Verbindungsabbruch mit Namen auf dem Plan. Die Tafel zeigt Vornamen, jedes Schülergerät nur den eigenen Platz. Datei und PDF entstehen auf deinem Gerät.",
       rechts: [loeschen],

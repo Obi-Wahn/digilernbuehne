@@ -17,7 +17,7 @@ export class StageEditor {
   /**
    * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange, clear
    * @param {() => object|null} getConn  aktuelle Verbindung
-   * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben, onClear() nach dem Leeren,
+   * @param {object} hooks  onSelect(id, stelle) bei Klick (stelle = {x, y} im Browserfenster) bzw. Leertaste, onClear() nach dem Leeren,
    *   onMenu(id, knopf) bei ⋮, istFest(id) ob die Kachel festgehalten ist, onFest(id) hält fest oder löst
    */
   constructor(els, getConn, hooks = {}) {
@@ -39,8 +39,7 @@ export class StageEditor {
 
     new ResizeObserver(() => {
       this.scale();
-      this.hooks.onPlace?.();
-    }).observe(els.stage);
+      }).observe(els.stage);
     window.addEventListener("resize", () => this.fit());
     // Hinweise über der Bühne kommen und gehen: Dann ist mehr oder weniger Platz.
     new ResizeObserver(() => this.fit()).observe(document.body);
@@ -204,7 +203,6 @@ export class StageEditor {
       el.style.zIndex = String(i + 1);
       placeSlot(el, this.rectOf(id));
     });
-    this.hooks.onPlace?.();
   }
 
   makeItem(id) {
@@ -284,7 +282,7 @@ export class StageEditor {
       }
       else {
         if (this.shown.at(-1) !== id) this.send("front", { tool: id });
-        this.hooks.onSelect?.(id);
+        this.hooks.onSelect?.(id, { x: d.px, y: d.py });
       }
     };
     el.addEventListener("pointermove", move);
@@ -312,7 +310,6 @@ export class StageEditor {
   showLocal(id, r) {
     placeSlot(this.preview.mounted.get(id)?.el, r);
     placeSlot(this.itemEl(id), r);
-    this.hooks.onPlace?.();
   }
 
   toTop(id) {

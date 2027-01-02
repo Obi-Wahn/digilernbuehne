@@ -42,8 +42,17 @@ const stage = new StageEditor(
   },
   () => conn,
   {
-    onSelect: (id) => openPanel(id),
-    onPlace: () => placePanel(),
+    onSelect: (id, stelle) => {
+      const warZu = !panel.id;
+      openPanel(id);
+      // Liegt die angetippte Stelle jetzt unter dem Fenster, soll der zweite Klick
+      // eines Doppelklicks (ganze Bühne) trotzdem bei der Kachel ankommen.
+      const el = $("toolPanel");
+      const r = el.getBoundingClientRect();
+      if (!warZu || !stelle || stelle.x < r.left || stelle.y < r.top) return;
+      el.classList.add("durchlass");
+      setTimeout(() => el.classList.remove("durchlass"), DOUBLE_CLICK_MS);
+    },
     onMenu: (id, knopf) => openTileMenu(id, knopf),
     istFest: (id) => istFest(id),
     onFest: (id) => setFest(id, !istFest(id)),
@@ -285,7 +294,6 @@ let demoHintClosed = false;
 $("demoHintClose").addEventListener("click", () => {
   demoHintClosed = true;
   $("demoHint").hidden = true;
-  placePanel();
 });
 
 function openRoom(code) {
@@ -531,7 +539,6 @@ function render(st) {
     else closePanel();
   } else {
     updatePanelHead();
-    placePanel();
   }
 }
 
@@ -857,8 +864,8 @@ function toolbarClick(id) {
   }
 }
 
-// ---- Schwebendes Einstellungsfenster ----
-// anchor: "item" = neben dem Werkzeug auf der Bühne, "button" = unter dem Symbol.
+// ---- Einstellungsfenster am rechten Rand ----
+// anchor: "item" = das Werkzeug liegt auf der Bühne, "button" = nur in der Leiste.
 const panel = { id: null, anchor: "item" };
 
 function openPanel(id, anchor = isShown(id) ? "item" : "button") {
@@ -956,7 +963,6 @@ $("toolPanelInfo").addEventListener("click", () => {
   const desc = $("toolPanelDesc");
   desc.hidden = !desc.hidden;
   $("toolPanelInfo").setAttribute("aria-expanded", String(!desc.hidden));
-  placePanel();
 });
 $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }));
 
@@ -1006,52 +1012,22 @@ document.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("resize", () => placePanel());
-// Wird das Fenster höher (aufgeklappt, mehr Namen), soll es ganz zu sehen bleiben.
-new ResizeObserver(() => placePanel()).observe($("toolPanel"));
+// Die Kopfzeile wird höher oder niedriger, wenn sie umbricht.
+new ResizeObserver(() => placePanel()).observe(document.querySelector("#control > .topbar"));
 window.addEventListener("scroll", () => placePanel(), { passive: true });
 
 const NARROW = window.matchMedia("(max-width: 700px)");
 NARROW.addEventListener("change", () => placePanel());
 
 /**
- * Legt das Fenster neben seinen Anker, ohne dass es aus dem Bildschirm ragt:
- * zuerst rechts, dann links, darunter, darüber. Passt es nirgends, liegt es innen
- * am Rand. Steht das Werkzeug nicht in der Leiste, zählt die Leiste selbst.
- * Auf schmalen Bildschirmen ist es eine Leiste am unteren Rand (nur CSS).
+ * Das Fenster steht immer am selben Platz: rechts, von der Kopfzeile bis
+ * unten. Auf schmalen Bildschirmen ist es eine Leiste am unteren Rand (nur CSS).
  */
 function placePanel() {
   const el = $("toolPanel");
   if (!panel.id || el.hidden) return;
-  if (NARROW.matches) {
-    el.style.left = "";
-    el.style.top = "";
-    return;
-  }
-  let anchorEl = panel.anchor === "item"
-    ? stage.itemEl(panel.id)
-    : $("toolbar").querySelector(`[data-tool="${CSS.escape(panel.id)}"]`);
-  if (!anchorEl) return;
-  if (!anchorEl.offsetWidth) anchorEl = $("leiste");
-  const m = 8;
-  const vw = document.documentElement.clientWidth;
-  const vh = window.innerHeight;
-  const a = anchorEl.getBoundingClientRect();
-  const w = el.offsetWidth;
-  const ph = el.offsetHeight;
-  const clampX = (x) => Math.min(Math.max(m, x), vw - w - m);
-  const clampY = (y) => Math.min(Math.max(m, y), vh - ph - m);
-  const tries = {
-    right: () => (a.right + m + w <= vw - m ? [a.right + m, clampY(a.top)] : null),
-    left: () => (a.left - m - w >= m ? [a.left - m - w, clampY(a.top)] : null),
-    below: () => (a.bottom + m + ph <= vh - m ? [clampX(a.left), a.bottom + m] : null),
-    above: () => (a.top - m - ph >= m ? [clampX(a.left), a.top - m - ph] : null),
-  };
-  let pos = null;
-  for (const k of ["right", "left", "below", "above"]) if ((pos = tries[k]())) break;
-  // Kein Platz daneben (z. B. Werkzeug über die ganze Bühne): oben rechts im Werkzeug.
-  if (!pos) pos = [clampX(Math.min(a.right, vw) - w - m), clampY(Math.max(a.top, 0) + m)];
-  el.style.left = `${Math.round(pos[0])}px`;
-  el.style.top = `${Math.round(pos[1])}px`;
+  const unten = document.querySelector("#control > .topbar").getBoundingClientRect().bottom;
+  el.style.top = NARROW.matches ? "" : `${Math.max(0, Math.round(unten))}px`;
 }
 
 // ---- Hintergrund der Bühne ----

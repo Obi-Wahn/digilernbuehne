@@ -306,7 +306,7 @@ export function formatDuration(ms) {
 export const ABSCHNITTE = {
   inhalt: ["Inhalt", true],
   bedienen: ["Bedienen", true],
-  sichern: ["Sichern", true],
+  sichern: ["Sichern", false],
   darstellung: ["Darstellung", false],
   schueler: ["Schülergeräte", false],
 };
@@ -327,6 +327,20 @@ export function abschnitt(art, ...kinder) {
 export function kurz(ab, text) {
   const el = ab?.querySelector(":scope > summary .ab-kurz");
   if (el) el.textContent = text || "";
+}
+
+/**
+ * Seltenes innerhalb eines Abschnitts: steht zugeklappt unter titel.
+ * inGebrauch(an) klappt es auf, sobald etwas darin benutzt wird.
+ */
+export function selten(titel, ...kinder) {
+  const el = h("details", { class: "selten" }, h("summary", {}, titel), ...kinder);
+  let vorher = false;
+  el.inGebrauch = (an) => {
+    if (an && !vorher) el.open = true;
+    vorher = !!an;
+  };
+  return el;
 }
 
 /**
