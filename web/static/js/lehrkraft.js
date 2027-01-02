@@ -28,6 +28,7 @@ const MENUES = {
 let conn = null;
 let host = null;
 let lastState = null;
+let geraet = ""; // Kennung dieser Verbindung, damit eigene Aktionen keinen Hinweis auslösen
 const stage = new StageEditor(
   {
     stage: $("stage"),
@@ -89,7 +90,7 @@ async function frageNachNamen() {
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     ...opts,
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem(TOKEN_KEY) || ""}`, "X-Geraet": geraet },
   });
   if (res.status === 401 && path !== "/api/login") {
     sessionStorage.removeItem(TOKEN_KEY);
@@ -309,6 +310,7 @@ function openRoom(code) {
     () => ({ role: "lehrkraft", room: sessionStorage.getItem(ROOM_KEY), token: sessionStorage.getItem(TOKEN_KEY) || "" }),
     {
       onWelcome(msg) {
+        geraet = msg.clientId;
         $("roomCode").textContent = formatCode(msg.room);
         $("hintCode").textContent = msg.room;
         $("boardUrl").textContent = msg.boardUrl;
@@ -317,6 +319,7 @@ function openRoom(code) {
         $("demoJoin").href = `/schueler?raum=${encodeURIComponent(msg.room)}`;
       },
       onState: render,
+      onNotice: (text) => alertToast(text),
       onStatus(s) {
         $("status").textContent = s === "verbunden" ? "" : s === "verbinde" ? "Verbinde …" : "Verbindung getrennt";
       },
@@ -363,6 +366,7 @@ function toolExtras(id, stand) {
     fitTile: (ratio) => fitTileTo(id, ratio),
     tile: () => tileShape(id),
     toggleFull: () => stage.toggleFull(id),
+    toast: (...a) => alertToast(...a),
     openSchool: () => {
       const ich = konten.konto();
       if (ich && !ich.verwaltung) alertToast("Die Adresse der Zentrale ändert nur die Verwaltung.");

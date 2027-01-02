@@ -92,6 +92,23 @@ func (s *Server) dropRevoked() {
 	}
 }
 
+// rejoin trennt die Ansichten, die vor dem Einrichten der Konten ohne Konto
+// verbunden waren und jetzt zu account gehören. Der Browser verbindet sich von
+// selbst neu, dann mit Konto.
+func (s *Server) rejoin(account int64) {
+	s.live.mu.Lock()
+	var old []*wsClient
+	for c, sess := range s.live.m {
+		if t, ok := s.auth.check(sess); ok && t.ID == account && c.actor.Account != account {
+			old = append(old, c)
+		}
+	}
+	s.live.mu.Unlock()
+	for _, c := range old {
+		c.End([]byte(`{"type":"rejoin"}`))
+	}
+}
+
 const errLoginExpired = "Anmeldung abgelaufen, bitte PIN erneut eingeben"
 
 // accountView ist ein Konto in den Antworten des Servers.
@@ -211,6 +228,7 @@ func (s *Server) handleSetupAccounts(w http.ResponseWriter, r *http.Request) {
 	// Laufende Tafeln gehörten bisher allen, jetzt der Verwaltung.
 	s.hub.AssignOwner(0, acc.ID)
 	s.dropRevoked()
+	s.rejoin(acc.ID)
 	writeJSON(w, http.StatusCreated, viewAccount(acc))
 }
 

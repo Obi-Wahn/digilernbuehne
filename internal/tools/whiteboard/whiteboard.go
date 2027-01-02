@@ -162,6 +162,10 @@ const (
 )
 
 type entry struct {
+	// by ist das Konto, das den Schritt gemacht hat (0 = gemeinsame PIN), seq
+	// seine Stelle in der zeitlichen Reihenfolge (siehe rueckgaengig.go).
+	by      int64
+	seq     int
 	op      string
 	strokes []placed
 	// Bei opMove und opText: group hält die vielen kleinen Schritte eines
@@ -206,7 +210,11 @@ type page struct {
 	bg      *background // nil = nur Papier
 	strokes []*Stroke
 
+	// Der Verlauf aller Lehrkräfte, älteste Schritte zuerst.
 	undo, redo []entry
+	by         int64 // Konto, das gerade handelt
+	seq        int
+	drawing    map[string]drawing // Striche, die gerade entstehen
 }
 
 func newID() string {
@@ -295,45 +303,52 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 	if pg == nil {
 		return tools.Live{}, true, nil // Seite inzwischen entfernt
 	}
+	pg.by = a.Account
 	var out map[string]any
 	switch action {
 	case "begin":
-		out, err = in.begin(pg, p)
+		if out, err = in.begin(pg, p); out != nil {
+			pg.draws(p.ID, a.ClientID)
+		}
 	case "points":
+		pg.draws(p.ID, a.ClientID)
 		out, err = in.addPoints(pg, p)
 	case "shape":
 		out, err = in.shape(pg, p)
 	case "end":
+		delete(pg.drawing, p.ID)
 		if idPattern.MatchString(p.ID) {
 			out = map[string]any{"op": "end", "id": p.ID}
 		}
 	case "image":
 		out, err = in.place(pg, p)
 	case "text":
-		out, err = in.text(pg, p)
+		if out, err = in.text(pg, p); p.Live {
+			pg.draws(p.ID, a.ClientID)
+		} else {
+			delete(pg.drawing, p.ID)
+		}
 	case "erase":
 		out = in.erase(pg, p.IDs)
 	case "move":
 		out = in.move(pg, p)
 	case "undo":
-		out = in.step(pg, &pg.undo, &pg.redo, true)
+		out, err = in.step(pg, a.ClientID, true)
 	case "redo":
-		out = in.step(pg, &pg.redo, &pg.undo, false)
+		out, err = in.step(pg, a.ClientID, false)
 	case "clear":
 		out = in.clear(pg)
 	case "laser":
 		out, err = laser(p)
 	}
-	if err != nil {
-		return tools.Live{}, true, err
-	}
+	// Rückgängig kann beides liefern: Ein Teil ging, ein anderer nicht.
 	if out == nil {
-		return tools.Live{}, true, nil
+		return tools.Live{}, true, err
 	}
 	// Jede Nachricht nennt ihre Seite, damit Geräte, die gerade eine andere
 	// zeigen, sie nicht auf die falsche Seite zeichnen.
 	out["page"] = pg.id
-	return tools.Live{All: out}, true, nil
+	return tools.Live{All: out}, true, err
 }
 
 // all ist der vollständige Stand für ein Gerät, das neu dazukommt.
@@ -542,8 +557,7 @@ func (in *instance) move(pg *page, p payload) map[string]any {
 	strokes := pg.index()
 	var e *entry
 	known := map[string]int{} // Stelle in e.moves
-	if n := len(pg.undo); n > 0 && pg.undo[n-1].op == opMove && pg.undo[n-1].group == p.Group {
-		e = &pg.undo[n-1]
+	if e = pg.ongoing(opMove, p.Group); e != nil {
 		for i, m := range e.moves {
 			known[m.id] = i
 		}
@@ -574,7 +588,7 @@ func (in *instance) move(pg *page, p payload) map[string]any {
 	}
 	// Wieder ganz am Anfang (z. B. Ziehen abgebrochen): kein Schritt nötig.
 	if !p.Live && !slices.ContainsFunc(e.moves, func(m move) bool { return m.from != m.to }) {
-		pg.undo = pg.undo[:len(pg.undo)-1]
+		pg.forget(e)
 	}
 	res := map[string]any{"op": "move", "items": out, "group": p.Group}
 	if p.Live {
@@ -617,57 +631,6 @@ func (in *instance) clear(pg *page) map[string]any {
 	pg.strokes = nil
 	pg.remember(entry{op: opClear, strokes: gone})
 	return map[string]any{"op": "clear"}
-}
-
-// remember legt einen Schritt in den Verlauf; Wiederholen ist danach leer.
-func (pg *page) remember(e entry) {
-	pg.undo = append(pg.undo, e)
-	if len(pg.undo) > maxHistory {
-		pg.undo = slices.Delete(pg.undo, 0, len(pg.undo)-maxHistory)
-	}
-	pg.redo = nil
-}
-
-// step macht einen Schritt rückgängig (back) oder wiederholt ihn und legt
-// ihn auf den anderen Stapel.
-func (in *instance) step(pg *page, from, to *[]entry, back bool) map[string]any {
-	if len(*from) == 0 {
-		return nil
-	}
-	e := (*from)[len(*from)-1]
-	*from = (*from)[:len(*from)-1]
-	*to = append(*to, e)
-	if e.op == opMove {
-		return in.stepMove(pg, e, back)
-	}
-	if e.op == opText {
-		return in.stepText(pg, e, back)
-	}
-	// Zeichnen fügt hinzu, Radieren und Löschen nehmen weg; rückgängig
-	// jeweils umgekehrt.
-	adds := (e.op == opAdd) != back
-	if adds {
-		// Nicht doppelt einfügen (z. B. wenn ein Strich noch da ist).
-		var ps []placed
-		for _, p := range e.strokes {
-			if pg.find(p.Stroke.ID) < 0 {
-				ps = append(ps, p)
-			}
-		}
-		if in.points+countPoints(ps) > maxPoints || len(pg.strokes)+len(ps) > maxStrokes {
-			return nil
-		}
-		in.insert(pg, ps)
-		if len(ps) == 0 {
-			return nil
-		}
-		return map[string]any{"op": "add", "items": ps}
-	}
-	gone := in.remove(pg, ids(e.strokes))
-	if len(gone) == 0 {
-		return nil
-	}
-	return map[string]any{"op": "remove", "ids": ids(gone)}
 }
 
 func countPoints(ps []placed) int {

@@ -15,7 +15,12 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/mitgeliefert"
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/store"
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
+
+// deviceHeader nennt bei Anfragen das Gerät (Client-ID der WebSocket-Verbindung),
+// damit es keinen Hinweis auf seine eigene Aktion bekommt.
+const deviceHeader = "X-Geraet"
 
 // Unterrichtsvorlagen (Aufbau einer Tafel) und Unterrichtsverläufe (mehrere
 // Vorlagen als Phasen): Die Lehrkraft speichert sie unter einem Namen und lädt
@@ -341,6 +346,13 @@ func (s *Server) handleApplyEntry(t Teacher, sh *shelf, w http.ResponseWriter, r
 	if loadErr != nil {
 		sh.fail(w, loadErr)
 		return
+	}
+	if err == nil {
+		what := "hat eine Vorlage geladen"
+		if sh == flows {
+			what = "hat einen Verlauf geladen"
+		}
+		rm.Notice(tools.Actor{Name: t.Name, Account: t.ID, ClientID: r.Header.Get(deviceHeader)}, what)
 	}
 	writeHints(w, hints, err)
 }

@@ -192,6 +192,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			closeWithError(ctx, conn, errLoginExpired)
 			return
 		}
+		actor.Account, actor.Name = teacher.ID, teacher.Name
 	case tools.RoleStudent:
 		if s.conns.studentsFull() {
 			closeBusy(ctx, conn)

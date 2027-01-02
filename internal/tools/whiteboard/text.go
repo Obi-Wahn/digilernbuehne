@@ -113,9 +113,9 @@ func (in *instance) text(pg *page, p payload) (map[string]any, error) {
 			return nil, errors.New("ungültiger Text")
 		}
 	}
-	var e *entry
-	if n := len(pg.undo); n > 0 && pg.undo[n-1].op == opText && pg.undo[n-1].group == p.Group && pg.undo[n-1].id == p.ID {
-		e = &pg.undo[n-1]
+	e := pg.ongoing(opText, p.Group)
+	if e != nil && e.id != p.ID {
+		e = nil
 	}
 	if old == nil && next == nil && e == nil {
 		return nil, nil
@@ -145,7 +145,7 @@ func (in *instance) text(pg *page, p payload) (map[string]any, error) {
 	if p.Live {
 		out["live"] = true
 	} else if e.before.same(e.after) {
-		pg.undo = pg.undo[:len(pg.undo)-1] // nichts geändert: kein Schritt nötig
+		pg.forget(e) // nichts geändert: kein Schritt nötig
 	}
 	return out, nil
 }

@@ -181,6 +181,7 @@ func (r *Room) Handle(c Client, m Message) {
 
 	var err error
 	layoutOnly := false
+	before := boardMark{len(r.shown), r.standID}
 	if m.Tool == "" {
 		hints, done, ferr := r.handleFlowLocked(a, m)
 		if done {
@@ -197,6 +198,11 @@ func (r *Room) Handle(c Client, m Message) {
 	if err != nil {
 		c.Send(mustJSON(map[string]any{"type": "error", "message": err.Error()}))
 		return
+	}
+	if m.Tool == "" {
+		if what := r.boardActionLocked(m.Action, before); what != "" {
+			r.noticeLocked(a, what)
+		}
 	}
 	if layoutOnly {
 		// Tafel und Lehrkraft folgen sofort. Schülergeräte bekommen die
@@ -463,8 +469,8 @@ func (r *Room) streamLocked(c Client, a tools.Actor, m Message) (done bool) {
 		return false
 	}
 	if err != nil {
+		// Ein Teil kann trotzdem gelungen sein (Rückgängig), also weiter.
 		c.Send(mustJSON(map[string]any{"type": "error", "message": err.Error()}))
-		return true
 	}
 	if out.Sender != nil {
 		c.Send(mustJSON(liveMessage{"live", m.Tool, out.Sender}))

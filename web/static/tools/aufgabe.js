@@ -186,17 +186,52 @@ export function mount(el, role, ctx) {
   const walkLabel = h("label", { class: "inline" }, walk, " Schritte durchgehen");
   const state = h("span", { class: "muted small-text" });
   const files = teacherFiles(ctx, { label: "Dateien anhängen …" });
-  let dirty = false;
   let view = { steps: [], current: -1 };
 
-  const send = (extra = {}) => {
-    ctx.action("set", {
-      title: titleIn.value, text: textIn.value, size: size.value, style: style.value,
-      students: students.checked, walk: walk.checked, ...extra,
-    });
-    dirty = false;
-    state.textContent = "";
-  };
+  // Titel und Text gelten erst mit „Übernehmen“. Ändert inzwischen eine andere
+  // Lehrkraft dasselbe Feld, fragt das Fenster nach, statt zu überschreiben.
+  const felder = [["title", titleIn], ["text", textIn]].map(([name, input]) => ({ name, input, stand: "", offen: false, neu: null }));
+  const offen = () => felder.filter((f) => f.offen);
+  const konflikt = () => felder.some((f) => f.neu !== null);
+  const konfliktText = h("strong");
+  const holen = h("button", { type: "button", class: "small", onclick: () => {
+    for (const f of felder) if (f.neu !== null) uebernimm(f, f.neu);
+    zeigeStand();
+    textIn.focus();
+  } });
+  const konfliktBox = h("div", { class: "aufgabe-konflikt", role: "status", hidden: true },
+    konfliktText,
+    h("div", { class: "row" },
+      h("button", { type: "button", class: "small", onclick: () => send() }, "Meinen Text nehmen"),
+      holen,
+    ),
+  );
+  const submit = h("button", { class: "primary", type: "submit" }, "Übernehmen");
+
+  function uebernimm(f, wert) {
+    f.stand = f.input.value = wert;
+    f.offen = false;
+    f.neu = null;
+  }
+  function zeigeStand() {
+    state.textContent = offen().length ? "Noch nicht übernommen" : "";
+    const k = konflikt();
+    submit.hidden = k; // dann entscheiden die Knöpfe der Nachfrage
+    if (k) {
+      const von = view.von?.[felder.find((f) => f.neu !== null).name];
+      konfliktText.textContent = von ? `${von} hat die Aufgabe inzwischen geändert.` : "Die Aufgabe wurde inzwischen auf einem anderen Gerät geändert.";
+      holen.textContent = von ? `Text von ${von} holen` : "Neuen Text holen";
+    }
+    if (konfliktBox.hidden === k) konfliktBox.hidden = !k;
+  }
+  // Schickt nur, was hier geändert wurde, damit nichts anderes überschrieben wird.
+  const meine = () => Object.fromEntries(offen().map((f) => [f.name, f.input.value]));
+  function send() {
+    const data = meine();
+    if (Object.keys(data).length) ctx.action("set", data);
+    for (const f of offen()) uebernimm(f, f.input.value);
+    zeigeStand();
+  }
   const go = (i) => ctx.action("step", { index: i });
 
   const prev = h("button", { type: "button", onclick: () => go(view.current - 1) }, "‹ zurück");
@@ -219,9 +254,14 @@ export function mount(el, role, ctx) {
     walkLabel.classList.toggle("muted", free);
   }
 
-  for (const input of [titleIn, textIn]) input.addEventListener("input", () => { dirty = true; state.textContent = "Noch nicht übernommen"; });
-  style.addEventListener("change", () => { showStyle(); send(); });
-  for (const input of [size, students, walk]) input.addEventListener("change", () => send());
+  for (const input of [titleIn, textIn]) input.addEventListener("input", () => {
+    felder.find((f) => f.input === input).offen = true;
+    zeigeStand();
+  });
+  style.addEventListener("change", () => { showStyle(); ctx.action("set", { style: style.value }); });
+  size.addEventListener("change", () => ctx.action("set", { size: size.value }));
+  students.addEventListener("change", () => ctx.action("set", { students: students.checked }));
+  walk.addEventListener("change", () => ctx.action("set", { walk: walk.checked }));
 
   const darstellung = abschnitt("darstellung",
     h("div", { class: "row" },
@@ -239,12 +279,13 @@ export function mount(el, role, ctx) {
   );
   el.append(
     abschnitt("inhalt",
-      h("form", { class: "aufgabe-form", onsubmit: (e) => (e.preventDefault(), send()) },
+      h("form", { class: "aufgabe-form", onsubmit: (e) => (e.preventDefault(), konflikt() || send()) },
         titleIn,
         textIn,
+        konfliktBox,
         hint,
         h("div", { class: "row" },
-          h("button", { class: "primary", type: "submit" }, "Übernehmen"),
+          submit,
           state,
         ),
       ),
@@ -253,7 +294,11 @@ export function mount(el, role, ctx) {
     abschnitt("bedienen", walkLabel, walkPanel),
     darstellung,
     schueler,
-    fuss({ rechts: [h("button", { type: "button", class: "danger", onclick: () => { titleIn.value = ""; textIn.value = ""; send(); } }, "Alles löschen")] }),
+    fuss({ rechts: [h("button", { type: "button", class: "danger", onclick: () => {
+      for (const f of felder) uebernimm(f, "");
+      ctx.action("set", { title: "", text: "" });
+      zeigeStand();
+    } }, "Alles löschen")] }),
   );
   showStyle();
 
@@ -270,11 +315,12 @@ export function mount(el, role, ctx) {
       showStyle();
       kurz(darstellung, `${style.selectedOptions[0]?.textContent || ""} · Schrift ${size.selectedOptions[0]?.textContent || ""}`);
       kurz(schueler, v.students ? "Aufgabe auch dort" : "nur Dateien");
-      if (!dirty) {
-        titleIn.value = v.title;
-        textIn.value = v.text || "";
-        state.textContent = "";
+      for (const f of felder) {
+        const wert = v[f.name] || "";
+        if (!f.offen || wert === f.input.value) uebernimm(f, wert);
+        else f.neu = wert === f.stand ? null : wert;
       }
+      zeigeStand();
       const n = (v.steps || []).length;
       walkPanel.hidden = !v.walk || n === 0;
       prev.disabled = v.current <= 0;
@@ -284,7 +330,9 @@ export function mount(el, role, ctx) {
     },
     // Beim Wechsel der Phase geht Getipptes nicht verloren.
     destroy() {
-      if (dirty) send();
+      const data = meine();
+      if (!konflikt()) return send();
+      ctx.toast?.("Dein Text zur Aufgabe wurde nicht übernommen, weil sie inzwischen geändert wurde.", { text: "Doch übernehmen", onclick: () => ctx.action("set", data) });
     },
   };
 }

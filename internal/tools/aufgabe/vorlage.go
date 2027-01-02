@@ -3,6 +3,8 @@ package aufgabe
 import (
 	"encoding/json"
 	"errors"
+
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
 
 // vorlage ist die vorbereitete Aufgabe. Angehängte Dateien und der aktuelle
@@ -29,5 +31,5 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 		return errors.New("ungültige Vorlage")
 	}
 	b, _ := json.Marshal(v)
-	return in.set(b)
+	return in.set(tools.Teacher, b)
 }

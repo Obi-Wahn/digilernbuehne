@@ -36,7 +36,9 @@ func (r Role) Valid() bool {
 type Actor struct {
 	Role     Role
 	ClientID string // stabil pro Gerät/Tab, kein personenbezogenes Merkmal
-	Name     string // bei Schülern: frei gewählter Name oder Kürzel
+	Name     string // bei Schülern: frei gewählter Name oder Kürzel, bei Lehrkräften der Kontoname
+	// Account ist das Konto der Lehrkraft, 0 bei gemeinsamer PIN und allen anderen.
+	Account int64
 	// Simulated: erfundener Schüler einer Demo-Tafel, kein echtes Gerät. Er
 	// belegt keinen Platz und hält die Tafel nicht am Leben.
 	Simulated bool
