@@ -66,6 +66,35 @@ test("Plan mit Vorlage und Zufall, Tafel zeigt Vornamen, Schülergerät nur den 
   await expect(lehrkraft.locator('#toolPanelBody [data-tool="sitzplan"]')).toBeVisible();
 });
 
+test("Lehrkraft sieht den Plan vom Pult aus, Tafel und Schülergerät aus Sicht der Klasse", async ({ server, geraet }) => {
+  const { lehrkraft, code, fenster, gross } = await plan(server, geraet);
+  const tafel = await geraet();
+  await tafelOeffnen(tafel, server.adresse, code);
+  const kind = await geraet();
+  await beitreten(kind, server.adresse, code, "Otter");
+
+  // Liegt die Tafel im gezeichneten Plan oben oder unten?
+  const vorn = (bereich) => bereich.locator(".sp-plan").evaluate((svg) => {
+    const balken = svg.querySelector(".sp-vorn").getBoundingClientRect();
+    const ganz = svg.getBoundingClientRect();
+    return balken.top + balken.height / 2 < ganz.top + ganz.height / 2 ? "oben" : "unten";
+  });
+  const gerade = () => Promise.all([tafel, kind].map((g) => vorn(g.locator('[data-tool="sitzplan"]'))));
+  await expect(gross.getByRole("button", { name: "vom Pult" })).toHaveAttribute("aria-pressed", "true");
+  expect(await vorn(gross)).toBe("unten");
+  expect(await vorn(fenster.locator(".sp-vorschau"))).toBe("unten");
+  await expect(fenster).toContainText("Sicht vom Pult");
+  expect(await gerade()).toEqual(["oben", "oben"]);
+
+  // Umschalten gilt auch für die Vorschau im Fenster, sonst nirgends.
+  await gross.getByRole("button", { name: "Sicht der Klasse" }).click();
+  expect(await vorn(gross)).toBe("oben");
+  expect(await vorn(fenster.locator(".sp-vorschau"))).toBe("oben");
+  await expect(fenster).toContainText("Sicht der Klasse");
+  expect(await gerade()).toEqual(["oben", "oben"]);
+  await expect(lehrkraft.locator("#error")).toBeHidden();
+});
+
 test("Setzen durch Antippen, Ziehen und Tastatur, Festhalten beim Mischen", async ({ server, geraet }) => {
   const { lehrkraft, gross } = await plan(server, geraet);
   const platz = gross.locator("[data-platz]");

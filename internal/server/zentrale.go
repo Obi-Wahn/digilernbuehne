@@ -71,8 +71,9 @@ type schluessel struct {
 	ID      string   `json:"id"`
 	Name    string   `json:"name"`
 	Klassen []Klasse `json:"klassen"`
-	// Kinder ist die Klassenliste. Die Zentrale legt sie nur dem Schlüssel
-	// eines Kindes bei („namensliste“ in /api/info).
+	// Kinder ist die Klassenliste. Die Zentrale legt sie dem Schlüssel eines
+	// Kindes bei („namensliste“ in /api/info) und schickt sie vorab, wenn eine
+	// Lehrkraft die DigiLernbühne öffnet („namenslisteVorab“).
 	Kinder []listenKind `json:"kinder"`
 	An     string       `json:"an"`
 	Exp    float64      `json:"exp"`
@@ -233,8 +234,8 @@ func (z *zentrale) altesLoeschen(jetzt time.Time) {
 	}
 }
 
-// listeMerken hebt die Klassenliste aus dem Schlüssel eines Kindes auf. Sie
-// kommt oft an, bevor die Lehrkraft die Tafel öffnet.
+// listeMerken hebt eine Klassenliste auf. Sie kommt meist an, bevor die
+// Lehrkraft die Tafel öffnet.
 func (z *zentrale) listeMerken(klasse string, kinder []listenKind, jetzt time.Time) {
 	var l []listenKind
 	for _, k := range kinder {
@@ -310,6 +311,7 @@ func (s *Server) zentraleRoutes() {
 	s.mux.HandleFunc("GET /api/info", s.handleInfo)
 	s.mux.HandleFunc("POST /api/zentrale/anmelden", s.handleZentraleLehrkraft)
 	s.mux.HandleFunc("POST /api/zentrale/schueler", s.handleZentraleKind)
+	s.mux.HandleFunc("POST /api/zentrale/klassenliste", s.handleZentraleListe)
 	s.mux.HandleFunc("GET /api/zentrale/tafeln", s.handleZentraleTafeln)
 	s.mux.HandleFunc("POST /api/zentrale/abmelden", s.handleZentraleAbmelden)
 	s.mux.HandleFunc("POST /api/zentrale/konto", s.handleZentraleKonto)
@@ -327,7 +329,8 @@ func ZentraleGeheimnis() string {
 func (s *Server) handleInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"app": zentraleApp, "zentrale": zentraleVersion,
 		"zentraleAktiv": s.zentrale.aktiv(), "version": s.cfg.Version,
-		"anmeldung": map[string]any{"lehrkraft": "/lehrkraft", "schueler": "/schueler", "namensliste": true}})
+		"anmeldung": map[string]any{"lehrkraft": "/lehrkraft", "schueler": "/schueler", "namensliste": true,
+			"namenslisteVorab": true}})
 }
 
 // zentraleSchluessel liest den Schlüssel aus der Anfrage. Ohne gültigen
@@ -411,13 +414,35 @@ func (s *Server) handleZentraleKind(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if k.Rolle == "kind" {
-		s.zentrale.listeMerken(klasse.ID, k.Kinder, time.Now())
-		for _, rm := range s.hub.ForKlasse(klasse.ID) {
-			rm.SetRoster(s.zentrale.liste(rm.Code, klasse.ID, time.Now()))
-		}
+		s.listeUebernehmen(klasse.ID, k.Kinder)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"token": tok, "name": name, "klasse": klasse,
 		"tafeln": s.tafelnDerKlasse(klasse.ID)})
+}
+
+// listeUebernehmen merkt sich eine Klassenliste und gibt sie an die laufenden
+// Tafeln der Klasse weiter.
+func (s *Server) listeUebernehmen(klasse string, kinder []listenKind) {
+	s.zentrale.listeMerken(klasse, kinder, time.Now())
+	for _, rm := range s.hub.ForKlasse(klasse) {
+		rm.SetRoster(s.zentrale.liste(rm.Code, klasse, time.Now()))
+	}
+}
+
+// handleZentraleListe: Öffnet eine Lehrkraft die DigiLernbühne, schickt die
+// Zentrale kurz vorher die Listen ihrer Klassen, je Klasse eine Anfrage. So
+// lassen sich Sitzplan und Gruppen vorbereiten, bevor ein Kind da ist.
+func (s *Server) handleZentraleListe(w http.ResponseWriter, r *http.Request) {
+	k, ok := s.zentraleSchluessel(w, r)
+	if !ok {
+		return
+	}
+	if k.Rolle != "klassenliste" || len(k.Klassen) != 1 || strings.TrimSpace(k.Klassen[0].ID) == "" {
+		writeError(w, http.StatusBadRequest, "falscher Schlüssel")
+		return
+	}
+	s.listeUebernehmen(strings.TrimSpace(k.Klassen[0].ID), k.Kinder)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // handleZentraleTafeln: Die Seite eines wartenden Kindes fragt hier nach, ob

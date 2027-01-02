@@ -6,7 +6,7 @@ Für alle Ideen gilt weiter: offline im Schulnetz, keine Schülerkonten, Schüle
 
 ## Schon da
 
-Timer, Meldungen (auf Wunsch mit Ort im Schulgebäude und Rückruf), Mitteilungen an Schüler (auch mit Dateien), Zufallsauswahl, Gruppen bilden, Sitzplan, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Wortwolke, Whiteboard (mit Apple Pencil und Surface-Stift) und Schul-Apps. Dazu Unterrichtsvorlagen (17 liegen bei) und Unterrichtsverläufe mit mehreren Phasen, eine Demo-Tafel mit erfundener Klasse, eigene Konten für Lehrkräfte, eine frei anordenbare Bühne mit Hintergründen und Motiven, ein dunkler und ein heller Modus für alle Ansichten sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
+Timer, Meldungen (auf Wunsch mit Ort im Schulgebäude und Rückruf), Mitteilungen an Schüler (auch mit Dateien), Zufallsauswahl, Gruppen bilden (zufällig oder von den Schülern selbst gewählt, mit Themen), Sitzplan, Arbeitsform und Ampel, Uhr, Würfel, Aufgabe, Beitreten per QR-Code, Links, Abstimmung, Bild (auch PDF-Seiten), Wortwolke, Whiteboard (mit Apple Pencil und Surface-Stift) und Schul-Apps. Dazu Unterrichtsvorlagen (17 liegen bei) und Unterrichtsverläufe mit mehreren Phasen, eine Demo-Tafel mit erfundener Klasse, eigene Konten für Lehrkräfte, eine frei anordenbare Bühne mit Hintergründen und Motiven, ein dunkler und ein heller Modus für alle Ansichten sowie fertige Programmdateien für Windows, macOS, Linux und den Raspberry Pi. Was sich in welcher Version geändert hat, steht bei den [Releases](https://github.com/Obi-Wahn/digilernbuehne/releases).
 
 ## Ideen
 

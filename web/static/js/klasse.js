@@ -13,7 +13,8 @@
 //     Orten, alle zurückrufen und sehen, wer sich zurückgemeldet hat.
 //   - Offline: Wer nur die Verbindung verloren hat, bleibt mit Meldung, Ort und
 //     Gruppe in der Liste.
-//   - Klassenliste der Schulapp-Zentrale: wer noch nicht angemeldet ist.
+//   - Klassenliste der Schulapp-Zentrale: wer noch nicht angemeldet ist und wer
+//     nicht zur Klasse gehört.
 import { h, serverNow } from "/js/client.js";
 import { symbol } from "/js/symbole.js";
 import { groupColor } from "/tools/gruppen.js";
@@ -259,6 +260,7 @@ export function klasse(el, tools) {
       const parts = [];
       const offline = weg.get(s.clientId);
       const platz = ort?.at?.[s.clientId];
+      if (s.guest) parts.push(h("span", { class: "gast-hinweis", title: "Steht nicht auf der Klassenliste der Zentrale" }, "nicht in Klasse"));
       if (platz && !ansicht.orte) parts.push(h("span", { class: "ort-klein" }, symbol("ort"), platz));
       if (offline) parts.push(h("span", { class: "klasse-chip offline" }, `offline, ${zuletzt(offline.since, now)}`));
       if (e?.status === "hilfe") {
