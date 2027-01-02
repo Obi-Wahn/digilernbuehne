@@ -51,7 +51,7 @@ Greift eine Grenze für Verbindungen, steht höchstens einmal pro Minute ein Hin
 
 ## Serverstatus
 
-Lehrkräfte sehen unter „Menü ▾ → Serverstatus …“ oder auf der Seite „Neue Tafel“ unter „Mehr ▾“ (auch ohne laufende Tafel), wie es dem Server geht: Version und Laufzeit, laufende Tafeln, verbundene Geräte, Speicher für Bilder und Dateien und ob die Zentrale erreichbar ist. Das Fenster nennt nur Zahlen, keine Namen, Raumcodes oder IP-Adressen. Ab 80 % eines Höchstwerts warnt es und sagt, was hilft. Auch die Grenzen je Tafel und je IP-Adresse werden geprüft.
+Lehrkräfte sehen unter „Menü ▾ → Serverstatus …“ oder auf der Seite „Neue Tafel“ unter „Mehr ▾“ (auch ohne laufende Tafel; mit eigenem Konto steht dort der Kontoname), wie es dem Server geht: Version und Laufzeit, laufende Tafeln, verbundene Geräte, Speicher für Bilder und Dateien und ob die Zentrale erreichbar ist. Das Fenster nennt nur Zahlen, keine Namen, Raumcodes oder IP-Adressen. Ab 80 % eines Höchstwerts warnt es und sagt, was hilft. Auch die Grenzen je Tafel und je IP-Adresse werden geprüft.
 
 Nicht enthalten sind die Auslastung von Prozessor und Arbeitsspeicher des Rechners und ein Hinweis auf neuere Versionen, denn der Server fragt nicht im Internet nach.
 
@@ -139,7 +139,7 @@ Startet die [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-cen
 - **Klassenliste:** Gibt die Zentrale dem Schlüssel eines Kindes die Namen der ganzen Klasse mit, zeigt „Klasse“ der Lehrkraft auch, wer noch nicht angemeldet ist. Neuere Fassungen der Zentrale schicken die Listen der eigenen Klassen schon, wenn die Lehrkraft die DigiLernbühne öffnet, damit sich Sitzplan und Gruppen vorbereiten lassen. Ältere tun das nicht, dann kommt die Liste erst mit dem ersten Kind oder gar nicht.
 - **Alle abmelden** in der Zentrale trennt die Kinder dieser Klasse. Auch Kinder, die gerade offline sind, verschwinden dann aus der Liste der Lehrkraft.
 - **Konto gelöscht** in der Zentrale: Die Tafeln des Kontos enden, alle seine Vorlagen und Verläufe (auch private) gehen an den Admin der Zentrale.
-- Aufrufe für die Zentrale: `GET /api/info`, `POST /api/zentrale/anmelden`, `POST /api/zentrale/schueler`, `GET /api/zentrale/tafeln`, `POST /api/zentrale/abmelden`, `POST /api/zentrale/konto`.
+- Aufrufe für die Zentrale: `GET /api/info`, `POST /api/zentrale/anmelden`, `POST /api/zentrale/schueler`, `POST /api/zentrale/klassenliste`, `GET /api/zentrale/tafeln`, `POST /api/zentrale/abmelden`, `POST /api/zentrale/konto`.
 
 ## PIN verwalten
 

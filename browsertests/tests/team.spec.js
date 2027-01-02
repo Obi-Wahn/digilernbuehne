@@ -184,6 +184,7 @@ test("Gemeinsame PIN: Zahl der Geräte, kein Einladen, Kopfzeile bleibt einzeili
   await expect(a.locator("#teamPill")).toHaveText("2 Lehrkraft-Geräte");
   for (const breite of [1366, 1000, 390]) {
     await a.setViewportSize({ width: breite, height: 768 });
+    // Niedriger darf sie werden: Je nach Schrift und Raumcode bricht sie mit der Anzeige günstiger um.
     await expect.poll(async () => {
       const mit = await hoehe();
       return a.locator("#teamPill").evaluate((p, m) => {
@@ -192,7 +193,7 @@ test("Gemeinsame PIN: Zahl der Geräte, kein Einladen, Kopfzeile bleibt einzeili
         p.style.display = "";
         return m - ohne;
       }, mit);
-    }).toBe(0);
+    }).toBeLessThanOrEqual(0);
   }
   // Auf dem Handy passt nicht einmal das Zeichen, dann steht es im „Menü“.
   await a.locator("#boardMenuBtn").click();
