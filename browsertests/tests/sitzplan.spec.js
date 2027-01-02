@@ -138,6 +138,54 @@ test("Setzen durch Antippen, Ziehen und Tastatur, Festhalten beim Mischen", asyn
   await expect.poll(() => plaetze(gross)).toEqual(["Biene", "Ameise", "Dachs", "", "", ""]);
 });
 
+for (const hasTouch of [false, true]) {
+  test(`Nach dem Aufstellen der Tische lassen sich gleich Namen setzen (${hasTouch ? "Finger" : "Maus"})`, async ({ server, geraet }) => {
+    const lehrkraft = await geraet({ hasTouch });
+    await tafelAnlegen(lehrkraft, server.adresse);
+    const fenster = await werkzeugOeffnen(lehrkraft, "sitzplan");
+    await fenster.getByRole("button", { name: "Plan bearbeiten" }).click();
+    const gross = lehrkraft.getByRole("dialog", { name: "Sitzplan bearbeiten" });
+    await gross.getByLabel("Name ergänzen").fill("Ameise, Biene");
+    await gross.getByLabel("Name ergänzen").press("Enter");
+    const name = (n) => gross.getByRole("button", { name: n, exact: true });
+    const platz = gross.locator("[data-platz]");
+    const tippe = (ziel) => (hasTouch ? ziel.tap() : ziel.click());
+
+    await gross.getByRole("button", { name: "+ Zweiertisch" }).click();
+    await expect(name("Tische")).toHaveAttribute("aria-pressed", "true");
+    await expect(gross.locator("[data-tisch]")).toHaveCount(1);
+    await tippe(name("Ameise"));
+    await expect(name("Namen")).toHaveAttribute("aria-pressed", "true");
+    await tippe(platz.nth(0));
+    await expect.poll(() => plaetze(gross)).toEqual(["Ameise", ""]);
+
+    // Ziehen schaltet ebenso um, auch mitten in der Bewegung.
+    await name("Tische").click();
+    const mitte = async (ziel) => {
+      const b = await ziel.boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const von = await mitte(name("Biene"));
+    const tisch = await gross.locator("[data-tisch]").boundingBox();
+    // Vom Pult aus liegt der zweite Platz links.
+    const nach = { x: tisch.x + tisch.width / 4, y: tisch.y + tisch.height / 2 };
+    const wege = Array.from({ length: 8 }, (_, i) => ({ x: von.x + ((nach.x - von.x) * (i + 1)) / 8, y: von.y + ((nach.y - von.y) * (i + 1)) / 8 }));
+    if (hasTouch) {
+      const cdp = await lehrkraft.context().newCDPSession(lehrkraft);
+      const finger = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await finger("touchStart", [von]);
+      for (const p of wege) await finger("touchMove", [p]);
+      await finger("touchEnd", []);
+    } else {
+      await lehrkraft.mouse.move(von.x, von.y);
+      await lehrkraft.mouse.down();
+      for (const p of wege) await lehrkraft.mouse.move(p.x, p.y);
+      await lehrkraft.mouse.up();
+    }
+    await expect.poll(() => plaetze(gross)).toEqual(["Ameise", "Biene"]);
+  });
+}
+
 test("Tische verschieben, drehen, dazustellen und löschen", async ({ server, geraet }) => {
   const { lehrkraft, gross } = await plan(server, geraet);
   await zufall(gross, "Nur freie Plätze füllen");
