@@ -60,6 +60,8 @@ test("Kopfzeile auf dem Handy bleibt einzeilig, auch mit langem Namen", async ({
     await beitreten(handy, server.adresse, code, name);
     await expect(handy.locator("#you")).toHaveText(name);
     await expect(handy.locator("#roomCode")).toHaveText(code);
+    // Solange „Verbinde …“ dasteht, darf die Zeile umbrechen.
+    await expect(handy.locator("#status")).toBeEmpty();
     for (const breite of [390, 320]) {
       await handy.setViewportSize({ width: breite, height: 800 });
       const verlassen = await handy.getByRole("button", { name: "Verlassen" }).boundingBox();

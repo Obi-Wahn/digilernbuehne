@@ -161,17 +161,21 @@ test("Der Kopf des Einstellungsfensters bleibt beim Scrollen stehen", async ({ s
     await lehrkraft.setViewportSize(groesse);
     await fenster.evaluate((f) => { f.scrollTop = f.scrollHeight; });
     expect(await fenster.evaluate((f) => f.scrollTop)).toBeGreaterThan(50);
-    const f = await fenster.boundingBox();
-    const kopf = await fenster.locator("> header").boundingBox();
-    expect(Math.abs(kopf.y - f.y)).toBeLessThanOrEqual(1);
-    expect(kopf.height).toBeLessThan(50);
+    // In einem Zug messen: Nach dem Wechsel der Größe kann das Fenster noch umspringen.
+    const kopf = await fenster.evaluate((f) => {
+      const k = f.querySelector(":scope > header").getBoundingClientRect();
+      return { abstand: k.top - f.getBoundingClientRect().top, hoehe: k.height };
+    });
+    expect(Math.abs(kopf.abstand)).toBeLessThanOrEqual(1);
+    expect(kopf.hoehe).toBeLessThan(50);
     await expect(fenster.getByRole("heading", { name: "Timer" })).toBeInViewport();
 
     // ⓘ zeigt die Beschreibung auch dann, wenn man weiter unten ist.
     await fenster.getByRole("button", { name: /Beschreibung/ }).click();
     await expect(beschreibung).toBeInViewport();
-    const text = await beschreibung.boundingBox();
-    expect(text.y).toBeGreaterThanOrEqual(kopf.y + kopf.height - 1);
+    const unterDemKopf = await fenster.evaluate((f) =>
+      f.querySelector("#toolPanelDesc").getBoundingClientRect().top - f.querySelector(":scope > header").getBoundingClientRect().bottom);
+    expect(unterDemKopf).toBeGreaterThanOrEqual(-1);
     await fenster.getByRole("button", { name: /Beschreibung/ }).click();
   }
 
