@@ -1,5 +1,5 @@
 // Team-Teaching: Zwei Lehrkräfte steuern dieselbe Tafel. Namen sind erfunden.
-import { expect, test, werkzeugOeffnen } from "../hilfen/buehne.js";
+import { anmelden, expect, tafelAnlegen, test, werkzeugOeffnen } from "../hilfen/buehne.js";
 
 const PIN_NEU = "geheim-123";
 
@@ -56,6 +56,8 @@ async function zuZweit(server, geraet, optionen) {
 
 test("Einladen, mitsteuern, aufhören und entfernen", async ({ server, geraet }) => {
   const { eule, fuchs, fenster } = await zuZweit(server, geraet, { viewport: { width: 1366, height: 768 } });
+  await expect(eule.locator("#teamPill")).toHaveText("mit Fuchs");
+  await expect(fuchs.locator("#teamPill")).toHaveText("mit Eule");
 
   // Unbekannter Name: Hinweis im Fenster, nichts passiert.
   await fenster.getByLabel("Wen einladen?").fill("Dachs");
@@ -81,6 +83,7 @@ test("Einladen, mitsteuern, aufhören und entfernen", async ({ server, geraet })
   await ende.click();
   await expect(fuchs.locator("#rooms")).toBeVisible();
   await expect(fuchs.locator("#roomList button")).toHaveCount(0);
+  await expect(eule.locator("#teamPill")).toBeHidden();
 
   // Noch einmal einladen und dann entfernen: Die Ansicht schließt sofort.
   await menue(eule, "Lehrkraft einladen");
@@ -168,4 +171,32 @@ test("Whiteboard: Rückgängig nimmt nur eigene Striche", async ({ server, gerae
   await fuchs.mouse.up();
   await eule.waitForTimeout(200);
   expect(await farbig(110)).toBe(true);
+});
+
+test("Gemeinsame PIN: Zahl der Geräte, kein Einladen, Kopfzeile bleibt einzeilig", async ({ server, geraet }) => {
+  const a = await geraet({ viewport: { width: 1366, height: 768 } });
+  await tafelAnlegen(a, server.adresse);
+  await a.locator("#vorlagenMenuBtn").waitFor();
+  const hoehe = () => a.locator("#control > .topbar").evaluate((k) => k.offsetHeight);
+  const b = await geraet();
+  await anmelden(b, server.adresse);
+  await b.locator("#roomList button").click();
+  await expect(a.locator("#teamPill")).toHaveText("2 Lehrkraft-Geräte");
+  for (const breite of [1366, 1000, 390]) {
+    await a.setViewportSize({ width: breite, height: 768 });
+    await expect.poll(async () => {
+      const mit = await hoehe();
+      return a.locator("#teamPill").evaluate((p, m) => {
+        p.style.display = "none";
+        const ohne = p.closest(".topbar").offsetHeight;
+        p.style.display = "";
+        return m - ohne;
+      }, mit);
+    }).toBe(0);
+  }
+  // Auf dem Handy passt nicht einmal das Zeichen, dann steht es im „Menü“.
+  await a.locator("#boardMenuBtn").click();
+  await expect(a.locator("#teamMenu")).toHaveText("Gesteuert von 2 Lehrkraft-Geräten");
+  await expect(a.locator("#inviteBtn")).toBeHidden();
+  await expect(a.locator("#endBoard")).toHaveText("Tafel beenden");
 });

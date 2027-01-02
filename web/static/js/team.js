@@ -1,7 +1,8 @@
 // Team-Teaching in der Lehrkraft-Ansicht: andere Lehrkräfte zur Tafel
-// einladen. Was erlaubt ist,
+// einladen und in der Kopfzeile zeigen, wer gerade mitsteuert. Was erlaubt ist,
 // entscheidet der Server (internal/room/team.go).
 import { h } from "/js/client.js";
+import { symbol } from "/js/symbole.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,10 +12,47 @@ const $ = (id) => document.getElementById(id);
  */
 export function teamBereich({ api, konto, room, beforeOpen }) {
   const fenster = $("teamPanel");
+  const pille = $("teamPill");
+  const kopf = pille.closest(".topbar");
   let team = null;
   let anker = null;
+  let gezeigt = "";
 
+  pille.querySelector(".team-symbol").append(symbol("gruppen"));
   const pfad = () => `/api/rooms/${encodeURIComponent(room())}/lehrkraefte`;
+
+  /**
+   * Zeigt den Namen nur, wenn die Kopfzeile dadurch nicht höher wird, sonst
+   * das Zeichen. Passt auf dem Handy auch das nicht, steht es oben im „Menü“.
+   */
+  function passe() {
+    $("teamMenu").hidden = true;
+    if (pille.hidden) return;
+    pille.classList.remove("eng", "weg");
+    const mit = kopf.offsetHeight;
+    pille.classList.add("weg");
+    const ohne = kopf.offsetHeight;
+    pille.classList.remove("weg");
+    pille.classList.toggle("eng", mit > ohne);
+    const weg = kopf.offsetHeight > ohne;
+    pille.classList.toggle("weg", weg);
+    $("teamMenu").hidden = !weg;
+  }
+  new ResizeObserver(() => requestAnimationFrame(passe)).observe(document.documentElement);
+
+  function zeigePille() {
+    const namen = team?.with ?? [];
+    const text = namen.length ? `mit ${namen.join(" und ")}` : team?.devices > 1 ? `${team.devices} Lehrkraft-Geräte` : "";
+    // Auch der Zustand der Tafel daneben braucht mal mehr, mal weniger Platz.
+    const neu = `${text}|${$("boardState").textContent}|${$("phaseNowText").textContent}`;
+    if (neu === gezeigt) return;
+    gezeigt = neu;
+    pille.hidden = !text;
+    pille.title = text && `${text}: Diese Tafel wird gemeinsam gesteuert`;
+    pille.querySelector(".team-text").textContent = text;
+    $("teamMenu").textContent = text && `Gesteuert ${namen.length ? text : `von ${text.replace("Geräte", "Geräten")}`}`;
+    passe();
+  }
 
   async function versuche(fn) {
     $("teamFehler").textContent = "";
@@ -71,6 +109,7 @@ export function teamBereich({ api, konto, room, beforeOpen }) {
       team = neu;
       $("inviteBtn").hidden = !konto() || !team?.own;
       if (!team?.own) close();
+      zeigePille();
       zeigeListe();
     },
     open(knopf) {

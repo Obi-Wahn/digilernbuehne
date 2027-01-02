@@ -72,8 +72,9 @@ func TestTeamTeaching(t *testing.T) {
 	wf := dial(t, ts, map[string]any{"role": "lehrkraft", "room": raum.Code, "token": fuchs})
 	wf.until(func(m map[string]any) bool {
 		team := teamOf(m)
-		return team != nil && team["own"] == false && team["guests"] == nil
+		return team != nil && team["own"] == false && fmt.Sprint(team["with"]) == "[Eule]" && team["guests"] == nil
 	})
+	we.until(func(m map[string]any) bool { return fmt.Sprint(teamOf(m)["with"]) == "[Fuchs]" })
 	wf.send(map[string]any{"type": "action", "tool": "", "action": "show", "data": map[string]any{"tool": "timer"}})
 	wf.send(map[string]any{"type": "action", "tool": "", "action": "clear"})
 	if m := we.until(func(m map[string]any) bool { return m["type"] == "notice" }); m["message"] != "Fuchs hat die Tafel geleert." {
@@ -95,4 +96,22 @@ func TestTeamTeaching(t *testing.T) {
 	want(t, "Konto löschen", apiCall(t, ts, eule, "DELETE", fmt.Sprintf("/api/konten/%d", fuchsID), "", nil), 204)
 	we.until(func(m map[string]any) bool { team := teamOf(m); return team != nil && team["guests"] == nil })
 	want(t, "beenden", apiCall(t, ts, eule, "DELETE", c, "", nil), 204)
+}
+
+// Mit gemeinsamer PIN gibt es keine Namen, nur die Zahl der Geräte.
+func TestTeamSharedPIN(t *testing.T) {
+	ts := newTestServer(t)
+	tok, _ := login(t, ts, "1234")
+	var raum struct{ Code string }
+	apiCall(t, ts, tok, "POST", "/api/rooms", `{}`, &raum)
+	hello := func() map[string]any {
+		return map[string]any{"role": "lehrkraft", "room": raum.Code, "token": tok}
+	}
+	a := dial(t, ts, hello())
+	a.until(isState)
+	dial(t, ts, hello())
+	a.until(func(m map[string]any) bool {
+		team := teamOf(m)
+		return team["devices"] == float64(2) && team["own"] == true
+	})
 }

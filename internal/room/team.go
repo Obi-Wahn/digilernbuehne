@@ -26,10 +26,14 @@ var (
 	ErrTooManyGuests = fmt.Errorf("es sind schon %d Lehrkräfte eingeladen", MaxGuests)
 )
 
-// TeamView sagt der Lehrkraft, wem die Tafel gehört und wer eingeladen ist.
+// TeamView sagt der Lehrkraft, wer die Tafel mitsteuert.
 type TeamView struct {
 	// Own: Die Tafel gehört dieser Lehrkraft.
 	Own bool `json:"own"`
+	// With sind die Namen der anderen Lehrkräfte, die gerade verbunden sind.
+	With []string `json:"with,omitempty"`
+	// Devices zählt bei gemeinsamer PIN die verbundenen Lehrkraft-Geräte.
+	Devices int `json:"devices,omitempty"`
 	// Guests sind die Eingeladenen (nur für die Besitzerin oder den Besitzer).
 	Guests []GuestView `json:"guests,omitempty"`
 }
@@ -98,8 +102,14 @@ func (r *Room) teamViewLocked(a tools.Actor) *TeamView {
 		if ca.Role != tools.RoleTeacher || ca.Simulated {
 			continue
 		}
+		if r.owner == 0 {
+			v.Devices++
+		} else if ca.Account != a.Account && !online[ca.Account] {
+			v.With = append(v.With, ca.Name)
+		}
 		online[ca.Account] = true
 	}
+	slices.Sort(v.With)
 	if v.Own {
 		for _, g := range r.guests {
 			v.Guests = append(v.Guests, GuestView{g.id, g.name, online[g.id]})

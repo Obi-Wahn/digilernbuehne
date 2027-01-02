@@ -90,6 +90,7 @@
       <span>Raumcode <strong id="roomCode">–</strong></span>
       <span id="demoPill" class="pill demo" title="Klasse und Inhalte dieser Tafel sind erfunden" hidden>Demo</span>
       <span id="boardState" class="pill"></span>
+      <span id="teamPill" class="pill team-pill" role="status" hidden><span class="team-symbol" aria-hidden="true"></span><span class="team-text"></span></span>
       <span id="status" class="status"></span>
       <nav id="phaseBar" class="phase-bar menu-pop" aria-label="Phasen des Unterrichtsverlaufs" hidden>
         <button id="phasePrev" class="small" type="button" aria-label="Vorige Phase" title="Vorige Phase">‹</button>
@@ -136,6 +137,7 @@
       <div class="menu-pop">
         <button id="boardMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="boardMenu">Menü ▾</button>
         <div id="boardMenu" class="menu-panel" role="menu" hidden>
+          <p id="teamMenu" class="menu-zeile" role="presentation" hidden></p>
           <p class="menu-konto small-text muted" data-konto-name hidden></p>
           <button id="switchRoom" type="button" role="menuitem" title="Zurück zur Auswahl. Diese Tafel läuft weiter.">Andere Tafel öffnen</button>
           <button id="demoBtn" type="button" role="menuitem" title="Ausgefüllte Tafel mit erfundener Klasse. Diese Tafel läuft weiter.">Demo-Tafel starten</button>
