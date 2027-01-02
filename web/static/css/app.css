@@ -1607,7 +1607,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-vollbild .wb-auswahl-loeschen { background: var(--b-tile); }
 .wb-leiste { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
 .wb-gruppe { display: flex; gap: .25rem; align-items: center; }
-.wb-rechts { margin-left: auto; }
+.wb-aussen { margin-left: auto; }
 .wb-knopf {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
   min-width: 2.5rem; min-height: 2.5rem; padding: .3rem .45rem; border-radius: 10px;
@@ -1687,7 +1687,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-vollbild .wb-laser-knopf .wb-schnell-text { display: inline; }
 .wb-symbol[hidden] { display: none; }
 .wb-vollbild .wb-schnell { display: flex; }
-.wb-vollbild .wb-rechts .wb-schnell { margin-right: .4rem; }
+.wb-vollbild .wb-schnell-rechts { margin-right: .4rem; }
+.wb-name { display: none; }
 .wb-vollbild .wb-beschriftet { display: inline-flex; flex-direction: column; gap: .12rem; padding: .15rem .3rem; }
 .wb-beschriftet .wb-symbol { width: 1.2rem; height: 1.2rem; }
 .wb-schnell-text { font-size: .66rem; line-height: 1.1; font-weight: 500; white-space: nowrap; }
@@ -1710,6 +1711,37 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 @media (max-width: 1240px) {
   .wb-vollbild .wb-farbe { width: 1.75rem; height: 1.75rem; }
   .wb-vollbild .wb-groesse { width: 6.2rem; }
+}
+
+/* Hohe Leiste, wenn unter der Fläche sonst Platz leer bliebe: oben Werkzeuge,
+   Rückgängig und Seiten, darunter nah an der Fläche Farben und Stiftgröße. */
+.wb-hoch .wb-leiste { gap: .45rem .9rem; padding: .45rem .6rem; }
+.wb-hoch .wb-leiste::before { content: ""; order: 4; flex-basis: 100%; height: 0; margin-bottom: -.45rem; }
+.wb-hoch .wb-zurueckholen { order: 1; }
+.wb-hoch .wb-blaettern { order: 2; }
+.wb-hoch .wb-aussen { display: contents; }
+.wb-hoch .wb-rechts { order: 3; margin-left: auto; }
+.wb-hoch .wb-farben { order: 5; }
+.wb-hoch .wb-groesse { order: 6; }
+.wb-hoch .wb-schnell-rechts { order: 7; margin: 0 0 0 auto; }
+.wb-hoch .wb-gruppe { gap: .3rem; }
+.wb-hoch .wb-leiste :is(.wb-knopf, .wb-fertig, .wb-seiten .wb-knopf, .wb-knopf:not(.wb-beschriftet)) {
+  flex-direction: column; gap: .15rem; min-width: 4.5rem; min-height: 3.35rem; padding: .25rem .35rem;
+}
+.wb-hoch .wb-leiste .wb-seiten .wb-knopf { min-width: 3.4rem; }
+.wb-hoch .wb-leiste .wb-symbol { width: 1.5rem; height: 1.5rem; }
+.wb-hoch .wb-name { display: inline; }
+.wb-hoch .wb-leiste :is(.wb-name, .wb-schnell-text, .wb-fertig-text) { font-size: .76rem; line-height: 1.1; font-weight: 500; white-space: nowrap; }
+.wb-hoch .wb-leiste .wb-farben { gap: .5rem; padding: .3rem .5rem; }
+.wb-hoch .wb-leiste .wb-farbe { width: 2.6rem; height: 2.6rem; }
+.wb-hoch .wb-leiste .wb-groesse { width: 14rem; }
+/* Tablet quer: enger, damit auch mit mehreren Seiten zwei Zeilen reichen. */
+@media (max-width: 1320px) {
+  .wb-hoch .wb-leiste { column-gap: .5rem; padding-inline: .4rem; }
+  .wb-hoch .wb-gruppe { gap: .2rem; }
+  .wb-hoch .wb-leiste :is(.wb-knopf, .wb-fertig, .wb-seiten .wb-knopf, .wb-knopf:not(.wb-beschriftet)) { min-width: 3.3rem; padding-inline: .2rem; }
+  .wb-hoch .wb-leiste .wb-seiten .wb-knopf { min-width: 2.9rem; }
+  .wb-hoch .wb-leiste :is(.wb-name, .wb-schnell-text, .wb-fertig-text) { font-size: .72rem; }
 }
 
 /* Schüler: Knopf „Groß“ und Vollbild */
