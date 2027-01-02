@@ -99,9 +99,12 @@ func templateOf(instances map[string]tools.Instance, shown, forStudents []string
 // verbundenen Geräte bleiben verbunden. Der bisherige Stand lässt sich mit der
 // Raum-Aktion „restore“ zurückholen.
 //
+// Mit keepLook behält die Tafel Hintergrund, Farbschema und Kachelfarben,
+// sonst gilt das Aussehen aus t (für eine neue Tafel).
+//
 // Was nicht passt (unbekanntes Werkzeug, ungültige Angabe aus einer
 // fremden Datei), wird übersprungen und in hints gemeldet.
-func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
+func (r *Room) ApplyTemplate(t Template, keepLook bool) (hints []string, err error) {
 	if err := t.Check(); err != nil {
 		return nil, err
 	}
@@ -114,15 +117,29 @@ func (r *Room) ApplyTemplate(t Template) (hints []string, err error) {
 		return nil, errors.New("auf dieser Tafel läuft ein Verlauf, bitte die Vorlage als Phase hinzufügen")
 	}
 	r.touchLocked()
-	s, hints := r.newStandLocked(t)
+	var bg *background
+	if keepLook {
+		t, bg = r.withLookLocked(t)
+	}
+	s, hints := r.newStandLocked(t, bg)
 	r.rememberLocked()
 	r.activateLocked(s)
 	r.broadcastLocked()
 	return hints, nil
 }
 
-// newStandLocked baut aus der Vorlage t einen frischen Stand.
-func (r *Room) newStandLocked(t Template) (s *stand, hints []string) {
+// withLookLocked liefert t mit dem Aussehen der gezeigten Tafel: Hintergrund,
+// Farbschema und Kachelfarben. bg ist derselbe Hintergrund samt eigenem Bild,
+// das in einer Vorlage nicht stehen kann.
+func (r *Room) withLookLocked(t Template) (_ Template, bg *background) {
+	look := r.bg
+	t.Background, t.Colors = look.template(), maps.Clone(r.layout.colors)
+	return t, &look
+}
+
+// newStandLocked baut aus der Vorlage t einen frischen Stand. Ist bg gesetzt,
+// gilt dieser Hintergrund statt dem aus t.
+func (r *Room) newStandLocked(t Template, bg *background) (s *stand, hints []string) {
 	t = renameTools(t)
 	s = &stand{id: r.nextID(), tools: map[string]tools.Instance{}}
 
@@ -155,14 +172,17 @@ func (r *Room) newStandLocked(t Template) (s *stand, hints []string) {
 	}
 
 	// Hintergrund; ein eigenes Bild gehört nicht zur Vorlage.
-	bg := newBackground()
-	if err := bg.set(t.Background.Color, t.Background.Pattern, t.Background.Motif); err != nil {
-		hints = append(hints, "Hintergrund: "+err.Error())
+	if bg != nil {
+		s.bg = *bg
+	} else {
+		s.bg = newBackground()
+		if err := s.bg.set(t.Background.Color, t.Background.Pattern, t.Background.Motif); err != nil {
+			hints = append(hints, "Hintergrund: "+err.Error())
+		}
+		if err := s.bg.setScheme(t.Background.Scheme); err != nil {
+			hints = append(hints, "Farbschema: "+err.Error())
+		}
 	}
-	if err := bg.setScheme(t.Background.Scheme); err != nil {
-		hints = append(hints, "Farbschema: "+err.Error())
-	}
-	s.bg = bg
 
 	// Anordnung. Seitenverhältnis und Größe der Tafel setzt activateLocked.
 	l := newLayout()

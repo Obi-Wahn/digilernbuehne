@@ -1961,6 +1961,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .sp-seite-tuer { fill: #e3c9a4; stroke: #9a6b2f; stroke-width: 2; }
 .sp-seite-text { fill: #1d2733; font-weight: 600; }
 .sp-platte { fill: var(--soft-2); stroke: var(--muted); stroke-width: 1.5; }
+.sp-raster { fill: none; stroke: var(--muted); stroke-width: 1; opacity: .35; }
 .sp-teil { stroke: var(--muted); stroke-width: 1.2; opacity: .6; fill: none; }
 .sp-flaeche { fill: transparent; }
 .sp-name { fill: var(--fg); font-weight: 600; }
@@ -1995,6 +1996,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .sp-wahl button { border: 0; border-radius: 0; padding: .3rem .6rem; font-size: .9rem; background: transparent; }
 .sp-wahl button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-fg); font-weight: 600; }
 .sp-wahl button:focus-visible { outline-offset: -3px; }
+.sp-raster-knopf[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-fg); font-weight: 600; }
 .sp-reiter { display: none; }
 .sp-hinweis { margin: .75rem 1rem 0; padding: .55rem .9rem; border-radius: 8px; background: var(--note-bg); color: var(--note-fg); }
 .sp-hinweis[hidden] { display: none; }

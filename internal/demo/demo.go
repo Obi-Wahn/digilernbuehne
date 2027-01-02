@@ -45,7 +45,7 @@ func start(h *room.Hub) (*klasse, []string) {
 	for _, p := range phases {
 		f.Phases = append(f.Phases, room.FlowPhase{Name: p.name, Template: p.vorlage})
 	}
-	hints, err := rm.StartFlow("", f)
+	hints, err := rm.StartFlow("", f, false)
 	if err != nil {
 		h.End(rm.Code)
 		return nil, []string{err.Error()}

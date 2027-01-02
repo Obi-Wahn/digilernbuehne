@@ -16,7 +16,7 @@ async function plan(server, geraet, { vorlage = "reihen", namen = NAMEN } = {}) 
   await expect(gross.getByRole("heading", { name: /^Ohne Platz/ })).toHaveText(`Ohne Platz (${namen.split(",").length})`);
   await gross.getByRole("button", { name: "Vorlage …" }).click();
   await lehrkraft.locator(`[data-vorlage="${vorlage}"]`).click();
-  await expect(gross.locator("[data-platz]").first()).toBeVisible();
+  if (vorlage !== "leer") await expect(gross.locator("[data-platz]").first()).toBeVisible();
   return { lehrkraft, code, fenster, gross };
 }
 
@@ -74,11 +74,17 @@ test("Lehrkraft sieht den Plan vom Pult aus, Tafel und Schülergerät aus Sicht 
   await beitreten(kind, server.adresse, code, "Otter");
 
   // Liegt die Tafel im gezeichneten Plan oben oder unten?
-  const vorn = (bereich) => bereich.locator(".sp-plan").evaluate((svg) => {
+  // Suchen und Messen in einem Schritt, denn der Plan kann gerade neu gezeichnet werden.
+  const vorn = async (bereich) => {
+    await expect(bereich.locator(".sp-plan")).toBeVisible();
+    return bereich.evaluate(lageVorn);
+  };
+  const lageVorn = (el) => {
+    const svg = el.querySelector(".sp-plan");
     const balken = svg.querySelector(".sp-vorn").getBoundingClientRect();
     const ganz = svg.getBoundingClientRect();
     return balken.top + balken.height / 2 < ganz.top + ganz.height / 2 ? "oben" : "unten";
-  });
+  };
   const gerade = () => Promise.all([tafel, kind].map((g) => vorn(g.locator('[data-tool="sitzplan"]'))));
   await expect(gross.getByRole("button", { name: "vom Pult" })).toHaveAttribute("aria-pressed", "true");
   expect(await vorn(gross)).toBe("unten");
@@ -139,6 +145,54 @@ test("Setzen durch Antippen, Ziehen und Tastatur, Festhalten beim Mischen", asyn
   await expect.poll(() => plaetze(gross)).toEqual(["Biene", "Ameise", "Dachs", "", "", ""]);
 });
 
+for (const hasTouch of [false, true]) {
+  test(`Nach dem Aufstellen der Tische lassen sich gleich Namen setzen (${hasTouch ? "Finger" : "Maus"})`, async ({ server, geraet }) => {
+    const lehrkraft = await geraet({ hasTouch });
+    await tafelAnlegen(lehrkraft, server.adresse);
+    const fenster = await werkzeugOeffnen(lehrkraft, "sitzplan");
+    await fenster.getByRole("button", { name: "Plan bearbeiten" }).click();
+    const gross = lehrkraft.getByRole("dialog", { name: "Sitzplan bearbeiten" });
+    await gross.getByLabel("Name ergänzen").fill("Ameise, Biene");
+    await gross.getByLabel("Name ergänzen").press("Enter");
+    const name = (n) => gross.getByRole("button", { name: n, exact: true });
+    const platz = gross.locator("[data-platz]");
+    const tippe = (ziel) => (hasTouch ? ziel.tap() : ziel.click());
+
+    await gross.getByRole("button", { name: "+ Zweiertisch" }).click();
+    await expect(name("Tische")).toHaveAttribute("aria-pressed", "true");
+    await expect(gross.locator("[data-tisch]")).toHaveCount(1);
+    await tippe(name("Ameise"));
+    await expect(name("Namen")).toHaveAttribute("aria-pressed", "true");
+    await tippe(platz.nth(0));
+    await expect.poll(() => plaetze(gross)).toEqual(["Ameise", ""]);
+
+    // Ziehen schaltet ebenso um, auch mitten in der Bewegung.
+    await name("Tische").click();
+    const mitte = async (ziel) => {
+      const b = await ziel.boundingBox();
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    const von = await mitte(name("Biene"));
+    const tisch = await gross.locator("[data-tisch]").boundingBox();
+    // Vom Pult aus liegt der zweite Platz links.
+    const nach = { x: tisch.x + tisch.width / 4, y: tisch.y + tisch.height / 2 };
+    const wege = Array.from({ length: 8 }, (_, i) => ({ x: von.x + ((nach.x - von.x) * (i + 1)) / 8, y: von.y + ((nach.y - von.y) * (i + 1)) / 8 }));
+    if (hasTouch) {
+      const cdp = await lehrkraft.context().newCDPSession(lehrkraft);
+      const finger = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await finger("touchStart", [von]);
+      for (const p of wege) await finger("touchMove", [p]);
+      await finger("touchEnd", []);
+    } else {
+      await lehrkraft.mouse.move(von.x, von.y);
+      await lehrkraft.mouse.down();
+      for (const p of wege) await lehrkraft.mouse.move(p.x, p.y);
+      await lehrkraft.mouse.up();
+    }
+    await expect.poll(() => plaetze(gross)).toEqual(["Ameise", "Biene"]);
+  });
+}
+
 test("Tische verschieben, drehen, dazustellen und löschen", async ({ server, geraet }) => {
   const { lehrkraft, gross } = await plan(server, geraet);
   await zufall(gross, "Nur freie Plätze füllen");
@@ -180,6 +234,81 @@ test("Tische verschieben, drehen, dazustellen und löschen", async ({ server, ge
   await frage.getByRole("button", { name: "Übernehmen" }).click();
   await gross.getByRole("button", { name: "Namen", exact: true }).click();
   await expect.poll(async () => (await plaetze(gross)).filter(Boolean).length).toBe(6);
+});
+
+test("Raster: Tische rasten ein, zu sehen nur beim Verschieben", async ({ server, geraet }) => {
+  const { lehrkraft, code, gross } = await plan(server, geraet, { vorlage: "leer", namen: "Ameise" });
+  const tafel = await geraet();
+  await tafelOeffnen(tafel, server.adresse, code);
+  const raster = gross.getByRole("button", { name: "Raster", exact: true });
+  const linien = gross.locator(".sp-raster");
+  const tische = gross.locator("[data-tisch]");
+  await gross.getByRole("button", { name: "+ Zweiertisch" }).click();
+  await expect(tische).toHaveCount(1);
+  await gross.getByRole("button", { name: "+ Zweiertisch" }).click();
+  await expect(tische).toHaveCount(2);
+  await expect(linien).toHaveCount(0);
+  await raster.click();
+  await expect(raster).toHaveAttribute("aria-pressed", "true");
+  await expect(linien).toHaveCount(1);
+
+  // Ungefähr nebeneinander abgelegt, stehen die Tische genau bündig.
+  // Suchen und Messen in einem Schritt, denn der Plan kann gerade neu gezeichnet werden.
+  const mitte = (i) => gross.evaluate((el, n) => {
+    const b = el.querySelectorAll("[data-tisch] .sp-platte")[n].getBoundingClientRect();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2, b: b.width };
+  }, i);
+  const ziehe = async (i, x, y) => {
+    const m = await mitte(i);
+    await lehrkraft.mouse.move(m.x, m.y);
+    await lehrkraft.mouse.down();
+    await lehrkraft.mouse.move(x, y, { steps: 4 });
+    await lehrkraft.mouse.up();
+  };
+  const flaeche = await gross.locator(".sp-plan").boundingBox();
+  await ziehe(0, flaeche.x + flaeche.width / 2, flaeche.y + flaeche.height / 2);
+  const a = await mitte(0);
+  await ziehe(1, a.x + a.b + 7, a.y - 6);
+  const abstand = async () => {
+    const [p, q] = [await mitte(0), await mitte(1)];
+    return [Math.abs(q.x - p.x - p.b) < 2, Math.abs(q.y - p.y) < 2];
+  };
+  await expect.poll(abstand).toEqual([true, true]);
+
+  // Pfeiltaste: genau ein Feld, einen halben Platz breit.
+  const vorher = await mitte(1);
+  await tische.nth(1).focus();
+  await lehrkraft.keyboard.press("ArrowRight");
+  await expect.poll(async () => Math.abs((await mitte(1)).x - vorher.x - vorher.b / 4) < 2).toBe(true);
+
+  // Beim Setzen der Namen und auf der Tafel ist es nicht zu sehen.
+  await expect(tafel.locator('[data-tool="sitzplan"] .sp-tisch')).toHaveCount(2);
+  await expect(tafel.locator(".sp-raster")).toHaveCount(0);
+  await gross.getByRole("button", { name: "Ameise", exact: true }).click();
+  await expect(linien).toHaveCount(0);
+});
+
+test("Tisch bleibt beim Ziehen, auch wenn gerade ein Kind beitritt", async ({ server, geraet }) => {
+  const { lehrkraft, code, gross } = await plan(server, geraet);
+  await gross.getByRole("button", { name: "Tische", exact: true }).click();
+  const tisch = gross.locator("[data-tisch]").first();
+  const lage = () => tisch.getAttribute("transform");
+  const box = await tisch.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const kind = await geraet();
+  const da = gross.getByRole("button", { name: "Otter", exact: true });
+  const info = lehrkraft.locator("#studentCount");
+  const vorher = await info.textContent();
+
+  await lehrkraft.mouse.move(x, y);
+  await lehrkraft.mouse.down();
+  await lehrkraft.mouse.move(x - 60, y - 90, { steps: 3 });
+  const gezogen = await lage();
+  await beitreten(kind, server.adresse, code, "Otter");
+  await expect(info).not.toHaveText(vorher);
+  await lehrkraft.mouse.up();
+  await expect(da).toBeVisible();
+  await expect.poll(lage).toBe(gezogen);
 });
 
 test("Als Datei sichern, löschen, wieder laden und als PDF speichern", async ({ server, geraet }) => {

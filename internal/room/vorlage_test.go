@@ -68,7 +68,7 @@ func TestTemplateRoundTrip(t *testing.T) {
 	dst := hub.Create()
 	t2 := &fakeClient{actor: tools.Actor{Role: tools.RoleTeacher, ClientID: "lk2"}}
 	dst.Join(t2)
-	hints, err := dst.ApplyTemplate(loaded)
+	hints, err := dst.ApplyTemplate(loaded, false)
 	if err != nil || len(hints) > 0 {
 		t.Fatalf("laden: %v %v", err, hints)
 	}
@@ -135,7 +135,7 @@ func TestApplyTemplateSkipsInvalid(t *testing.T) {
 			"fremd":      json.RawMessage(`{}`),
 		},
 	}
-	hints, err := r.ApplyTemplate(tmpl)
+	hints, err := r.ApplyTemplate(tmpl, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestApplyTemplateSkipsInvalid(t *testing.T) {
 	if tm := st["tools"].(map[string]any)["timer"].(map[string]any); tm["durationMs"].(float64) != 300000 {
 		t.Fatalf("timer %v", tm)
 	}
-	if _, err := r.ApplyTemplate(Template{Version: 99}); err == nil {
+	if _, err := r.ApplyTemplate(Template{Version: 99}, false); err == nil {
 		t.Fatal("neuere Version sollte abgelehnt werden")
 	}
 }
@@ -176,7 +176,7 @@ func TestApplyTemplateRenamedTool(t *testing.T) {
 		Background: TemplateBackground{
 			Color: "tafelgruen", Scheme: "dunkel",
 		},
-	})
+	}, false)
 	if err != nil || len(hints) != 0 {
 		t.Fatalf("hints %v, err %v", hints, err)
 	}

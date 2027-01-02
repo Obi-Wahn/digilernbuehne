@@ -99,3 +99,21 @@ test("Debatte: noch einmal abstimmen und vergleichen", async ({ server, geraet }
     await expect(ort.locator(".abst-vorher")).toHaveText(["vorher 0 Stimmen", "vorher 1 Stimme", "vorher 0 Stimmen"]);
   }
 });
+
+test("Laden ändert das Aussehen der laufenden Tafel nicht", async ({ server, geraet }) => {
+  const lehrkraft = await geraet();
+  const code = await tafelAnlegen(lehrkraft, server.adresse);
+  const tafel = await geraet();
+  await tafelOeffnen(tafel, server.adresse, code);
+  await lehrkraft.locator("#gestaltenMenuBtn").click();
+  await lehrkraft.locator("#bgButton").click();
+  await lehrkraft.locator("#bgTab-motiv").click();
+  await lehrkraft.locator('#bgMotifs [data-motiv="wald"]').click();
+  await expect(tafel.locator("body")).toHaveAttribute("data-motiv", "wald");
+  await lehrkraft.keyboard.press("Escape");
+
+  // „Erster Schultag“ hat ein eigenes Motiv, die Tafel behält trotzdem ihres.
+  await ladeVorlage(lehrkraft, "Schulleben", "Erster Schultag");
+  await expect(tafel.locator('[data-tool="wuerfel"]:visible').first()).toBeVisible();
+  await expect(tafel.locator("body")).toHaveAttribute("data-motiv", "wald");
+});

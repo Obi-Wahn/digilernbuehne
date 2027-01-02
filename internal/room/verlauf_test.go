@@ -42,7 +42,7 @@ func (f *flowRoom) start(names ...string) {
 	for _, n := range names {
 		fl.Phases = append(fl.Phases, FlowPhase{n, tmplWith("timer", "wortwolke", "meldungen")})
 	}
-	if hints, err := f.r.StartFlow("Test", fl); err != nil || len(hints) > 0 {
+	if hints, err := f.r.StartFlow("Test", fl, false); err != nil || len(hints) > 0 {
 		f.t.Fatal(hints, err)
 	}
 }
@@ -197,7 +197,7 @@ func TestPhaseEditing(t *testing.T) {
 	if len(f.flow().Phases) != MaxPhases {
 		t.Fatalf("%d Phasen", len(f.flow().Phases))
 	}
-	if _, err := f.r.ApplyTemplate(tmplWith("timer")); err == nil {
+	if _, err := f.r.ApplyTemplate(tmplWith("timer"), false); err == nil {
 		t.Fatal("Vorlage würde die Phase überschreiben")
 	}
 	f.r.Handle(f.student, act("", "phase", fmt.Sprintf(`{"id":%d}`, f.flow().Phases[1].ID)))
@@ -248,7 +248,7 @@ func TestDeleteFlowAndUndo(t *testing.T) {
 	// Eine neu geladene Vorlage und ein neuer Verlauf machen es endgültig.
 	f.start("A", "B")
 	del()
-	f.r.ApplyTemplate(tmplWith("timer"))
+	f.r.ApplyTemplate(tmplWith("timer"), false)
 	back()
 	if f.r.flow != nil {
 		t.Fatal("Verlauf passt nicht zur neuen Tafel")
@@ -266,7 +266,7 @@ func TestRestoreFormerBoard(t *testing.T) {
 	f := newFlowRoom(t)
 	f.r.Handle(f.teacher, act("", "show", `{"tool":"wortwolke"}`))
 	f.r.Handle(f.teacher, act("wortwolke", "prompt", `{"text":"alt"}`))
-	f.r.ApplyTemplate(tmplWith("timer"))
+	f.r.ApplyTemplate(tmplWith("timer"), false)
 	if f.r.shown[0] != "timer" || f.teacher.last(t)["room"].(map[string]any)["canRestore"] != true {
 		t.Fatal("Vorlage nicht geladen")
 	}
@@ -333,7 +333,7 @@ func TestSaveFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := newFlowRoom(t)
-	if _, err := g.r.StartFlow(name, back); err != nil {
+	if _, err := g.r.StartFlow(name, back, false); err != nil {
 		t.Fatal(err)
 	}
 	if g.tool("wortwolke")["prompt"] != "Frage A" {
@@ -413,5 +413,70 @@ func TestEndForgetsPhases(t *testing.T) {
 	f.hub.End(f.r.Code)
 	if f.r.flow != nil || f.r.former != nil || len(f.r.restingLocked()) != 0 {
 		t.Fatal("Phasen nach „Tafel beenden“ noch da")
+	}
+}
+
+// Vorlagen ändern das Aussehen der laufenden Tafel nicht.
+func TestVorlagenBehaltenDasAussehen(t *testing.T) {
+	f := newFlowRoom(t)
+	f.r.Handle(f.teacher, act("", "background", `{"color":"mint","pattern":"karo"}`))
+	f.r.Handle(f.teacher, act("", "scheme", `{"scheme":"hell"}`))
+	f.r.Handle(f.teacher, act("", "tileColor", `{"tool":"timer","color":"gelb"}`))
+	if err := f.r.SetBackgroundImage(tinyPNG()); err != nil {
+		t.Fatal(err)
+	}
+	bild, stored := f.r.bg.version, f.r.StoredBytes()
+	check := func(wo string) {
+		t.Helper()
+		b := f.r.bg
+		if b.color != "mint" || b.pattern != "karo" || b.scheme != "hell" || b.image == nil || f.r.layout.colors["timer"] != "gelb" {
+			t.Fatalf("%s: %+v %v", wo, b.template(), f.r.layout.colors)
+		}
+		// Das gemeinsame Bild belegt nur einmal Platz.
+		if n := f.r.StoredBytes(); n != stored {
+			t.Fatalf("%s: %d statt %d Bytes", wo, n, stored)
+		}
+	}
+	bunt := tmplWith("timer")
+	bunt.Background = TemplateBackground{Color: "blau", Motif: "wald", Scheme: "dunkel"}
+	bunt.Colors = map[string]string{"timer": "rot", "aufgabe": "rot"}
+
+	if _, err := f.r.ApplyTemplate(bunt, true); err != nil || f.r.shown[0] != "timer" || f.r.layout.colors["aufgabe"] != "" {
+		t.Fatal(err, f.r.shown, f.r.layout.colors)
+	}
+	check("Vorlage")
+
+	// Eine neue Phase gleicht der gezeigten, auch in der Vorschau, beim
+	// Speichern und wenn die andere Phase inzwischen fort ist.
+	f.r.AddPhase("Zwei", bunt)
+	if p, err := f.r.PreviewPhase(f.flow().Phases[1].ID); err != nil || p.Background.Scheme != "hell" || p.Background.Image == "" {
+		t.Fatal(p, err)
+	}
+	if _, fl, err := f.r.Flow(); err != nil || fl.Phases[1].Template.Background.Color != "mint" || fl.Phases[1].Template.Colors["timer"] != "gelb" {
+		t.Fatal(fl, err)
+	}
+	f.r.bg.clearImage()
+	if _, _, ok := f.r.BackgroundImage(bild); !ok {
+		t.Fatal("das Bild der ungeöffneten Phase fehlt")
+	}
+	f.open(1)
+	check("Phase aus Vorlage")
+	f.r.Handle(f.teacher, act("", "phaseNew", ``))
+	check("leere Phase")
+
+	// Ein gespeicherter Verlauf behält das Aussehen seiner Phasen, ein
+	// mitgelieferter nicht. Auf einer neuen Tafel gilt das der Vorlage.
+	fl := Flow{Version: 1, Phases: []FlowPhase{{"A", bunt}, {"B", bunt}}}
+	f.r.StartFlow("", fl, true)
+	check("Verlauf")
+	f.open(1)
+	check("Verlauf, zweite Phase")
+	f.r.StartFlow("", fl, false)
+	if f.r.bg.motif != "wald" || f.r.layout.colors["timer"] != "rot" {
+		t.Fatal("eigener Verlauf ohne sein Aussehen")
+	}
+	neu := newFlowRoom(t).r
+	if neu.ApplyTemplate(bunt, false); neu.bg.motif != "wald" || neu.layout.colors["timer"] != "rot" {
+		t.Fatal("neue Tafel ohne das Aussehen der Vorlage")
 	}
 }
