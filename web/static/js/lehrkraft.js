@@ -9,6 +9,7 @@ import { symbol } from "/js/symbole.js";
 import { vorlagenBereich } from "/js/vorlagen.js";
 import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
 import { klasseUnten } from "/js/klasse-unten.js";
+import { meldungenListe } from "/js/meldungen-liste.js";
 import "/js/farbschema.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
@@ -368,6 +369,12 @@ function toolExtras(id, stand) {
       if (ich && !ich.verwaltung) alertToast("Die Adresse der Zentrale ändert nur die Verwaltung.");
       else openSchulePanel();
     },
+    // Alle Schüler mit Meldung und Ort, für das Fenster „Meldungen“.
+    meldungenListe: () => meldungenListe({
+      ...klassenZugriff,
+      action: (tool, action, data) => conn.action(tool, action, data, stand),
+      state: () => lastState,
+    }),
     // Für Schülergeräte freigeben, falls es weder auf der Tafel liegt noch
     // freigegeben ist (z. B. nach dem Senden einer Nachricht).
     releaseForStudents: () => {

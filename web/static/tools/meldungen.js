@@ -1,5 +1,5 @@
 // Frontend des Meldungen-Werkzeugs.
-// Tafel: nur Anzahlen. Lehrkraft: Liste mit Namen. Schüler: eigene Meldung.
+// Tafel: nur Anzahlen. Lehrkraft: alle Schüler mit Namen (js/meldungen-liste.js). Schüler: eigene Meldung.
 // Auf Wunsch fragt es nach dem Ort, wenn die Klasse im Gebäude verteilt ist.
 import { abschnitt, fuss, h, kurz } from "/js/client.js";
 import { symbol } from "/js/symbole.js";
@@ -33,35 +33,23 @@ export function mount(el, role, ctx) {
   }
 
   if (role === "lehrkraft") {
-    const list = h("ul", { class: "entries" });
-    const empty = h("p", { class: "muted" }, "Keine Meldungen.");
+    const liste = ctx.meldungenListe();
     const ort = ortEinstellungen(ctx);
     el.append(
       ort.inhalt,
-      abschnitt("bedienen", empty, list),
+      abschnitt("bedienen", liste.el),
       ort.darstellung,
       fuss({
-        datenschutz: "Meldungen, Orte und Namen liegen nur im Arbeitsspeicher. Verliert ein Gerät die Verbindung, bleiben sie, bis der Schüler die Tafel verlässt, du ihn aus der Liste nimmst oder die Tafel endet. Die Tafel zeigt nur Anzahlen, keine Namen. Geräte werden nicht geortet.",
+        datenschutz: "Meldungen, Orte und Namen liegen nur im Arbeitsspeicher. Verliert ein Gerät die Verbindung, bleiben sie, bis der Schüler die Tafel verlässt, du ihn aus der Liste nimmst oder die Tafel endet. Die Tafel zeigt nur Anzahlen, keine Namen. „Arbeitet“ heißt nur, dass der Schüler nichts gemeldet hat. Geräte werden nicht geortet.",
         rechts: [h("button", { class: "danger", onclick: () => ctx.action("deleteAll") }, "Alles löschen")],
       }),
     );
     return {
       update(v) {
-        const entries = v?.entries ?? [];
         ort.update(v);
-        empty.hidden = entries.length > 0;
-        list.replaceChildren(
-          ...entries.map((e) =>
-            h("li", { class: e.status },
-              h("span", { class: "badge" }, e.status === "hilfe" ? "Hilfe" : "Fertig"),
-              h("span", { class: "name" }, e.name,
-                v?.at?.[e.clientId] ? h("span", { class: "ort-klein" }, symbol("ort"), v.at[e.clientId]) : null),
-              h("span", { class: "muted" }, new Date(e.since).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })),
-              h("button", { class: "small", onclick: () => ctx.action("clear", { clientId: e.clientId }), "aria-label": `Meldung von ${e.name} erledigt` }, "Erledigt"),
-            ),
-          ),
-        );
+        liste.update();
       },
+      destroy: liste.destroy,
     };
   }
 
@@ -183,7 +171,7 @@ function ortEinstellungen(ctx) {
   const box = h("div", { class: "ort-box", hidden: true },
     h("p", { class: "small-text muted" }, "Diese Orte tippen die Schüler an:"),
     chips, form, own.el,
-    h("p", { class: "small-text muted" }, "Sind Gruppen gebildet, gilt eine Angabe für die ganze Gruppe. Wer wo ist, steht im Bereich „Klasse“ oben rechts."),
+    h("p", { class: "small-text muted" }, "Sind Gruppen gebildet, gilt eine Angabe für die ganze Gruppe. Wer wo ist, steht unter „Bedienen“ und im Bereich „Klasse“ oben rechts."),
   );
   const boardHinweis = h("p", { class: "small-text muted" }, "Selbst eingetippte Orte heißen dort nur „anderer Ort“.");
   const inhalt = abschnitt("inhalt", ask.el, box);

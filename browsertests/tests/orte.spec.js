@@ -133,3 +133,56 @@ test("Nach einem Netzausfall sind Ort und Meldung noch da", async ({ server, lei
   await dachs.getByRole("button", { name: "Verlassen" }).click();
   await expect(klasse.locator("#studentsTitle")).toHaveText("Klasse · 0 verbunden");
 });
+
+test("Meldungen: alle Schüler stehen mit Ort in der Liste, auch ohne Meldung", async ({ server, leitung, geraet }) => {
+  const lehrkraft = await geraet();
+  const code = await tafelAnlegen(lehrkraft, server.adresse);
+  const fenster = await werkzeugOeffnen(lehrkraft, "meldungen");
+  await expect(fenster).toContainText("Noch niemand beigetreten.");
+  const dachs = await geraet();
+  await beitreten(dachs, leitung.adresse, code, "Dachs");
+  const eule = await geraet();
+  await beitreten(eule, server.adresse, code, "Eule");
+  const block = (art) => fenster.locator(`.meld-block.${art}`);
+
+  // Solange niemand etwas melden kann, steht dort nicht „Arbeitet“.
+  await expect(block("arbeitet").locator("summary")).toHaveText("Verbunden 2");
+  await fenster.getByRole("button", { name: "Einschalten" }).click();
+  await expect(block("arbeitet").locator("summary")).toHaveText("Arbeitet 2");
+  await expect(block("arbeitet").locator("li")).toHaveText(["Dachs", "Eule"]);
+  await expect(fenster.locator(".klasse-chip.arbeitet")).toHaveText("2 arbeiten");
+
+  await fenster.getByLabel("Nach dem Ort fragen").check();
+  await fenster.getByLabel("Ort hinzufügen").fill("U001");
+  await fenster.getByRole("button", { name: "Hinzufügen" }).click();
+  await expect(block("arbeitet").locator("li")).toHaveText(["Dachsnoch kein Ort", "Eulenoch kein Ort"]);
+  await expect(fenster).toContainText("2 ohne Ort");
+  await dachs.getByRole("button", { name: "U001" }).click();
+  await expect(block("arbeitet").locator("li")).toHaveText(["DachsU001", "Eulenoch kein Ort"]);
+
+  // Ein zugeklappter Block bleibt zu, auch wenn sich etwas ändert.
+  await block("arbeitet").locator("summary").click();
+  await eule.getByRole("button", { name: "Ich bin fertig" }).click();
+  await expect(block("fertig").locator("li")).toContainText(["Eule"]);
+  await expect(block("arbeitet").locator("summary")).toHaveText("Arbeitet 1");
+  await expect(block("arbeitet").locator("li")).toBeHidden();
+  await block("arbeitet").locator("summary").click();
+
+  await dachs.getByRole("button", { name: "Ich brauche Hilfe" }).click();
+  await expect(fenster.locator(".meld-block:visible .name")).toHaveText(["Dachs", "Eule"]);
+  await fenster.getByRole("button", { name: "Meldung von Dachs erledigt" }).click();
+  await expect(block("hilfe")).toBeHidden();
+  // Der Fokus bleibt in der Liste, aber nicht auf der Meldung eines anderen.
+  await expect(fenster.locator(".meld-liste .klasse-chips")).toBeFocused();
+  await expect(block("arbeitet").locator("li")).toHaveText(["DachsU001"]);
+
+  // Ohne Verbindung bleibt der letzte Ort stehen.
+  leitung.trenne();
+  await expect(block("offline").locator("li")).toHaveText(["DachsU001gerade eben"]);
+  await expect(block("arbeitet")).toBeHidden();
+  leitung.verbinde();
+  await expect(block("arbeitet").locator("li")).toHaveText(["DachsU001"]);
+
+  const klasse = await klasseOeffnen(lehrkraft);
+  await expect(klasse.locator(".klasse-chip.arbeitet")).toHaveText("1 arbeitet");
+});
