@@ -16,10 +16,20 @@ test("Große Ansicht: hohe Leiste nur, wenn die Fläche gleich groß bleibt, nie
     await expect(stift.getByText("Stift")).toBeVisible({ visible: an });
   };
 
+  /** Alle sichtbaren Knöpfe, Zeile für Zeile von links; Einstellungen und Fertig stehen immer rechts. */
+  const reihenfolge = () => gross.locator(".wb-leiste").evaluate((l) => [...l.querySelectorAll("button, input[type=range]")]
+    .filter((b) => b.offsetParent && !b.closest(".wb-menue, .wb-rechts"))
+    .map((b) => ({ n: b.getAttribute("aria-label"), r: b.getBoundingClientRect() }))
+    .sort((a, b) => Math.round((a.r.top + a.r.height / 2 - b.r.top - b.r.height / 2) / 40) || a.r.left - b.r.left)
+    .map((b) => b.n));
+  await hoch(false);
+  const einzeilig = await reihenfolge();
+
   // Breite Kachel: unten bliebe Platz, also zwei Zeilen; die Breite bleibt voll.
   await gross.getByRole("button", { name: "Tafel füllen" }).click();
   await hoch(true);
   expect((await flaeche.boundingBox()).width).toBe(1424);
+  expect(await reihenfolge()).toEqual(einzeilig);
   const knopf = await stift.boundingBox();
   expect(knopf.height).toBeGreaterThan(50);
 

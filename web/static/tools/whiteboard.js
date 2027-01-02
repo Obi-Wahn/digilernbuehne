@@ -1132,12 +1132,13 @@ function teacherView(el, ctx) {
   // Steht neben „Rückgängig“, weil ein Tipp darauf alles zurückholt.
   const quickClear = quickBtn("loeschen", "Alles löschen", "Alles löschen", "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", () => act("clear"));
   quickClear.classList.add("danger", "wb-schnell-loeschen");
+  // Die Reihenfolge ist in der hohen Leiste dieselbe, damit nichts umherwandert.
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu, laserMenu),
+    h("div", { class: "wb-gruppe" }, undo, redo, quickClear),
+    h("div", { class: "wb-gruppe" }, pageNav, quickPages),
     colorGroup,
     sizeGroup,
-    h("div", { class: "wb-gruppe wb-zurueckholen" }, undo, redo, quickClear),
-    h("div", { class: "wb-gruppe wb-blaettern" }, pageNav, quickPages),
     h("div", { class: "wb-gruppe wb-aussen" }, quick, h("div", { class: "wb-gruppe wb-rechts" }, menuBtn, bigBtn)),
   );
 
