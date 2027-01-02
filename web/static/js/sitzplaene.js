@@ -161,6 +161,20 @@ function lage(t, scale, pult) {
   return { x: pult ? RAUM_B - t.x : t.x, y: pult ? RAUM_H - t.y : t.y, rot: t.rot || 0, w, g, b, hoch, plaetze };
 }
 
+/**
+ * Nächster Punkt des Rasters. Ein Feld ist einen halben Platz groß, so stehen
+ * gerade Tische auf den Linien bündig aneinander.
+ */
+export function einrasten(x, y, scale) {
+  const auf = (wert, start, feld, max) => {
+    const k = Math.round((wert - start) / feld);
+    return Math.round(start + Math.max(Math.ceil(-start / feld), Math.min(Math.floor((max - start) / feld), k)) * feld);
+  };
+  const [b, hoch] = rasterFeld(scale);
+  return [auf(x, RAUM_B / 2, b, RAUM_B), auf(y, OBEN, hoch, RAUM_H)];
+}
+export const rasterFeld = (scale) => [(PLATZ_B * scale) / 2, (PLATZ_H * scale) / 2];
+
 // Ab dieser Drehung steht die Schrift gerade statt mit dem Tisch schräg.
 const SCHRAEG = 20;
 
@@ -186,6 +200,7 @@ function text(inhalt, x, y, breite, groesse, klasse) {
  * Zeichnet einen Plan als SVG. opt:
  *   pult      Sicht vom Pult
  *   mini      kleines Bild ohne Schrift und ohne Raum (Vorlagen)
+ *   raster    Linien zum Ausrichten der Tische
  *   eigen     Schülergerät: größere Schrift am Rand
  *   platz(t, i, seat)  liefert für einen Platz {status, warnung, klasse, attrs} oder nichts
  *   tisch(t)  liefert {klasse, attrs} oder nichts
@@ -208,6 +223,13 @@ export function zeichne(plan, opt = {}) {
       schrift.setAttribute("transform", `translate(${x + 17} 325) rotate(${links ? -90 : 90})`);
       svg.append(s("rect", { x, y: 60, width: 34, height: 530, rx: 6, class: `sp-seite-${art}` }), schrift);
     }
+  }
+  if (opt.raster) {
+    const [b, hoch] = rasterFeld(plan.scale);
+    let d = "";
+    for (let x = (RAUM_B / 2) % b; x <= RAUM_B; x += b) d += `M${x.toFixed(1)} ${OBEN}V${UNTEN}`;
+    for (let y = OBEN; y <= UNTEN; y += hoch) d += `M0 ${y.toFixed(1)}H${RAUM_B}`;
+    svg.append(s("path", { d, class: "sp-raster", transform: pult ? `rotate(180 ${RAUM_B / 2} ${RAUM_H / 2})` : null }));
   }
   for (const t of plan.tables) {
     const l = lage(t, plan.scale, pult);
