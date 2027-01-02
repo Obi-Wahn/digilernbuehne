@@ -2,6 +2,7 @@
 // dem die Lehrkraft Werkzeuge verschiebt und in der Größe ändert. Die Tafel
 // übernimmt jede Änderung sofort.
 import { h, ToolHost } from "/js/client.js";
+import { symbol } from "/js/symbole.js";
 import { applyBackground, applyLayout, placeSlot, snapRect, stageSlot } from "/js/buehne.js";
 
 const SEND_EVERY_MS = 80; // beim Ziehen höchstens so oft an den Server schicken
@@ -16,7 +17,8 @@ export class StageEditor {
   /**
    * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange, clear
    * @param {() => object|null} getConn  aktuelle Verbindung
-   * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben, onClear() nach dem Leeren
+   * @param {object} hooks  onSelect(id) bei Klick bzw. Leertaste, onPlace() wenn sich Werkzeuge bewegt haben, onClear() nach dem Leeren,
+   *   onMenu(id, knopf) bei ⋮, istFest(id) ob die Kachel festgehalten ist, onFest(id) hält fest oder löst
    */
   constructor(els, getConn, hooks = {}) {
     this.els = els;
@@ -40,6 +42,8 @@ export class StageEditor {
       this.hooks.onPlace?.();
     }).observe(els.stage);
     window.addEventListener("resize", () => this.fit());
+    // Hinweise über der Bühne kommen und gehen: Dann ist mehr oder weniger Platz.
+    new ResizeObserver(() => this.fit()).observe(document.body);
     els.gridOn.addEventListener("change", () => this.sendGrid());
     els.gridSize.addEventListener("change", () => this.sendGrid());
     els.arrange.addEventListener("click", () => this.send("arrange"));
@@ -189,9 +193,13 @@ export class StageEditor {
         items.append(el);
       }
       const name = this.infos[id]?.name ?? id;
-      el.querySelector(".stage-label").textContent = name;
+      const fest = !!this.hooks.istFest?.(id);
+      el.classList.toggle("fest", fest);
+      el.querySelector(".stage-label").replaceChildren(...(fest ? [symbol("schloss")] : []), name);
       el.setAttribute("aria-label", `${name}: Einstellungen und Position`);
       el.querySelector(".stage-remove").setAttribute("aria-label", `${name} von der Tafel nehmen`);
+      el.querySelector(".stage-einst").setAttribute("aria-label", `${name}: Einstellungen`);
+      el.querySelector(".stage-mehr").setAttribute("aria-label", `${name}: mehr`);
       el.classList.toggle("selected", id === this.selected);
       el.style.zIndex = String(i + 1);
       placeSlot(el, this.rectOf(id));
@@ -201,26 +209,35 @@ export class StageEditor {
 
   makeItem(id) {
     const handle = h("div", { class: "stage-resize", title: "Größe ändern" });
-    let pressed = false; // hat der Druck auf dem sichtbaren ✕ begonnen?
-    const remove = h("button", {
-      type: "button",
-      class: "stage-remove",
-      title: "Von der Tafel nehmen",
-      onclick: (e) => {
-        e.stopPropagation();
-        // Das ✕ erscheint erst beim Antippen der Kachel; dieses erste
-        // Antippen darf es nicht gleich auslösen (detail 0 = Tastatur).
-        if (e.detail > 0 && !pressed) return;
-        pressed = false;
-        this.send("hide", { tool: id });
-      },
-    }, "✕");
-    const el = h("div", { class: "stage-item", "data-tool": id, tabindex: "0", role: "button" }, h("span", { class: "stage-label" }), remove, handle);
+    // Die kleine Leiste erscheint erst beim Antippen der Kachel; dieses erste
+    // Antippen darf keinen ihrer Knöpfe auslösen (detail 0 = Tastatur).
+    let pressed = null; // Knopf, auf dem der Druck begonnen hat
+    const knopf = (klasse, art, title, tun) => {
+      const b = h("button", {
+        type: "button",
+        class: klasse,
+        title,
+        onclick: (e) => {
+          e.stopPropagation();
+          if (e.detail > 0 && pressed !== b) return;
+          pressed = null;
+          tun(b);
+        },
+      }, symbol(art));
+      return b;
+    };
+    const leiste = h("div", { class: "stage-leiste" },
+      knopf("stage-remove", "weg", "Von der Tafel nehmen", () => this.send("hide", { tool: id })),
+      knopf("stage-einst", "regler", "Einstellungen", () => this.hooks.onSelect?.(id)),
+      knopf("stage-mehr", "mehr", "Mehr", (b) => this.hooks.onMenu?.(id, b)),
+    );
+    const el = h("div", { class: "stage-item", "data-tool": id, tabindex: "0", role: "button" }, h("span", { class: "stage-label" }), leiste, handle);
     el.addEventListener("pointerdown", (e) => {
-      pressed = e.target === remove;
+      pressed = e.target.closest(".stage-leiste button");
       if (pressed) return;
       this.startDrag(e, id, e.target === handle ? "resize" : "move", el);
     });
+    leiste.addEventListener("dblclick", (e) => e.stopPropagation());
     el.addEventListener("dblclick", () => this.toggleFull(id));
     el.addEventListener("keydown", (e) => this.onKey(e, id));
     return el;
@@ -243,6 +260,7 @@ export class StageEditor {
       const dx = (ev.clientX - d.px) / d.box.width;
       const dy = (ev.clientY - d.py) / d.box.height;
       if (!d.moved && Math.hypot(ev.clientX - d.px, ev.clientY - d.py) < 3) return;
+      if (this.hooks.istFest?.(id)) return;
       d.moved = true;
       const r = d.mode === "move"
         ? { x: d.start.x + dx, y: d.start.y + dy, w: d.start.w, h: d.start.h }
@@ -308,7 +326,7 @@ export class StageEditor {
   /** Doppelklick: ganze Bühne bzw. zurück zur vorherigen Größe. */
   toggleFull(id) {
     const r = this.layout?.rects[id];
-    if (!r) return;
+    if (!r || this.hooks.istFest?.(id)) return;
     const isFull = r.x === 0 && r.y === 0 && r.w === 1 && r.h === 1;
     if (isFull && this.before.has(id)) {
       this.sendMove(id, this.before.get(id));
@@ -317,6 +335,12 @@ export class StageEditor {
       this.before.set(id, { ...r });
       this.sendMove(id, FULL);
     }
+  }
+
+  /** Liegt das Werkzeug über die ganze Bühne? */
+  istGanz(id) {
+    const r = this.layout?.rects[id];
+    return !!r && sameRect(r, FULL);
   }
 
   /** Pfeiltasten verschieben, mit Umschalt ändern sie die Größe. */
@@ -333,10 +357,21 @@ export class StageEditor {
       this.toggleFull(id);
       return;
     }
+    if (e.key === "Delete") {
+      e.preventDefault();
+      this.send("hide", { tool: id });
+      return;
+    }
+    if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      this.hooks.onFest?.(id);
+      return;
+    }
     const d = dirs[e.key];
     const r = this.layout?.rects[id];
     if (!d || !r) return;
     e.preventDefault();
+    if (this.hooks.istFest?.(id)) return;
     const g = this.layout.grid;
     const sx = g.on ? 1 / g.cols : 0.01;
     const sy = g.on ? 1 / g.rows : 0.01;

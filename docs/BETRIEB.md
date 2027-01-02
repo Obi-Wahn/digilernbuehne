@@ -7,7 +7,7 @@ Die DigiLernbühne ist eine einzige Programmdatei. Sie braucht keine Installatio
 - Der Server lauscht standardmäßig auf Port **8080** an allen Netzwerkschnittstellen. Tafelrechner, Lehrkraft- und Schülergeräte müssen diesen Port erreichen.
 - Unter Windows fragt die Firewall beim ersten Start nach. Den Zugriff für private Netzwerke erlauben.
 - Unter Linux mit aktiver Firewall den Port freigeben, z. B. `sudo ufw allow 8080/tcp`.
-- Die Seiten laden nichts aus dem Internet. Der Server baut von sich aus nur dann eine Verbindung auf, wenn unter „Einstellungen der Schule“ (Menü „Tafel“ der Lehrkraft) eine Adresse der Zentrale eingetragen ist.
+- Die Seiten laden nichts aus dem Internet. Der Server baut von sich aus nur dann eine Verbindung auf, wenn unter „Einstellungen der Schule“ („Menü ▾“ der Lehrkraft) eine Adresse der Zentrale eingetragen ist.
 
 ## Feste Adresse für den QR-Code
 
@@ -51,7 +51,7 @@ Greift eine Grenze für Verbindungen, steht höchstens einmal pro Minute ein Hin
 
 ## Serverstatus
 
-Lehrkräfte sehen unter „Tafel ▾ → Serverstatus …“ oder auf der Seite „Neue Tafel“ unter „Mehr ▾“ (auch ohne laufende Tafel), wie es dem Server geht: Version und Laufzeit, laufende Tafeln, verbundene Geräte, Speicher für Bilder und Dateien und ob die Zentrale erreichbar ist. Das Fenster nennt nur Zahlen, keine Namen, Raumcodes oder IP-Adressen. Ab 80 % eines Höchstwerts warnt es und sagt, was hilft. Auch die Grenzen je Tafel und je IP-Adresse werden geprüft.
+Lehrkräfte sehen unter „Menü ▾ → Serverstatus …“ oder auf der Seite „Neue Tafel“ unter „Mehr ▾“ (auch ohne laufende Tafel), wie es dem Server geht: Version und Laufzeit, laufende Tafeln, verbundene Geräte, Speicher für Bilder und Dateien und ob die Zentrale erreichbar ist. Das Fenster nennt nur Zahlen, keine Namen, Raumcodes oder IP-Adressen. Ab 80 % eines Höchstwerts warnt es und sagt, was hilft. Auch die Grenzen je Tafel und je IP-Adresse werden geprüft.
 
 Nicht enthalten sind die Auslastung von Prozessor und Arbeitsspeicher des Rechners und ein Hinweis auf neuere Versionen, denn der Server fragt nicht im Internet nach.
 
@@ -118,7 +118,7 @@ Unter Linux und macOS darf nur der Benutzer die Datenbank lesen, unter dem der S
 
 ## Lehrer-Konten
 
-Nach der Installation und nach dem Aktualisieren nutzen alle Lehrkräfte eine gemeinsame PIN. Wer eigene Konten möchte, wählt „Lehrer-Konten“ im Menü „Mehr“ der Seite „Neue Tafel“ oder bei einer geöffneten Tafel im Menü „Tafel“.
+Nach der Installation und nach dem Aktualisieren nutzen alle Lehrkräfte eine gemeinsame PIN. Wer eigene Konten möchte, wählt „Lehrer-Konten“ im Menü „Mehr“ der Seite „Neue Tafel“ oder bei einer geöffneten Tafel im „Menü ▾“.
 
 - **Einrichten:** Das erste Konto wird die Verwaltung und bekommt eine neue PIN. Die gemeinsame PIN gilt danach nicht mehr, alle anderen werden abgemeldet. Zurück zur gemeinsamen PIN geht es nicht, also vorher den Datenordner sichern, wenn es nur ein Versuch sein soll.
 - **Konten anlegen:** Die Verwaltung gibt nur einen Namen oder ein Kürzel ein und reicht die angezeigte Start-PIN weiter. Die Lehrkraft ersetzt sie beim ersten Anmelden durch eine eigene.

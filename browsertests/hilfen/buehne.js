@@ -75,10 +75,36 @@ export async function beitreten(seite, adresse, code, name) {
   await seite.getByRole("button", { name: "Beitreten" }).click();
 }
 
+/**
+ * Knopf eines Werkzeugs: in der Leiste oder, wenn es dort nicht steht, im
+ * Fenster „Alle Werkzeuge“, das dafür aufgeht.
+ */
+export async function werkzeugKnopf(seite, id) {
+  await expect(seite.locator("#toolbar [data-tool]").first()).toBeVisible();
+  const leiste = seite.locator(`#toolbar [data-tool="${id}"]`);
+  if (await leiste.isVisible()) return leiste;
+  await expect(seite.locator("#allTools")).toBeHidden();
+  await seite.locator("#allToolsBtn").click();
+  return seite.locator(`#allToolsList .tool-btn[data-tool="${id}"]`);
+}
+
 /** Legt ein Werkzeug auf die Tafel und liefert sein Einstellungsfenster. */
 export async function werkzeugOeffnen(seite, id) {
-  await seite.locator(`#toolbar [data-tool="${id}"]`).click();
+  await (await werkzeugKnopf(seite, id)).click();
   const fenster = seite.locator(`#toolPanelBody [data-tool="${id}"]`);
   await expect(fenster).toBeVisible();
   return fenster;
+}
+
+/** Wählt „Vorlage laden oder speichern“ (tplButton) oder „Verlauf planen“ (flowButton). */
+export async function vorlagenMenue(seite, knopf) {
+  await seite.locator("#vorlagenMenuBtn").click();
+  await seite.locator(`#${knopf}`).click();
+}
+
+/** Wechselt über die aufgeklappte Liste in der Kopfzeile zu einer Phase. */
+export async function zuPhase(seite, name) {
+  await seite.locator("#phaseNow").click();
+  await seite.locator("#phaseList").getByRole("button", { name }).click();
+  await expect(seite.locator("#phaseMenu")).toBeHidden();
 }

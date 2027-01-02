@@ -1,6 +1,4 @@
-import { anmelden, beitreten, expect, tafelAnlegen, tafelOeffnen, test, werkzeugOeffnen } from "../hilfen/buehne.js";
-
-const phase = (seite, name) => seite.locator("#phaseList").getByRole("button", { name });
+import { anmelden, beitreten, expect, tafelAnlegen, tafelOeffnen, test, vorlagenMenue, werkzeugOeffnen, zuPhase } from "../hilfen/buehne.js";
 
 /** Zahl der bemalten Bildpunkte des Whiteboards auf der Tafel. */
 const bemalt = (tafel) => tafel.evaluate(() => {
@@ -18,8 +16,8 @@ test("Beispielstunde: Jede Phase behält ihren Stand", async ({ server, geraet }
   await anmelden(lehrkraft, server.adresse);
   await lehrkraft.locator("#startTemplate").selectOption({ label: "Beispielstunde" });
   await lehrkraft.locator("#newBoard").click();
-  await expect(phase(lehrkraft, "Einstieg")).toHaveAttribute("aria-current", "step");
-  // Auf dem Handy scrollt die Phasenleiste, die Seite wird nicht breiter.
+  await expect(lehrkraft.locator("#phaseNow")).toContainText("Einstieg");
+  // Auf dem Handy steht das Blättern in einer eigenen Zeile, die Seite wird nicht breiter.
   const groesse = lehrkraft.viewportSize();
   await lehrkraft.setViewportSize({ width: 390, height: 844 });
   await expect(lehrkraft.locator("#phaseNext")).toBeInViewport({ ratio: 1 });
@@ -40,7 +38,7 @@ test("Beispielstunde: Jede Phase behält ihren Stand", async ({ server, geraet }
   const aufgabe = await werkzeugOeffnen(lehrkraft, "aufgabe");
   await aufgabe.getByLabel("Überschrift").fill("Wasser auf der Erde");
   await lehrkraft.locator("#phaseNext").click();
-  await expect(phase(lehrkraft, "Stillarbeit")).toHaveAttribute("aria-current", "step");
+  await expect(lehrkraft.locator("#phaseNow")).toContainText("Stillarbeit");
   await expect(lehrkraft.locator("#toolPanel")).toBeHidden();
   for (const ort of [tafel, schueler]) await expect(ort.locator(".aufgabe-title")).toHaveText("Arbeite allein");
   await expect(tafel.locator(".wolke-wort")).toHaveCount(0);
@@ -54,7 +52,7 @@ test("Beispielstunde: Jede Phase behält ihren Stand", async ({ server, geraet }
   await expect(tafel.getByRole("timer")).toHaveText("5:00");
 
   // Zurück in der Stillarbeit wartet der Timer angehalten.
-  await phase(lehrkraft, "Stillarbeit").click();
+  await zuPhase(lehrkraft, "Stillarbeit");
   await expect(tafel.locator(".timer-status")).toHaveText("Pausiert");
   await expect(tafel.getByRole("timer")).toHaveText(/^14:5/);
 });
@@ -64,7 +62,7 @@ test("Whiteboards der Phasen sind getrennt", async ({ server, geraet }) => {
   const code = await tafelAnlegen(lehrkraft, server.adresse);
   const tafel = await geraet();
   await tafelOeffnen(tafel, server.adresse, code);
-  await lehrkraft.locator("#flowButton").click();
+  await vorlagenMenue(lehrkraft, "flowButton");
   for (let i = 0; i < 2; i++) {
     await lehrkraft.locator("#flowAddSelect").selectOption({ label: "Tafelanschrieb" });
     await lehrkraft.locator("#flowAdd").getByRole("button", { name: "Hinzufügen" }).click();
@@ -91,7 +89,7 @@ test("Verlauf vorbereiten, speichern und auf einer neuen Tafel halten", async ({
   const lehrkraft = await geraet();
   await tafelAnlegen(lehrkraft, server.adresse);
   await werkzeugOeffnen(lehrkraft, "uhr");
-  await lehrkraft.locator("#flowButton").click();
+  await vorlagenMenue(lehrkraft, "flowButton");
   const fenster = lehrkraft.locator("#flowPanel");
   await fenster.locator("#flowAddSelect").selectOption({ label: "Abschlussrunde" });
   await fenster.getByRole("button", { name: "Hinzufügen" }).click();
@@ -100,15 +98,15 @@ test("Verlauf vorbereiten, speichern und auf einer neuen Tafel halten", async ({
   await phasen.nth(0).getByRole("button", { name: "Umbenennen" }).click();
   await fenster.getByLabel("Neuer Name").fill("Ankommen");
   await fenster.getByRole("button", { name: "OK" }).click();
-  await expect(phase(lehrkraft, "Ankommen")).toBeVisible();
+  await expect(lehrkraft.locator("#phaseList")).toContainText("Ankommen");
 
   // Nur vorbereitete, nicht gestartete Abstimmung wird mitgespeichert.
-  await phase(lehrkraft, "Abschlussrunde").click();
+  await zuPhase(lehrkraft, "Abschlussrunde");
   const abstimmung = await werkzeugOeffnen(lehrkraft, "abstimmung");
   await expect(abstimmung.getByLabel("Frage")).toHaveValue("Wie gut hast du es verstanden?");
   await abstimmung.getByLabel("Frage").fill("Wie war die Stunde?");
-  await phase(lehrkraft, "Ankommen").click();
-  await lehrkraft.locator("#flowButton").click();
+  await zuPhase(lehrkraft, "Ankommen");
+  await vorlagenMenue(lehrkraft, "flowButton");
   await fenster.locator("#flowName").fill("Meine Stunde");
   await fenster.locator("#flowSave").getByRole("button", { name: "Speichern" }).click();
   await expect(fenster.locator("#flowList")).toContainText("Ankommen → Abschlussrunde");
@@ -118,8 +116,8 @@ test("Verlauf vorbereiten, speichern und auf einer neuen Tafel halten", async ({
   await lehrkraft.locator("#switchRoom").click();
   await lehrkraft.locator("#startTemplate").selectOption({ label: "Meine Stunde" });
   await lehrkraft.locator("#newBoard").click();
-  await expect(phase(lehrkraft, "Ankommen")).toHaveAttribute("aria-current", "step");
-  await phase(lehrkraft, "Abschlussrunde").click();
+  await expect(lehrkraft.locator("#phaseNow")).toContainText("Ankommen");
+  await zuPhase(lehrkraft, "Abschlussrunde");
   const neu = await werkzeugOeffnen(lehrkraft, "abstimmung");
   await expect(neu.getByLabel("Frage")).toHaveValue("Wie war die Stunde?");
 });
@@ -129,7 +127,7 @@ test("Vorlage laden und die vorherige Tafel zurückholen", async ({ server, gera
   await tafelAnlegen(lehrkraft, server.adresse);
   const wolke = await werkzeugOeffnen(lehrkraft, "wortwolke");
   await wolke.getByLabel("Frage oder Impuls").fill("Was schwimmt?");
-  await lehrkraft.locator("#tplButton").click();
+  await vorlagenMenue(lehrkraft, "tplButton");
   await lehrkraft.locator("#tplList").getByRole("button", { name: "Tafelanschrieb" }).click();
   await lehrkraft.locator("#tplChosen").getByRole("button", { name: "Laden" }).click();
   await expect(lehrkraft.locator("#stageItems [data-tool=whiteboard]")).toBeVisible();
@@ -144,12 +142,12 @@ test("Phase beim Planen ansehen, ohne die Tafel umzuschalten", async ({ server, 
   await anmelden(lehrkraft, server.adresse);
   await lehrkraft.locator("#startTemplate").selectOption({ label: "Beispielstunde" });
   await lehrkraft.locator("#newBoard").click();
-  await expect(phase(lehrkraft, "Einstieg")).toHaveAttribute("aria-current", "step");
+  await expect(lehrkraft.locator("#phaseNow")).toContainText("Einstieg");
   const tafel = await geraet();
   await tafelOeffnen(tafel, server.adresse, await lehrkraft.locator("#roomCode").textContent());
   const buehne = lehrkraft.locator("#stageContent");
 
-  await lehrkraft.getByRole("button", { name: "Verlauf planen" }).click();
+  await vorlagenMenue(lehrkraft, "flowButton");
   const fenster = lehrkraft.getByRole("dialog", { name: "Unterrichtsverlauf planen" });
   const zeile = fenster.locator("#flowPhases > li").filter({ hasText: "Stillarbeit" }).first();
   await expect(zeile.locator(".phase-werkzeug")).toHaveText(["Aufgabe", "Arbeitsform und Ampel", "Timer", "Meldungen"]);
@@ -168,7 +166,7 @@ test("Phase beim Planen ansehen, ohne die Tafel umzuschalten", async ({ server, 
   await expect(buehne.locator(".aufgabe-title")).toHaveText("Was weißt du schon über …?");
 
   // Erst „Auf die Tafel“ schaltet wirklich um.
-  await lehrkraft.locator("#flowButton").click();
+  await vorlagenMenue(lehrkraft, "flowButton");
   await zeile.getByRole("button", { name: /Stillarbeit/ }).first().click();
   await zeile.getByRole("button", { name: "Auf die Tafel" }).click();
   await expect(tafel.locator(".aufgabe-title")).toHaveText("Arbeite allein");
@@ -182,16 +180,17 @@ test("Verlauf löschen und zurücknehmen", async ({ server, geraet }) => {
   await lehrkraft.locator("#newBoard").click();
   const leiste = lehrkraft.getByRole("navigation", { name: "Phasen des Unterrichtsverlaufs" });
   await leiste.getByRole("button", { name: "Nächste Phase" }).click();
-  await expect(phase(lehrkraft, "Stillarbeit")).toHaveAttribute("aria-current", "step");
+  await expect(lehrkraft.locator("#phaseNow")).toContainText("Stillarbeit");
   const tafel = await geraet();
   await tafelOeffnen(tafel, server.adresse, await lehrkraft.locator("#roomCode").textContent());
 
-  await leiste.getByRole("button", { name: "Verlauf löschen" }).click();
+  await vorlagenMenue(lehrkraft, "flowButton");
+  await lehrkraft.locator("#flowPanel").getByRole("button", { name: "Verlauf löschen" }).click();
   await expect(leiste).toBeHidden();
   await expect(tafel.locator(".aufgabe-title")).toHaveText("Arbeite allein");
 
   await lehrkraft.getByRole("button", { name: "Rückgängig" }).click();
-  await expect(phase(lehrkraft, "Stillarbeit")).toHaveAttribute("aria-current", "step");
+  await expect(lehrkraft.locator("#phaseNow")).toContainText("Stillarbeit");
   await leiste.getByRole("button", { name: "Vorige Phase" }).click();
   await expect(tafel.locator(".aufgabe-title")).toHaveText("Was weißt du schon über …?");
 });

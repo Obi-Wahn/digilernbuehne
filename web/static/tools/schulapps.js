@@ -105,7 +105,7 @@ function tilesView(el, role) {
 
 function teacherView(el, ctx) {
   // Die Adresse der Zentrale gilt für alle Tafeln und steht deshalb in den
-  // Einstellungen der Schule (Menü „Tafel“); hier nur der Stand.
+  // Einstellungen der Schule („Menü ▾“); hier nur der Stand.
   const status = h("p", { class: "schulapps-status small-text", role: "status" });
   const refresh = h("button", { type: "button", class: "small ghost", onclick: () => ctx.action("refresh") }, "Neu laden");
   const change = h("button", { type: "button", class: "small", onclick: () => ctx.openSchool?.() }, "Adresse der Zentrale …");

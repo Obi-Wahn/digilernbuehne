@@ -138,6 +138,31 @@ const SYMBOLE = {
     ["path", { d: "M5.5 12c1.5-3 3-3 4 0s2.5 3 4 0" }],
     ["path", { d: "M15.5 12.5l3.5-5" }],
   ],
+  // Kleine Leiste an der Kachel: Papierkorb, Regler, drei Punkte
+  weg: [
+    ["path", { d: "M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7M10 10.8v5.2M14 10.8v5.2" }],
+  ],
+  regler: [
+    ["path", { d: "M3.5 8h9M18.5 8h2M3.5 16h2M11.5 16h9" }],
+    ["circle", { cx: 15.5, cy: 8, r: 2.6 }],
+    ["circle", { cx: 8.5, cy: 16, r: 2.6 }],
+  ],
+  mehr: [
+    ["circle", { cx: 12, cy: 5.5, r: 1.6, fill: true }],
+    ["circle", { cx: 12, cy: 12, r: 1.6, fill: true }],
+    ["circle", { cx: 12, cy: 18.5, r: 1.6, fill: true }],
+  ],
+  // Ganze Bühne: vier Ecken; Festhalten: Schloss; Favorit: Stern
+  ganz: [
+    ["path", { d: "M4 9.5V4h5.5M14.5 4H20v5.5M20 14.5V20h-5.5M9.5 20H4v-5.5" }],
+  ],
+  schloss: [
+    ["rect", { x: 5, y: 11, width: 14, height: 9, rx: 2 }],
+    ["path", { d: "M8.2 11V8a3.8 3.8 0 0 1 7.6 0v3" }],
+  ],
+  stern: [
+    ["path", { d: "M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" }],
+  ],
   // Schul-Apps: vier abgerundete App-Kacheln, eine davon gefüllt
   schulapps: [
     ["rect", { x: 3, y: 3, width: 7.5, height: 7.5, rx: 2 }],

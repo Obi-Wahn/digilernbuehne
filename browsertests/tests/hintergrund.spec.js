@@ -11,6 +11,7 @@ test("Motiv wählen: Tafel zeigt es, Werkzeuge liegen davor", async ({ server, g
   const kachel = tafel.locator('[data-tool="uhr"]:visible').first();
   await expect(kachel).toBeVisible();
 
+  await lehrkraft.locator("#gestaltenMenuBtn").click();
   await lehrkraft.locator("#bgButton").click();
   await lehrkraft.locator("#bgTab-motiv").click();
   for (const motiv of ["musik", "sport", "kunst", "unterwasser", "wald", "berge", "dschungel", "stadt"]) {

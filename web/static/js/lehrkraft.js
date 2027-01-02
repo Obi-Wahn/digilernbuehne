@@ -18,6 +18,12 @@ const TOKEN_KEY = "dlb-token";
 const ROOM_KEY = "dlb-lehrkraft-raum";
 const $ = (id) => document.getElementById(id);
 
+// Aufklappmenüs und ihre Knöpfe
+const MENUES = {
+  boardMenu: "boardMenuBtn", startMenu: "startMenuBtn",
+  vorlagenMenu: "vorlagenMenuBtn", gestaltenMenu: "gestaltenMenuBtn", phaseMenu: "phaseNow",
+};
+
 let conn = null;
 let host = null;
 let lastState = null;
@@ -38,6 +44,9 @@ const stage = new StageEditor(
   {
     onSelect: (id) => openPanel(id),
     onPlace: () => placePanel(),
+    onMenu: (id, knopf) => openTileMenu(id, knopf),
+    istFest: (id) => istFest(id),
+    onFest: (id) => setFest(id, !istFest(id)),
     onClear: () => {
       closePanel();
       alertToast("Tafel geleert. Die Inhalte der Werkzeuge bleiben erhalten.", { text: "Rückgängig", onclick: () => stage.send("unclear") });
@@ -56,9 +65,10 @@ function show(section) {
   status.close();
   konten.close();
   for (const id of ["login", "startPin", "rooms", "control"]) $(id).hidden = id !== section;
+  closeTileMenu();
+  closeAllTools();
+  if (section !== "control") for (const id in MENUES) setMenue(id, false);
   if (section === "login") {
-    setBoardMenu(false);
-    setStartMenu(false);
     closeSchulePanel();
     vorlagen.close();
     konten.vergiss();
@@ -496,7 +506,9 @@ function render(st) {
   $("studentsHelp").hidden = !hilfe;
   klassenBereich.update(st);
 
+  raeumeFest(st);
   renderToolbar(st);
+  if (tileMenuFor && !st.room.shown.includes(tileMenuFor)) closeTileMenu();
   stage.update(st);
   if (!$("bgPanel").hidden) renderBgPanel();
   renderSchulePanel();
@@ -532,15 +544,16 @@ let pendingOpen = null;
 function renderToolbar(st) {
   const bar = $("toolbar");
   const available = st.available ?? [];
-  const existing = new Map(Array.from(bar.children, (el) => [el.dataset.tool, el]));
-  if (existing.size !== available.length || available.some((i) => !existing.has(i.id))) {
-    bar.replaceChildren(
-      ...available.map((info) =>
-        toolButton(info),
-      ),
-    );
+  // Favoriten zuerst, dahinter alle übrigen; zu sehen sind Favoriten und was
+  // auf der Tafel liegt oder für Schülergeräte freigegeben ist.
+  const order = geordnet(available);
+  const key = order.map((i) => i.id).join();
+  if (bar.dataset.order !== key || bar.children.length !== order.length) {
+    bar.dataset.order = key;
+    bar.replaceChildren(...order.map((info) => toolButton(info)));
+    renderAllTools(available);
   }
-  for (const btn of bar.children) {
+  for (const btn of document.querySelectorAll("#toolbar [data-tool], #allToolsList .tool-btn")) {
     const id = btn.dataset.tool;
     const on = st.room.shown.includes(id);
     btn.classList.toggle("students", !on && isForStudents(id));
@@ -552,7 +565,185 @@ function renderToolbar(st) {
       ? on ? `${name}: liegt auf der Tafel, Einstellungen öffnen` : `${name}: Klick öffnet die Einstellungen, Doppelklick legt es auf die Tafel`
       : on ? `${name}: liegt auf der Tafel, Einstellungen öffnen` : `${name} auf die Tafel legen`;
   }
+  zeigeLeiste();
 }
+
+// ---- Favoriten: welche Werkzeuge immer in der Leiste stehen (nur dieses Gerät) ----
+const FAV_KEY = "dlb-favoriten";
+const LEISTE_KEY = "dlb-leiste-zu";
+const FAV_START = ["aufgabe", "timer", "abstimmung", "wortwolke", "arbeitsform", "whiteboard", "bild"];
+const TOOL_GROUPS = [
+  ["Zeigen und Erklären", ["aufgabe", "whiteboard", "bild", "links", "schulapps"]],
+  ["Mitmachen", ["abstimmung", "wortwolke", "zufall", "wuerfel"]],
+  ["Zeit und Arbeitsweise", ["timer", "uhr", "arbeitsform"]],
+  ["Klasse", ["beitreten", "meldungen", "nachricht", "gruppen", "sitzplan"]],
+];
+let favoriten = FAV_START;
+try {
+  const f = JSON.parse(localStorage.getItem(FAV_KEY));
+  if (Array.isArray(f)) favoriten = f;
+} catch {}
+
+function geordnet(available) {
+  const rang = (i) => (favoriten.includes(i.id) ? favoriten.indexOf(i.id) : favoriten.length);
+  return [...available].sort((a, b) => rang(a) - rang(b));
+}
+
+function setFavorit(id, on) {
+  favoriten = favoriten.filter((f) => f !== id);
+  if (on) favoriten.push(id);
+  localStorage.setItem(FAV_KEY, JSON.stringify(favoriten));
+  renderToolbar(lastState);
+  $("allToolsList").querySelector(`[data-stern="${CSS.escape(id)}"]`)?.focus();
+}
+
+/** Blendet die Knöpfe ein, die gerade in die Leiste gehören. */
+function zeigeLeiste() {
+  const zu = localStorage.getItem(LEISTE_KEY) === "1";
+  const bar = $("toolbar");
+  let n = 0;
+  for (const btn of bar.children) {
+    const id = btn.dataset.tool;
+    btn.hidden = !(favoriten.includes(id) || isShown(id) || isForStudents(id));
+    if (!btn.hidden) n++;
+  }
+  $("leiste").classList.toggle("zu", zu);
+  // Passen nicht alle untereinander, stehen sie in zwei Spalten.
+  const platz = window.innerHeight - $("leiste").getBoundingClientRect().top - window.scrollY;
+  bar.classList.toggle("zwei", (n + 1) * 62 + 40 > platz);
+  $("leisteBtn").setAttribute("aria-expanded", String(!zu));
+  $("leisteBtn").title = zu ? "Werkzeuge zeigen" : "Werkzeuge einklappen";
+  $("leisteBtn").setAttribute("aria-label", $("leisteBtn").title);
+  $("leisteBtn").textContent = zu ? "›" : "‹ einklappen";
+}
+$("leisteBtn").addEventListener("click", () => {
+  localStorage.setItem(LEISTE_KEY, localStorage.getItem(LEISTE_KEY) === "1" ? "0" : "1");
+  closeAllTools();
+  zeigeLeiste();
+});
+window.addEventListener("resize", zeigeLeiste);
+
+// ---- Fenster „Alle Werkzeuge“ ----
+$("allToolsBtn").querySelector(".alle-punkte").append(symbol("mehr"));
+
+function renderAllTools(available) {
+  const info = new Map(available.map((i) => [i.id, i]));
+  const bekannt = new Set(TOOL_GROUPS.flatMap(([, ids]) => ids));
+  const gruppen = [...TOOL_GROUPS, ["Weitere", available.map((i) => i.id).filter((id) => !bekannt.has(id))]];
+  $("allToolsList").replaceChildren(...gruppen.flatMap(([titel, ids]) => {
+    const da = ids.filter((id) => info.has(id));
+    if (!da.length) return [];
+    return [
+      h("h3", {}, titel),
+      h("div", { class: "alle-gruppe" }, ...da.map((id) => {
+        const fav = favoriten.includes(id);
+        return h("div", { class: "alle-zelle" },
+          toolButton(info.get(id)),
+          h("button", {
+            type: "button", class: "stern", "data-stern": id, "aria-pressed": String(fav),
+            "aria-label": `${info.get(id).name} immer in der Leiste`, title: fav ? "Aus der Leiste nehmen" : "Immer in der Leiste zeigen",
+            onclick: () => setFavorit(id, !fav),
+          }, symbol("stern")),
+        );
+      })),
+    ];
+  }));
+}
+
+let allToolsTimer = 0;
+function openAllTools() {
+  clearTimeout(allToolsTimer);
+  closePanel();
+  const el = $("allTools");
+  el.classList.remove("weg");
+  el.hidden = false;
+  $("allToolsBtn").setAttribute("aria-expanded", "true");
+  if (NARROW.matches) {
+    el.style.left = el.style.top = "";
+    return;
+  }
+  const a = $("leiste").getBoundingClientRect();
+  el.style.left = `${Math.round(a.right + 8)}px`;
+  el.style.top = `${Math.round(Math.max(8, Math.min(a.top, window.innerHeight - el.offsetHeight - 8)))}px`;
+}
+function closeAllTools() {
+  clearTimeout(allToolsTimer);
+  $("allTools").hidden = true;
+  $("allToolsBtn").setAttribute("aria-expanded", "false");
+}
+// Nach der Wahl ist das Fenster sofort unsichtbar, fängt aber noch kurz
+// Klicks ab: Der zweite Klick eines Doppelklicks soll nicht auf der Bühne landen.
+function hideAllToolsSoon() {
+  if ($("allTools").hidden) return;
+  $("allTools").classList.add("weg");
+  clearTimeout(allToolsTimer);
+  allToolsTimer = setTimeout(closeAllTools, DOUBLE_CLICK_MS);
+}
+$("allToolsBtn").addEventListener("click", () => ($("allTools").hidden ? openAllTools() : closeAllTools()));
+
+// ---- Kachel-Menü (⋮) und Festhalten ----
+// Festgehaltene Kacheln lassen sich auf der Bühne nicht verschieben. Das ist
+// nur ein Schutz vor Versehen, deshalb merkt es sich der Browser je Tafel und Phase.
+const FEST_KEY = "dlb-fest";
+let fest = new Set();
+try {
+  fest = new Set(JSON.parse(sessionStorage.getItem(FEST_KEY) || "[]"));
+} catch {}
+const festVor = () => `${sessionStorage.getItem(ROOM_KEY)}:${lastState?.room.flow?.current ?? 0}:`;
+const istFest = (id) => fest.has(festVor() + id);
+function setFest(id, on) {
+  if (on) fest.add(festVor() + id);
+  else fest.delete(festVor() + id);
+  sessionStorage.setItem(FEST_KEY, JSON.stringify([...fest]));
+  stage.renderItems();
+}
+// Was nicht mehr auf der Tafel liegt, ist beim nächsten Mal wieder frei.
+function raeumeFest(st) {
+  const weg = [...fest].filter((k) => k.startsWith(festVor()) && !st.room.shown.includes(k.slice(festVor().length)));
+  if (!weg.length) return;
+  for (const k of weg) fest.delete(k);
+  sessionStorage.setItem(FEST_KEY, JSON.stringify([...fest]));
+}
+
+let tileMenuFor = null;
+function openTileMenu(id, knopf) {
+  if (tileMenuFor === id) return closeTileMenu();
+  closePanel();
+  tileMenuFor = id;
+  const el = $("tileMenu");
+  const zu = istFest(id);
+  const eintrag = (art, text, taste, tun, disabled = false) =>
+    h("button", { type: "button", role: "menuitem", disabled, onclick: () => (closeTileMenu({ focus: true }), tun()) },
+      symbol(art), h("span", {}, text), h("kbd", {}, taste));
+  el.replaceChildren(
+    eintrag("regler", "Einstellungen", "Leertaste", () => openPanel(id)),
+    eintrag("ganz", stage.istGanz(id) && stage.before.has(id) ? "Vorherige Größe" : "Ganze Bühne", "Enter", () => stage.toggleFull(id), zu),
+    eintrag("schloss", zu ? "Lösen" : "Festhalten", "F", () => setFest(id, !zu)),
+    h("hr"),
+    eintrag("weg", "Von der Tafel nehmen", "Entf", () => stage.send("hide", { tool: id })),
+  );
+  el.hidden = false;
+  const a = knopf.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  el.style.left = `${Math.round(Math.max(8, Math.min(a.left, vw - el.offsetWidth - 8)))}px`;
+  el.style.top = `${Math.round(Math.max(8, Math.min(a.bottom + 6, window.innerHeight - el.offsetHeight - 8)))}px`;
+  el.querySelector("button").focus({ preventScroll: true });
+}
+function closeTileMenu({ focus = false } = {}) {
+  const id = tileMenuFor;
+  tileMenuFor = null;
+  $("tileMenu").hidden = true;
+  if (focus && id) stage.itemEl(id)?.focus({ preventScroll: true });
+}
+$("tileMenu").addEventListener("keydown", (e) => {
+  const schritt = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (!schritt) return;
+  e.preventDefault();
+  const alle = [...$("tileMenu").querySelectorAll("button:not(:disabled)")];
+  alle[(alle.indexOf(document.activeElement) + schritt + alle.length) % alle.length].focus();
+});
+window.addEventListener("scroll", () => closeTileMenu(), { passive: true });
+window.addEventListener("resize", () => closeTileMenu());
 
 function toolButton(info) {
   const btn = h("button", {
@@ -593,6 +784,8 @@ function startToolDrag(e, info, btn) {
       document.body.classList.add("tool-dragging");
       try { btn.setPointerCapture(ev.pointerId); } catch {}
       closePanel();
+      hideAllToolsSoon();
+      clearTimeout(allToolsTimer); // erst nach dem Ziehen entfernen
     }
     const box = $("stage").getBoundingClientRect();
     const inside = ev.clientX >= box.left && ev.clientX <= box.right && ev.clientY >= box.top && ev.clientY <= box.bottom;
@@ -621,11 +814,12 @@ function startToolDrag(e, info, btn) {
     btn.classList.remove("dragging");
     document.body.classList.remove("tool-dragging");
     if (!dragging) return;
+    closeAllTools();
     btn._dragged = true;
     setTimeout(() => (btn._dragged = false), 0);
     if (!target) return;
     if (isShown(id)) {
-      conn.action("", "move", { tool: id, ...target });
+      if (!istFest(id)) conn.action("", "move", { tool: id, ...target });
       openPanel(id);
     } else {
       pendingOpen = id;
@@ -650,6 +844,7 @@ function toolbarClick(id) {
   const now = performance.now();
   const double = lastToolClick.id === id && now - lastToolClick.at < DOUBLE_CLICK_MS;
   lastToolClick = { id, at: now };
+  hideAllToolsSoon();
   if (isShown(id)) {
     if (stage.shown.at(-1) !== id) conn.action("", "front", { tool: id });
     openPanel(id);
@@ -688,7 +883,7 @@ function closePanel({ focus = false } = {}) {
   stage.select(null);
   for (const btn of $("toolbar").children) btn.classList.remove("open");
   if (focus) {
-    const target = (isShown(id) && stage.itemEl(id)) || $("toolbar").querySelector(`[data-tool="${CSS.escape(id)}"]`);
+    const target = (isShown(id) && stage.itemEl(id)) || $("toolbar").querySelector(`[data-tool="${CSS.escape(id)}"]:not([hidden])`) || $("allToolsBtn");
     target?.focus();
   }
 }
@@ -770,24 +965,31 @@ $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }))
 document.addEventListener("pointerdown", (e) => {
   if (!panel.id) return;
   // .wb-vollbild, .sp-gross: große Ansichten von Whiteboard und Sitzplan gehören zum Fenster.
-  if (e.target.closest("#toolPanel, .stage-item, #toolbar, .wb-vollbild, .sp-gross, .sp-dialog")) return;
+  if (e.target.closest("#toolPanel, .stage-item, #toolbar, #allTools, .wb-vollbild, .sp-gross, .sp-dialog")) return;
   closePanel();
 }, true);
 document.addEventListener("pointerdown", (e) => {
   if (!$("bgPanel").hidden && !e.target.closest("#bgPanel, #bgButton")) closeBgPanel();
-  if (!$("boardMenu").hidden && !e.target.closest(".menu-pop")) setBoardMenu(false);
-  if (!$("startMenu").hidden && !e.target.closest(".menu-pop")) setStartMenu(false);
+  for (const [id, knopf] of Object.entries(MENUES)) {
+    if (!$(id).hidden && !$(id).contains(e.target) && !$(knopf).contains(e.target)) setMenue(id, false);
+  }
+  if (!$("allTools").hidden && !e.target.closest("#allTools, #allToolsBtn")) closeAllTools();
+  if (tileMenuFor && !e.target.closest("#tileMenu, .stage-mehr")) closeTileMenu();
   if (!$("schulePanel").hidden && !e.target.closest("#schulePanel, #schoolBtn, #toolPanel")) closeSchulePanel();
 }, true);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("boardMenu").hidden) {
+  const menue = e.key === "Escape" && Object.keys(MENUES).find((id) => !$(id).hidden);
+  if (menue) {
     e.preventDefault();
-    setBoardMenu(false);
-    $("boardMenuBtn").focus();
-  } else if (e.key === "Escape" && !$("startMenu").hidden) {
+    setMenue(menue, false);
+    $(MENUES[menue]).focus();
+  } else if (e.key === "Escape" && tileMenuFor) {
     e.preventDefault();
-    setStartMenu(false);
-    $("startMenuBtn").focus();
+    closeTileMenu({ focus: true });
+  } else if (e.key === "Escape" && !$("allTools").hidden) {
+    e.preventDefault();
+    closeAllTools();
+    $("allToolsBtn").focus();
   } else if (e.key === "Escape" && !$("schulePanel").hidden) {
     e.preventDefault();
     closeSchulePanel();
@@ -797,7 +999,7 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape" && !$("bgPanel").hidden) {
     e.preventDefault();
     closeBgPanel();
-    $("bgButton").focus();
+    $("gestaltenMenuBtn").focus();
   } else if (e.key === "Escape" && panel.id) {
     e.preventDefault();
     closePanel({ focus: true });
@@ -813,8 +1015,8 @@ NARROW.addEventListener("change", () => placePanel());
 
 /**
  * Legt das Fenster neben seinen Anker, ohne dass es aus dem Bildschirm ragt:
- * neben dem Werkzeug zuerst rechts, dann links, darunter, darüber; unter dem
- * Symbol zuerst darunter. Passt es nirgends, liegt es innen am Rand.
+ * zuerst rechts, dann links, darunter, darüber. Passt es nirgends, liegt es innen
+ * am Rand. Steht das Werkzeug nicht in der Leiste, zählt die Leiste selbst.
  * Auf schmalen Bildschirmen ist es eine Leiste am unteren Rand (nur CSS).
  */
 function placePanel() {
@@ -825,10 +1027,11 @@ function placePanel() {
     el.style.top = "";
     return;
   }
-  const anchorEl = panel.anchor === "item"
+  let anchorEl = panel.anchor === "item"
     ? stage.itemEl(panel.id)
     : $("toolbar").querySelector(`[data-tool="${CSS.escape(panel.id)}"]`);
   if (!anchorEl) return;
+  if (!anchorEl.offsetWidth) anchorEl = $("leiste");
   const m = 8;
   const vw = document.documentElement.clientWidth;
   const vh = window.innerHeight;
@@ -843,9 +1046,8 @@ function placePanel() {
     below: () => (a.bottom + m + ph <= vh - m ? [clampX(a.left), a.bottom + m] : null),
     above: () => (a.top - m - ph >= m ? [clampX(a.left), a.top - m - ph] : null),
   };
-  const order = panel.anchor === "item" ? ["right", "left", "below", "above"] : ["below", "above", "right", "left"];
   let pos = null;
-  for (const k of order) if ((pos = tries[k]())) break;
+  for (const k of ["right", "left", "below", "above"]) if ((pos = tries[k]())) break;
   // Kein Platz daneben (z. B. Werkzeug über die ganze Bühne): oben rechts im Werkzeug.
   if (!pos) pos = [clampX(Math.min(a.right, vw) - w - m), clampY(Math.max(a.top, 0) + m)];
   el.style.left = `${Math.round(pos[0])}px`;
@@ -944,7 +1146,7 @@ function openBgPanel() {
   $("bgError").textContent = "";
   renderBgPanel();
   showBgTab(bgTabFor(currentBackground()));
-  const a = $("bgButton").getBoundingClientRect();
+  const a = $("gestaltenMenuBtn").getBoundingClientRect();
   const vw = document.documentElement.clientWidth;
   if (window.matchMedia("(max-width: 700px)").matches) {
     el.style.left = "";
@@ -1019,19 +1221,29 @@ for (const t of BG_TABS) {
   });
 }
 
-// ---- Menü „Tafel“: andere Tafel öffnen, Schul-Einstellungen, beenden, abmelden ----
-function setBoardMenu(on) {
-  $("boardMenu").hidden = !on;
-  $("boardMenuBtn").setAttribute("aria-expanded", String(on));
-  if (!on) disarmEnd();
+// ---- Menüs der Kopfzeile (und „Mehr“ auf der Seite „Neue Tafel“) ----
+function setMenue(id, on) {
+  const knopf = $(MENUES[id]);
+  $(id).hidden = !on;
+  knopf.setAttribute("aria-expanded", String(on));
+  if (id === "boardMenu" && !on) disarmEnd();
+  if (!on) return;
+  // Auf schmalen Geräten steht der Knopf oft links: nicht aus dem Bildschirm ragen.
+  $(id).style.right = "";
+  const links = $(id).getBoundingClientRect().left;
+  if (links < 8) $(id).style.right = `${Math.round(links - 8)}px`;
 }
-$("boardMenuBtn").addEventListener("click", () => setBoardMenu($("boardMenu").hidden));
-// ---- Menü „Mehr“ auf der Seite „Neue Tafel“ ----
-function setStartMenu(on) {
-  $("startMenu").hidden = !on;
-  $("startMenuBtn").setAttribute("aria-expanded", String(on));
+const setBoardMenu = (on) => setMenue("boardMenu", on);
+const setStartMenu = (on) => setMenue("startMenu", on);
+for (const [id, knopf] of Object.entries(MENUES)) $(knopf).addEventListener("click", () => setMenue(id, $(id).hidden));
+// Eine Wahl schließt das Menü; Raster und Rastergröße lassen es offen.
+for (const id of ["vorlagenMenu", "gestaltenMenu", "phaseMenu"]) {
+  $(id).addEventListener("click", (e) => {
+    if (!e.target.closest("button")) return;
+    setMenue(id, false);
+    if (id === "phaseMenu") $(MENUES[id]).focus();
+  });
 }
-$("startMenuBtn").addEventListener("click", () => setStartMenu($("startMenu").hidden));
 $("schoolBtn").addEventListener("click", () => {
   setBoardMenu(false);
   openSchulePanel();
@@ -1126,7 +1338,7 @@ for (const [menue, knopf, setze] of [["boardMenu", "boardMenuBtn", setBoardMenu]
 }
 konten.ersetzeStartPin($("startPinForm"), $("startPinFehler"), () => start());
 
-// ---- Serverstatus (js/serverstatus.js): im Menü „Tafel“ und auf „Neue Tafel“ ----
+// ---- Serverstatus (js/serverstatus.js): im Menü der Kopfzeile und auf „Neue Tafel“ ----
 const status = serverstatus({
   api,
   beforeOpen: () => {
@@ -1175,19 +1387,21 @@ document.addEventListener("keydown", (e) => {
     $("toggleStudents").focus();
   }
 });
-// ---- Bedienhinweise der Bühne: auf Klick auf „?“ ----
+// ---- Bedienhinweise der Bühne: im Menü rechts oben ----
 function setHelpOpen(on) {
   $("stageHelp").hidden = !on;
-  $("toggleStageHelp").setAttribute("aria-expanded", String(on));
 }
-$("toggleStageHelp").addEventListener("click", () => setHelpOpen($("stageHelp").hidden));
+$("toggleStageHelp").addEventListener("click", () => {
+  setBoardMenu(false);
+  setHelpOpen(true);
+});
 document.addEventListener("pointerdown", (e) => {
-  if (!$("stageHelp").hidden && !e.target.closest(".help-pop")) setHelpOpen(false);
+  if (!$("stageHelp").hidden && !e.target.closest("#stageHelp")) setHelpOpen(false);
 }, true);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("stageHelp").hidden) {
     setHelpOpen(false);
-    $("toggleStageHelp").focus();
+    $("boardMenuBtn").focus();
   }
 });
 // Früherer Einklapp-Zustand wird nicht mehr gebraucht.

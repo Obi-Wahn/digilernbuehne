@@ -2,7 +2,7 @@ import { anmelden, beitreten, expect, tafelAnlegen, test, werkzeugOeffnen } from
 
 const kachel = (seite, id) => seite.locator(`#stageItems [data-tool="${id}"]`);
 
-test("Name und ✕ verdecken den Inhalt der Kachel nicht", async ({ server, geraet }) => {
+test("Name und kleine Leiste verdecken den Inhalt der Kachel nicht", async ({ server, geraet }) => {
   const lehrkraft = await geraet();
   await anmelden(lehrkraft, server.adresse);
   await lehrkraft.getByRole("button", { name: "Demo-Tafel starten" }).click();
@@ -39,10 +39,10 @@ test("Antippen der Ecke nimmt ein Werkzeug nicht versehentlich von der Tafel", a
   await lehrkraft.keyboard.press("Escape");
   const timer = kachel(lehrkraft, "timer");
   const weg = timer.locator(".stage-remove");
-  await lehrkraft.locator("#stageTitle").click();
+  await lehrkraft.locator("#roomCode").click();
   await expect(weg).toBeHidden();
   const k = await timer.boundingBox();
-  const ecke = [k.x + k.width - 18, k.y + 18];
+  const ecke = [k.x + k.width - 88, k.y + 22];
   await lehrkraft.touchscreen.tap(...ecke);
   await expect(lehrkraft.locator("#toolPanel")).toBeVisible();
   await expect(weg).toBeVisible();

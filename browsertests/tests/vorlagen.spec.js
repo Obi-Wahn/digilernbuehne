@@ -1,9 +1,9 @@
 // Mitgelieferte Vorlagen nach Bereichen, „Prüfung“ mit weiteren Zeiten und die
 // zweite Runde einer Abstimmung.
-import { beitreten, expect, tafelAnlegen, tafelOeffnen, test, werkzeugOeffnen } from "../hilfen/buehne.js";
+import { beitreten, expect, tafelAnlegen, tafelOeffnen, test, vorlagenMenue, werkzeugOeffnen } from "../hilfen/buehne.js";
 
 async function ladeVorlage(seite, bereich, name) {
-  await seite.locator("#tplButton").click();
+  await vorlagenMenue(seite, "tplButton");
   await seite.locator("#tplTabs").getByRole("button", { name: bereich }).click();
   await seite.locator("#tplList").getByRole("button", { name, exact: true }).click();
   await seite.locator("#tplChosen").getByRole("button", { name: "Laden" }).click();
@@ -13,7 +13,7 @@ async function ladeVorlage(seite, bereich, name) {
 test("Liste der Vorlagen: Reiter, Speichern, Umbenennen und Löschen", async ({ server, geraet }) => {
   const lehrkraft = await geraet();
   await tafelAnlegen(lehrkraft, server.adresse);
-  await lehrkraft.locator("#tplButton").click();
+  await vorlagenMenue(lehrkraft, "tplButton");
   const reiter = lehrkraft.locator("#tplTabs button");
   await expect(reiter).toHaveText(["Eigene (0)", "Unterricht (13)", "Schulleben (4)"]);
   // Ohne eigene Vorlagen beginnt die Liste beim Unterricht.
