@@ -149,6 +149,47 @@ test("Einstellungen stehen immer rechts, Seltenes ist zugeklappt", async ({ serv
   await expect(fenster.getByText("Frage ändern oder neu starten")).toBeHidden();
 });
 
+test("Der Kopf des Einstellungsfensters bleibt beim Scrollen stehen", async ({ server, geraet }) => {
+  const lehrkraft = await geraet({ viewport: { width: 1366, height: 500 } });
+  await tafelAnlegen(lehrkraft, server.adresse);
+  await werkzeugOeffnen(lehrkraft, "timer");
+  const fenster = lehrkraft.locator("#toolPanel");
+  const schliessen = fenster.getByRole("button", { name: "Einstellungen schließen" });
+  const beschreibung = lehrkraft.locator("#toolPanelDesc");
+
+  for (const groesse of [{ width: 1366, height: 500 }, { width: 390, height: 700 }]) {
+    await lehrkraft.setViewportSize(groesse);
+    await fenster.evaluate((f) => { f.scrollTop = f.scrollHeight; });
+    expect(await fenster.evaluate((f) => f.scrollTop)).toBeGreaterThan(50);
+    const f = await fenster.boundingBox();
+    const kopf = await fenster.locator("> header").boundingBox();
+    expect(Math.abs(kopf.y - f.y)).toBeLessThanOrEqual(1);
+    expect(kopf.height).toBeLessThan(50);
+    await expect(fenster.getByRole("heading", { name: "Timer" })).toBeInViewport();
+
+    // ⓘ zeigt die Beschreibung auch dann, wenn man weiter unten ist.
+    await fenster.getByRole("button", { name: /Beschreibung/ }).click();
+    await expect(beschreibung).toBeInViewport();
+    const text = await beschreibung.boundingBox();
+    expect(text.y).toBeGreaterThanOrEqual(kopf.y + kopf.height - 1);
+    await fenster.getByRole("button", { name: /Beschreibung/ }).click();
+  }
+
+  // Ein anderes Werkzeug beginnt wieder oben.
+  await lehrkraft.evaluate(() => localStorage.setItem("dlb-favoriten", JSON.stringify(["nachricht", "gruppen"])));
+  await lehrkraft.setViewportSize({ width: 1366, height: 350 });
+  await lehrkraft.reload();
+  await lehrkraft.locator('#toolbar [data-tool="nachricht"]').click();
+  await fenster.evaluate((f) => { f.scrollTop = f.scrollHeight; });
+  await lehrkraft.locator('#toolbar [data-tool="gruppen"]').click();
+  await expect(fenster.getByRole("heading", { name: "Gruppen bilden" })).toBeVisible();
+  expect(await fenster.evaluate((f) => f.scrollTop)).toBe(0);
+
+  await fenster.evaluate((f) => { f.scrollTop = f.scrollHeight; });
+  await schliessen.click();
+  await expect(fenster).toBeHidden();
+});
+
 test("Antippen wählt nur aus, erst der Einstellungsknopf öffnet das Fenster", async ({ server, geraet }) => {
   const lehrkraft = await geraet({ viewport: { width: 1366, height: 768 } });
   const code = await tafelAnlegen(lehrkraft, server.adresse);

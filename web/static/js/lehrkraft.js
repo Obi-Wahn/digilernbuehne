@@ -891,7 +891,7 @@ function pickTile(id) {
 const panel = { id: null, anchor: "item" };
 
 function openPanel(id, anchor = isShown(id) ? "item" : "button") {
-  const wasClosed = !panel.id;
+  const wechsel = panel.id !== id;
   panel.id = id;
   panel.anchor = anchor;
   $("toolPanel").hidden = false;
@@ -900,7 +900,7 @@ function openPanel(id, anchor = isShown(id) ? "item" : "button") {
   stage.select(anchor === "item" ? id : null);
   markToolbar();
   placePanel();
-  if (wasClosed) $("toolPanel").scrollTop = 0;
+  if (wechsel) $("toolPanel").scrollTop = 0;
 }
 
 function closePanel({ focus = false } = {}) {
@@ -988,6 +988,8 @@ $("toolPanelInfo").addEventListener("click", () => {
   const desc = $("toolPanelDesc");
   desc.hidden = !desc.hidden;
   $("toolPanelInfo").setAttribute("aria-expanded", String(!desc.hidden));
+  // Die Beschreibung steht ganz oben unter dem Kopf; wer weiter unten tippt, sähe sie sonst nicht.
+  if (!desc.hidden) $("toolPanel").scrollTop = 0;
 });
 $("toolPanelClose").addEventListener("click", () => closePanel({ focus: true }));
 

@@ -590,12 +590,19 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
   width: 24rem; overflow: auto; overscroll-behavior: contain;
   background: var(--card); border-left: 1px solid var(--line);
   box-shadow: -8px 0 24px var(--shadow);
-  padding: .75rem 1rem 1rem;
+  padding: 0 1rem 1rem; --kopf: 2.75rem; scroll-padding-top: calc(var(--kopf) + .5rem);
 }
-.tool-panel > header { display: flex; align-items: flex-start; gap: .5rem; }
+/* Der schlanke Kopf bleibt beim Scrollen oben stehen: So sieht man immer, welches
+   Werkzeug man einstellt, und kann jederzeit schließen. */
+.tool-panel > header {
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: .25rem;
+  min-height: var(--kopf); margin: 0 -1rem; padding: 0 .6rem 0 1rem;
+  background: var(--card); border-bottom: 1px solid var(--line);
+}
+.tool-panel > header .icon-btn { width: 2.25rem; height: 2.25rem; min-height: 0; border-color: transparent; }
+@media (pointer: coarse) { .tool-panel > header .icon-btn { width: 2.6rem; height: 2.6rem; } }
 .tool-panel-head { flex: 1; min-width: 0; }
-.tool-panel-head h2 { margin: .2rem 0 .1rem; }
-.tool-panel-head p { margin: 0; }
+.tool-panel-head h2 { margin: 0; min-width: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .tool-panel-actions { margin: .5rem 0 .75rem; }
 .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; font-size: 1.1rem; flex: none; }
 @media (max-width: 700px) {
@@ -1051,7 +1058,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .gruppen-kind { max-width: 100%; padding: .1rem .35rem; border-color: transparent; background: transparent; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .gruppen-kind.wartet { font-style: italic; opacity: .7; }
 .gruppen-kind[aria-pressed="true"] { border-color: var(--accent); background: var(--card); color: var(--fg); opacity: 1; }
-.gruppen-menue { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: var(--card); border: 1px solid var(--accent); border-radius: 8px; }
+.gruppen-menue { position: sticky; top: calc(var(--kopf, 0rem) + .25rem); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: var(--card); border: 1px solid var(--accent); border-radius: 8px; }
 .gruppen-menue strong { overflow-wrap: anywhere; }
 .gruppen-themen > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .5rem; align-items: center; margin-top: .4rem; }
 .gruppen-themen input { min-width: 0; padding: .3rem .5rem; }
@@ -1791,9 +1798,9 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 /* ---- Einheitlicher Aufbau der Werkzeugfenster ----
    Kopf · Schalter „Auf der Tafel zeigen“ · Inhalt · Bedienen · Darstellung ·
    Schülergeräte · Fuß (Datenschutz, Löschknöpfe). */
-.tool-panel-ico { width: 2rem; height: 2rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-fg);
-  display: grid; place-items: center; flex: none; margin-top: .15rem; }
-.tool-panel-ico svg { width: 1.3rem; height: 1.3rem; }
+.tool-panel-ico { width: 1.7rem; height: 1.7rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-fg);
+  display: grid; place-items: center; flex: none; }
+.tool-panel-ico svg { width: 1.15rem; height: 1.15rem; }
 .tool-panel-head { display: flex; align-items: center; gap: .6rem; }
 .tool-panel-desc { margin: .35rem 0 0; }
 .auf-tafel { display: flex; align-items: center; gap: .6rem; margin: .6rem 0 .25rem; padding: .45rem .65rem;
