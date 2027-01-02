@@ -14,7 +14,7 @@ func TestMitgelieferteVorlagen(t *testing.T) {
 	hub := room.NewHub(registry(nil))
 	check := func(name string, tm room.Template) {
 		r := hub.Create()
-		hints, err := r.ApplyTemplate(tm)
+		hints, err := r.ApplyTemplate(tm, false)
 		if err != nil || len(hints) > 0 {
 			t.Errorf("%s: %v %v", name, hints, err)
 		}

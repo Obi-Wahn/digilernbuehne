@@ -63,11 +63,43 @@ func (r *Room) StoredBytes() int {
 }
 
 func (r *Room) storedLocked() int {
-	n := len(r.bg.image) + storedIn(r.tools)
+	n := storedIn(r.tools)
 	for _, s := range r.restingLocked() {
-		n += s.stored()
+		n += storedIn(s.tools)
+	}
+	// Phasen können sich ein Hintergrundbild teilen, es zählt dann einmal.
+	seen := map[int64]bool{}
+	for _, b := range r.backgroundsLocked() {
+		if b.image != nil && !seen[b.version] {
+			seen[b.version] = true
+			n += len(b.image)
+		}
 	}
 	return n
+}
+
+// backgroundsLocked liefert den gezeigten Hintergrund und die aller Phasen,
+// auch der noch nie geöffneten.
+func (r *Room) backgroundsLocked() []*background {
+	out := []*background{&r.bg}
+	for _, s := range r.restingLocked() {
+		out = append(out, &s.bg)
+	}
+	flows := []*flow{r.flow, r.deleted}
+	if r.former != nil {
+		flows = append(flows, r.former.flow)
+	}
+	for _, f := range flows {
+		if f == nil {
+			continue
+		}
+		for _, p := range f.phases {
+			if p.bg != nil {
+				out = append(out, p.bg)
+			}
+		}
+	}
+	return out
 }
 
 func storedIn(instances map[string]tools.Instance) int {
@@ -150,7 +182,11 @@ func (h *Hub) SetBackgroundImage(r *Room, data []byte) error {
 	h.upMu.Lock()
 	defer h.upMu.Unlock()
 	r.mu.Lock()
-	old := len(r.bg.image)
+	// Nutzt eine andere Phase das bisherige Bild auch, wird kein Platz frei.
+	old, bg := r.storedLocked(), r.bg
+	r.bg.clearImage()
+	old -= r.storedLocked()
+	r.bg = bg
 	r.mu.Unlock()
 	if err := h.checkStorageLocked(r, len(data), old); err != nil {
 		return err

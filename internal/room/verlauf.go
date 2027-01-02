@@ -130,13 +130,14 @@ type stand struct {
 	bg          background
 }
 
-func (s *stand) stored() int { return storedIn(s.tools) + len(s.bg.image) }
-
 type phase struct {
 	id   int64
 	name string
 	// tmpl ist der Aufbau, solange die Phase noch nie offen war.
 	tmpl *Template
+	// bg ist der Hintergrund samt eigenem Bild, den die Phase beim ersten
+	// Öffnen bekommt. nil = der aus tmpl.
+	bg *background
 	// stand ist der ruhende Stand. Er ist nil, solange die Phase noch nie
 	// offen war und während sie gezeigt wird.
 	stand *stand
@@ -263,15 +264,17 @@ func (r *Room) showPhaseLocked() (hints []string) {
 	p := r.flow.phases[r.flow.cur]
 	s := p.stand
 	if s == nil {
-		s, hints = r.newStandLocked(*p.tmpl)
+		s, hints = r.newStandLocked(*p.tmpl, p.bg)
 	}
-	p.stand, p.tmpl = nil, nil
+	p.stand, p.tmpl, p.bg = nil, nil, nil
 	r.activateLocked(s)
 	return hints
 }
 
 // StartFlow ersetzt die Tafel durch den Verlauf f und zeigt die erste Phase.
-func (r *Room) StartFlow(name string, f Flow) (hints []string, err error) {
+// Mit keepLook bekommen alle Phasen das Aussehen der jetzigen Tafel, sonst
+// behält jede ihr gespeichertes.
+func (r *Room) StartFlow(name string, f Flow, keepLook bool) (hints []string, err error) {
 	if err := f.Check(); err != nil {
 		return nil, err
 	}
@@ -282,8 +285,13 @@ func (r *Room) StartFlow(name string, f Flow) (hints []string, err error) {
 	}
 	r.touchLocked()
 	nf := &flow{name: name}
-	for i := range f.Phases {
-		nf.phases = append(nf.phases, &phase{id: r.nextID(), name: f.Phases[i].Name, tmpl: &f.Phases[i].Template})
+	for _, fp := range f.Phases {
+		p := &phase{id: r.nextID(), name: fp.Name}
+		if keepLook {
+			fp.Template, p.bg = r.withLookLocked(fp.Template)
+		}
+		p.tmpl = &fp.Template
+		nf.phases = append(nf.phases, p)
 	}
 	r.rememberLocked()
 	r.flow = nf
@@ -294,7 +302,8 @@ func (r *Room) StartFlow(name string, f Flow) (hints []string, err error) {
 
 // AddPhase hängt die Vorlage t als Phase an den Verlauf der Tafel an. Ohne
 // Verlauf beginnt einer: Die jetzige Tafel ist dann die erste Phase, oder die
-// Vorlage selbst, wenn auf der Tafel noch nichts liegt.
+// Vorlage selbst, wenn auf der Tafel noch nichts liegt. Die Phase bekommt das
+// Aussehen der gezeigten Tafel.
 func (r *Room) AddPhase(name string, t Template) (hints []string, err error) {
 	if err := t.Check(); err != nil {
 		return nil, err
@@ -317,7 +326,8 @@ func (r *Room) addPhaseLocked(name string, t Template) (hints []string, err erro
 	if err != nil {
 		return nil, err
 	}
-	p := &phase{id: r.nextID(), name: name, tmpl: &t}
+	t, bg := r.withLookLocked(t)
+	p := &phase{id: r.nextID(), name: name, tmpl: &t, bg: bg}
 	if r.flow == nil && len(r.shown) == 0 && len(r.forStudents) == 0 {
 		r.rememberLocked()
 		r.flow = &flow{phases: []*phase{p}}
@@ -388,7 +398,7 @@ func (r *Room) handleFlowLocked(a tools.Actor, m Message) (hints []string, done 
 		if p.Name, err = cleanPhaseName(p.Name); err != nil {
 			return nil, true, err
 		}
-		t := Template{Version: TemplateVersion, Grid: r.layout.grid, Colors: maps.Clone(r.layout.colors), Background: r.bg.template()}
+		t := Template{Version: TemplateVersion, Grid: r.layout.grid}
 		if r.flow == nil {
 			// Auch eine leere Tafel ist hier die erste Phase.
 			r.flow = &flow{phases: []*phase{{id: r.nextID(), name: "Phase 1"}}}
@@ -581,7 +591,7 @@ func (r *Room) PreviewPhase(id int64) (*PhasePreview, error) {
 	case i == r.flow.cur:
 		s = &stand{id: r.standID, tools: r.tools, shown: r.shown, layout: r.layout, bg: r.bg}
 	case s == nil:
-		s, _ = r.newStandLocked(*p.tmpl)
+		s, _ = r.newStandLocked(*p.tmpl, p.bg)
 	}
 	l := s.layout
 	l.aspect, l.screen = r.layout.aspect, r.layout.screen

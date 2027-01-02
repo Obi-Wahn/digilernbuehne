@@ -152,9 +152,9 @@ func (r *Room) BackgroundImage(version int64) (data []byte, mime string, ok bool
 		return r.bg.image, r.bg.mime, true
 	}
 	if version != 0 {
-		for _, s := range r.restingLocked() {
-			if s.bg.image != nil && s.bg.version == version {
-				return s.bg.image, s.bg.mime, true
+		for _, b := range r.backgroundsLocked() {
+			if b.image != nil && b.version == version {
+				return b.image, b.mime, true
 			}
 		}
 	}

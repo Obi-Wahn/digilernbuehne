@@ -335,7 +335,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		out["hinweise"] = demoHints
 	}
 	if sh != nil {
-		hints, loadErr, err := s.apply(t, sh, id, rm)
+		hints, loadErr, err := s.apply(t, sh, id, rm, true)
 		if loadErr != nil {
 			s.hub.End(rm.Code)
 			sh.fail(w, loadErr)

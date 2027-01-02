@@ -295,8 +295,10 @@ func (s *Server) target(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Req
 	return id, rm, ok
 }
 
-// apply lädt den Eintrag id in die Tafel rm.
-func (s *Server) apply(u Teacher, sh *shelf, id int64, rm *room.Room) (hints []string, loadErr, roomErr error) {
+// apply lädt den Eintrag id in die Tafel rm. Auf einer neuen Tafel (fresh) gilt
+// das gespeicherte Aussehen. Eine laufende behält ihres; nur ein eigener
+// Verlauf bringt auch dort das Aussehen seiner Phasen mit.
+func (s *Server) apply(u Teacher, sh *shelf, id int64, rm *room.Room, fresh bool) (hints []string, loadErr, roomErr error) {
 	if sh == flows {
 		var f room.Flow
 		name, err := sh.load(s.auth.st, u.ID, id, &f)
@@ -306,14 +308,14 @@ func (s *Server) apply(u Teacher, sh *shelf, id int64, rm *room.Room) (hints []s
 		if id < 0 {
 			name = "" // gespeichert wird ein mitgelieferter unter eigenem Namen
 		}
-		hints, err = rm.StartFlow(name, f)
+		hints, err = rm.StartFlow(name, f, !fresh && id < 0)
 		return hints, nil, err
 	}
 	var t room.Template
 	if _, err := sh.load(s.auth.st, u.ID, id, &t); err != nil {
 		return nil, err, nil
 	}
-	hints, err := rm.ApplyTemplate(t)
+	hints, err := rm.ApplyTemplate(t, !fresh)
 	return hints, nil, err
 }
 
@@ -335,7 +337,7 @@ func (s *Server) handleApplyEntry(t Teacher, sh *shelf, w http.ResponseWriter, r
 	if !ok {
 		return
 	}
-	hints, loadErr, err := s.apply(t, sh, id, rm)
+	hints, loadErr, err := s.apply(t, sh, id, rm, false)
 	if loadErr != nil {
 		sh.fail(w, loadErr)
 		return
