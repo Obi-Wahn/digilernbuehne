@@ -19,7 +19,23 @@ import { h, serverNow } from "/js/client.js";
 import { symbol } from "/js/symbole.js";
 import { groupColor } from "/tools/gruppen.js";
 
-const MAX = 300;
+export const MAX = 300;
+
+/** Schickt eine Mitteilung an alle oder (to) an ein Kind; leerer Text zählt nicht. */
+export function schreibe(tools, text, to = "") {
+  const value = text.trim();
+  if (!value) return false;
+  tools.action("nachricht", "send", { text: value, to });
+  // Ohne Freigabe sähen die Schüler die Mitteilung nicht.
+  tools.release("nachricht");
+  return true;
+}
+
+/** Zieht einen Namen; ohne Freigabe erführe das gezogene Kind nichts davon. */
+export function zieheNamen(tools) {
+  tools.action("zufall", "pick");
+  tools.release("zufall");
+}
 
 /** „gerade eben“, „zuletzt vor 3 min“ */
 function zuletzt(sinceMs, nowMs) {
@@ -99,12 +115,7 @@ export function klasse(el, tools) {
   });
 
   // Zufall und Gruppen
-  const pick = h("button", { type: "button", class: "small" }, "Namen ziehen");
-  pick.addEventListener("click", () => {
-    tools.action("zufall", "pick");
-    // Sonst erfährt das gezogene Kind nichts davon.
-    tools.release("zufall");
-  });
+  const pick = h("button", { type: "button", class: "small", onclick: () => zieheNamen(tools) }, "Namen ziehen");
   const dran = h("span", { class: "klasse-dran-info small-text" });
   const groupsBtn = h("button", { type: "button", class: "small ghost", onclick: () => tools.openTool("gruppen") }, "Gruppen …");
   const groupsInfo = h("span", { class: "small-text muted" });
@@ -155,14 +166,7 @@ export function klasse(el, tools) {
   const note = h("p", { class: "students-note" }, "Namen sind frei gewählt und werden nicht gespeichert. Mitteilungen an einzelne sieht nur dieser Schüler.");
   el.replaceChildren(title, chips, meldHint, allForm, allLast, werkzeuge, orteZeile, rufForm, rufStand, empty, list, note);
 
-  function send(text, to) {
-    const value = text.trim();
-    if (!value) return false;
-    tools.action("nachricht", "send", { text: value, to });
-    // Ohne Freigabe sähen die Schüler die Mitteilung nicht.
-    tools.release("nachricht");
-    return true;
-  }
+  const send = (text, to) => schreibe(tools, text, to);
 
   const rows = new Map(); // clientId -> {li, name, badges, mail, mailText, form, input}
   let offen = null; // clientId, an den gerade geschrieben wird

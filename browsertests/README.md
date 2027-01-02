@@ -9,8 +9,10 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
 | `tests/gruppen.spec.js` | Schüler wählen ihre Gruppe selbst: volle Gruppe, wechseln, Höchstzahl durch die Lehrkraft überschreiten, sperren und wieder öffnen, Themen, Auflösen und Rückgängig |
 | `tests/hintergrund.spec.js` | mitgelieferte Motive wählen, Tafel zeigt sie, Werkzeuge liegen davor |
+| `tests/klasse-unten.spec.js` | Bereich „Klasse“ unter der Bühne: nur bei genug Platz, zuerst ohne Namen, Hilfe erledigen, Mitteilung, Namen ziehen, Tipp zum Vollbild |
 | `tests/konten.spec.js` | Lehrer-Konten einrichten, Start-PIN, eigene Tafeln, Vorlagen freigeben, PIN ändern und zurücksetzen, Konto löschen |
 | `tests/leeren.spec.js` | Tafel leeren und zurücknehmen, Inhalte bleiben |
+| `tests/leiste.spec.js` | Werkzeugleiste und Favoriten, „Alle Werkzeuge“ mit „Einstellen“, Antippen wählt nur aus, Kachel-Menü, Phasen blättern, Einstellungsfenster rechts |
 | `tests/orte.spec.js` | Ort angeben (einzeln und als Gruppe), Anzahlen auf der Tafel, Liste nach Orten, Rückruf, Netzausfall ohne Verlust, Verlassen |
 | `tests/platz.spec.js` | volle Tafel: Kacheln rücken für ein neues Werkzeug zusammen (Klick und Hineinziehen) und danach zurück; Doppelklick legt jedes Werkzeug auf die Tafel |
 | `tests/serverstatus.spec.js` | Fenster „Serverstatus“: Zahlen, Aktualisierung, Warnungen |
@@ -18,6 +20,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
 | `tests/verbindung.spec.js` | Netzausfall bei Schülern, Tafel und Lehrkraft |
 | `tests/verlauf.spec.js` | Unterrichtsverlauf: Phasen wechseln, Stand behalten, Vorschau, speichern, löschen und zurücknehmen; Vorlage laden und zurückholen |
+| `tests/whiteboard.spec.js` | Große Ansicht: hohe, beschriftete Leiste nur bei freiem Platz, Wechsel nie mitten im Strich |
 | `tests/zentrale.spec.js` | Anmeldung über die Schulapp-Zentrale: Lehrkraft ohne PIN, Kind direkt in der Tafel seiner Klasse, Gast mit Raumcode, Alle abmelden; Kind bekommt auf einem anderen Gerät Ort und Meldung zurück; Klassenliste zeigt, wer noch nicht angemeldet ist; Liste vorab: Sitzplan und Gruppen vorbereiten, Hinweis „nicht in Klasse“; ungültiger Schlüssel |
 
 Jeder Test schlägt außerdem fehl, wenn auf einer Seite ein JavaScript-Fehler auftritt oder eine Seite etwas aus dem Internet laden will.

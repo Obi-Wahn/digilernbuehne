@@ -1022,10 +1022,12 @@ function teacherView(el, ctx) {
   surface.mine.add(dot.id);
 
   // --- Werkzeugleiste ---
-  const toolBtn = (id, label) =>
-    h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => (arm(null), setPref("tool", id)) }, icon(ICONS[id]));
-  const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker"), toolBtn("radierer", "Radierer (löscht ganze Striche)"),
-    toolBtn("auswahl", "Markieren und verschieben: umkreisen oder antippen, dann ziehen")];
+  // Kurzer Name unter dem Symbol, zu sehen in der hohen Leiste der großen Ansicht.
+  const nameText = (text) => h("span", { class: "wb-name" }, text);
+  const toolBtn = (id, label, name = label) =>
+    h("button", { type: "button", class: "wb-knopf", "data-wb-tool": id, title: label, "aria-label": label, onclick: () => (arm(null), setPref("tool", id)) }, icon(ICONS[id]), nameText(name));
+  const tools = [toolBtn("stift", "Stift"), toolBtn("marker", "Textmarker", "Marker"), toolBtn("radierer", "Radierer (löscht ganze Striche)", "Radierer"),
+    toolBtn("auswahl", "Markieren und verschieben: umkreisen oder antippen, dann ziehen", "Markieren")];
   // Laserpointer: Ein Tipp nimmt ihn mit der letzten Art zur Hand und zeigt
   // darunter die Auswahl Punkt oder Leuchtstrich. Losgelegt werden kann sofort.
   const laserIcons = { punkt: icon(ICONS.laserPunkt), strich: icon(ICONS.laserStrich) };
@@ -1078,7 +1080,7 @@ function teacherView(el, ctx) {
   const strokeSize = (marker) => Math.round(sizeAt(prefs.step) * (marker ? MARKER_FACTOR : 1));
   // Formen-Menü: hängt am Knopf „Formen“ und liegt über der Fläche.
   const shapeBtn = h("button", { type: "button", class: "wb-knopf wb-formen-knopf", title: "Formen einfügen", "aria-label": "Formen einfügen",
-    "aria-haspopup": "true", "aria-expanded": "false", onclick: () => setShapeMenu(shapeMenu.hidden) }, icon(ICONS.formen));
+    "aria-haspopup": "true", "aria-expanded": "false", onclick: () => setShapeMenu(shapeMenu.hidden) }, icon(ICONS.formen), nameText("Formen"));
   const shapeItems = VORLAGEN.map((t) => shapeItem(t));
   const cellInput = (key, label) =>
     h("input", { type: "number", min: "1", max: String(MAX_CELLS), inputmode: "numeric", value: String(prefs[key]), "aria-label": label,
@@ -1096,17 +1098,17 @@ function teacherView(el, ctx) {
   );
   // Farbtupfer in den Farben der Tafel-Kacheln (Weiß statt Schwarz auf dunkler Tafel).
   const colorGroup = h("div", { class: "wb-gruppe wb-farben wb-tafelfarben" }, ...colorBtns);
-  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => act("undo") }, icon(ICONS.undo));
-  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => act("redo") }, icon(ICONS.redo));
+  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => act("undo") }, icon(ICONS.undo), nameText("Rückgängig"));
+  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => act("redo") }, icon(ICONS.redo), nameText("Wiederholen"));
   const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Große Ansicht: Whiteboard nur auf diesem Gerät groß", "aria-label": "Große Ansicht", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Große Ansicht"));
   // Kachel über die ganze Tafel und zurück (wie Doppelklick auf der Bühne).
   const fillBtn = h("button", { type: "button", class: "small wb-fuellen", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, "Tafel füllen");
   fillBtn.hidden = true;
   const menuBtn = h("button", { type: "button", class: "wb-knopf wb-menue-knopf", title: "Einstellungen", "aria-label": "Einstellungen",
-    "aria-haspopup": "true", "aria-expanded": "false", onclick: (e) => (e.stopPropagation(), setMenu(menu.hidden)) }, icon(ICONS.einstellungen));
+    "aria-haspopup": "true", "aria-expanded": "false", onclick: (e) => (e.stopPropagation(), setMenu(menu.hidden)) }, icon(ICONS.einstellungen), nameText("Einstellungen"));
   // Blättern, nur sichtbar bei mehreren Seiten.
-  const prevBtn = h("button", { type: "button", class: "wb-knopf", title: "Vorige Seite", "aria-label": "Vorige Seite", onclick: () => turn(-1) }, icon(ICONS.zurueck));
-  const nextBtn = h("button", { type: "button", class: "wb-knopf", title: "Nächste Seite", "aria-label": "Nächste Seite", onclick: () => turn(1) }, icon(ICONS.weiter));
+  const prevBtn = h("button", { type: "button", class: "wb-knopf", title: "Vorige Seite", "aria-label": "Vorige Seite", onclick: () => turn(-1) }, icon(ICONS.zurueck), nameText("Zurück"));
+  const nextBtn = h("button", { type: "button", class: "wb-knopf", title: "Nächste Seite", "aria-label": "Nächste Seite", onclick: () => turn(1) }, icon(ICONS.weiter), nameText("Weiter"));
   const pageNr = h("span", { class: "wb-seitenzahl", "aria-live": "polite" });
   const pageNav = h("div", { class: "wb-gruppe wb-seiten", hidden: true }, prevBtn, pageNr, nextBtn);
   // Schnellknöpfe, nur in der großen Ansicht: was man mitten im Schreiben
@@ -1126,17 +1128,18 @@ function teacherView(el, ctx) {
     fileInput.click();
   });
   const quickStudents = quickBtn("schueler", "Bei Schülern groß", "Schüler groß", "Bei allen Schülern groß zeigen", () => ctx.action("big", { on: !view?.big }));
-  const quick = h("div", { class: "wb-gruppe wb-schnell" }, quickImport, quickFill, quickStudents);
+  const quick = h("div", { class: "wb-gruppe wb-schnell wb-schnell-rechts" }, quickImport, quickFill, quickStudents);
   // Steht neben „Rückgängig“, weil ein Tipp darauf alles zurückholt.
   const quickClear = quickBtn("loeschen", "Alles löschen", "Alles löschen", "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", () => act("clear"));
   quickClear.classList.add("danger", "wb-schnell-loeschen");
+  // Die Reihenfolge ist in der hohen Leiste dieselbe, damit nichts umherwandert.
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
     h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu, laserMenu),
-    colorGroup,
-    sizeGroup,
     h("div", { class: "wb-gruppe" }, undo, redo, quickClear),
     h("div", { class: "wb-gruppe" }, pageNav, quickPages),
-    h("div", { class: "wb-gruppe wb-rechts" }, quick, menuBtn, bigBtn),
+    colorGroup,
+    sizeGroup,
+    h("div", { class: "wb-gruppe wb-aussen" }, quick, h("div", { class: "wb-gruppe wb-rechts" }, menuBtn, bigBtn)),
   );
 
   // --- Einstellungen im Menü (⚙) ---
@@ -1391,11 +1394,30 @@ function teacherView(el, ctx) {
   let big = false;
   const overlay = h("div", { class: "wb-vollbild", role: "dialog", "aria-label": "Whiteboard, große Ansicht" });
   const doneBtn = h("button", { type: "button", class: "wb-knopf primary wb-fertig", title: "Fertig", "aria-label": "Fertig", onclick: () => setBig(false) }, icon(ICONS.fertig), h("span", { class: "wb-fertig-text" }, "Fertig"));
+  const widthBig = () =>
+    Math.min(window.innerWidth - 16, (window.innerHeight - bar.getBoundingClientRect().height - 32) * aspect);
+  /**
+   * Hohe Leiste: zwei Zeilen, große Knöpfe, alle beschriftet. Nur, wenn die
+   * Fläche dadurch nicht kleiner wird, also sonst unten Platz leer bliebe.
+   * Nie mitten im Strich, sonst rutscht die Fläche unter dem Stift weg.
+   */
+  let barWaits = false;
+  function chooseBar() {
+    barWaits = !!current;
+    if (barWaits) return;
+    overlay.classList.remove("wb-hoch");
+    const w = widthBig();
+    overlay.classList.add("wb-hoch");
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const rows2 = bar.getBoundingClientRect().height < 10.5 * rem;
+    overlay.classList.toggle("wb-hoch", rows2 && widthBig() >= w - 1);
+  }
+  for (const type of ["pointerup", "pointercancel"]) {
+    box.addEventListener(type, () => barWaits && requestAnimationFrame(() => big && layoutBig()));
+  }
   function layoutBig() {
-    const barH = bar.getBoundingClientRect().height + 16;
-    const aw = window.innerWidth - 16;
-    const ah = window.innerHeight - barH - 16;
-    const w = Math.min(aw, ah * aspect);
+    chooseBar();
+    const w = widthBig();
     box.style.width = `${Math.floor(w)}px`;
     box.style.height = `${Math.floor(w / aspect)}px`;
   }

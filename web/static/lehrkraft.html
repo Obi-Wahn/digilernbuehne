@@ -154,10 +154,11 @@
         <section id="stageHelp" class="help-panel" aria-labelledby="stageHelpTitle" hidden>
           <h2 id="stageHelpTitle">So geht die Bühne</h2>
           <p>Links stehen deine Favoriten und alles, was auf der Tafel liegt. Die übrigen Werkzeuge findest du unter „Alle Werkzeuge“; der Stern legt fest, was in der Leiste bleibt.</p>
-          <p>Doppelklick auf ein Werkzeug legt es auf die Tafel, oder du ziehst es auf die Bühne. Ist kein Platz frei, rücken die anderen zusammen.</p>
-          <p>Auf der Bühne: Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
-            Doppelklick schaltet auf ganze Bühne. Beim Zeigen oder Antippen erscheint eine kleine Leiste: von der Tafel nehmen, Einstellungen und ⋮ für mehr, zum Beispiel „Festhalten“ gegen versehentliches Verschieben.</p>
+          <p>Ein Klick auf ein Werkzeug legt es auf die Tafel, oder du ziehst es auf die Bühne. Ist kein Platz frei, rücken die anderen zusammen. Werkzeuge mit dem kleinen Regler-Zeichen brauchen nicht immer eine Kachel: Ein Klick öffnet ihre Einstellungen, ein Doppelklick legt sie auf die Tafel. Mit „Einstellen“ unter „Alle Werkzeuge“ bereitest du ein Werkzeug vor, bevor die Klasse es sieht.</p>
+          <p>Auf der Bühne: Antippen wählt eine Kachel aus, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
+            Doppelklick schaltet auf ganze Bühne. Beim Zeigen oder Antippen erscheint eine kleine Leiste: von der Tafel nehmen, Einstellungen öffnen und ⋮ für mehr, zum Beispiel „Festhalten“ gegen versehentliches Verschieben.</p>
           <p>Tastatur: Leertaste für Einstellungen, Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne, F hält fest, Entf nimmt von der Tafel.</p>
+          <p>Bleibt unter der Bühne genug Platz, steht dort „Klasse“ im Überblick. Namen erscheinen dort erst nach „Namen zeigen“.</p>
           <p>Im Werkzeugfenster: Inhalt und Bedienen sind offen, Darstellung und Schülergeräte klappst du bei Bedarf auf.
             Das Fenster merkt sich, was offen war. Seltenes zur ganzen Tafel steht rechts oben im „Menü“.</p>
         </section>
@@ -186,6 +187,7 @@
             <button id="allToolsBtn" class="tool-btn alle-btn" type="button" aria-expanded="false" aria-controls="allTools"><span class="alle-punkte" aria-hidden="true"></span><span>Alle Werkzeuge</span></button>
             <button id="leisteBtn" class="ghost leiste-btn" type="button" aria-expanded="true" aria-controls="toolbar"></button>
           </div>
+          <div class="stage-spalte">
           <div id="stage" class="stage">
             <div id="stageContent" class="stage-content page-board"></div>
             <div id="stageGrid" class="stage-grid" hidden></div>
@@ -193,6 +195,8 @@
             <p id="stagePreview" class="stage-vorschau" role="status" hidden></p>
             <div id="dropGhost" class="drop-ghost" hidden></div>
             <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug von links auf die Bühne oder tippe es an.</p>
+          </div>
+          <section id="klasseUnten" class="klasse-unten" aria-label="Klasse im Überblick" hidden></section>
           </div>
           </div>
         </section>
@@ -215,14 +219,14 @@
       <button id="toolPanelClose" class="ghost icon-btn" type="button" aria-label="Einstellungen schließen" title="Schließen (Esc)">✕</button>
     </header>
     <p id="toolPanelDesc" class="muted small-text tool-panel-desc" hidden></p>
-    <label class="auf-tafel"><input id="toolPanelOn" type="checkbox" role="switch"><span class="schalter" aria-hidden="true"></span> Auf der Tafel</label>
+    <label class="auf-tafel"><input id="toolPanelOn" type="checkbox" role="switch"><span class="schalter" aria-hidden="true"></span> Auf der Tafel zeigen</label>
     <!-- Wandern beim Öffnen in die Abschnitte „Darstellung“ bzw. „Schülergeräte“ des Werkzeugs. -->
     <div id="toolPanelColorsRow" class="kachelfarbe-row">
       <span class="small-text">Kachelfarbe</span>
       <div id="toolPanelColors" class="swatches" role="group" aria-label="Farbe der Kachel"></div>
     </div>
     <label id="toolPanelStudentsRow" class="inline" hidden>
-      <input id="toolPanelStudents" type="checkbox"> Auf Schülergeräten, auch ohne Tafel
+      <input id="toolPanelStudents" type="checkbox"> Auf Schülergeräten zeigen, auch ohne Tafel
     </label>
     <div id="toolPanelBody" class="tool-panel-body"></div>
   </section>

@@ -17,7 +17,7 @@ export class StageEditor {
   /**
    * @param {object} els  stage, content, grid, items, empty, gridOn, gridSize, arrange, clear
    * @param {() => object|null} getConn  aktuelle Verbindung
-   * @param {object} hooks  onSelect(id, stelle) bei Klick (stelle = {x, y} im Browserfenster) bzw. Leertaste, onClear() nach dem Leeren,
+   * @param {object} hooks  onPick(id) beim Antippen (nur auswählen), onSettings(id) beim Knopf „Einstellungen“ bzw. mit der Leertaste, onClear() nach dem Leeren,
    *   onMenu(id, knopf) bei ⋮, istFest(id) ob die Kachel festgehalten ist, onFest(id) hält fest oder löst
    */
   constructor(els, getConn, hooks = {}) {
@@ -147,7 +147,7 @@ export class StageEditor {
     stage.style.maxWidth = `${Math.floor(free * this.layout.aspect)}px`;
   }
 
-  /** Markiert das Werkzeug, dessen Einstellungen offen sind. */
+  /** Markiert das ausgewählte Werkzeug; seine kleine Leiste bleibt zu sehen. */
   select(id) {
     this.selected = id;
     for (const el of this.els.items.children) el.classList.toggle("selected", el.dataset.tool === id);
@@ -177,6 +177,7 @@ export class StageEditor {
   }
 
   renderItems() {
+    if (!this.shown.includes(this.selected)) this.selected = null;
     const { items } = this.els;
     const existing = new Map(Array.from(items.children, (el) => [el.dataset.tool, el]));
     for (const [id, el] of existing) {
@@ -195,7 +196,7 @@ export class StageEditor {
       const fest = !!this.hooks.istFest?.(id);
       el.classList.toggle("fest", fest);
       el.querySelector(".stage-label").replaceChildren(...(fest ? [symbol("schloss")] : []), name);
-      el.setAttribute("aria-label", `${name}: Einstellungen und Position`);
+      el.setAttribute("aria-label", `${name}: auswählen und verschieben, Leertaste öffnet die Einstellungen`);
       el.querySelector(".stage-remove").setAttribute("aria-label", `${name} von der Tafel nehmen`);
       el.querySelector(".stage-einst").setAttribute("aria-label", `${name}: Einstellungen`);
       el.querySelector(".stage-mehr").setAttribute("aria-label", `${name}: mehr`);
@@ -226,7 +227,7 @@ export class StageEditor {
     };
     const leiste = h("div", { class: "stage-leiste" },
       knopf("stage-remove", "weg", "Von der Tafel nehmen", () => this.send("hide", { tool: id })),
-      knopf("stage-einst", "regler", "Einstellungen", () => this.hooks.onSelect?.(id)),
+      knopf("stage-einst", "regler", "Einstellungen", () => this.hooks.onSettings?.(id)),
       knopf("stage-mehr", "mehr", "Mehr", (b) => this.hooks.onMenu?.(id, b)),
     );
     const el = h("div", { class: "stage-item", "data-tool": id, tabindex: "0", role: "button" }, h("span", { class: "stage-label" }), leiste, handle);
@@ -282,7 +283,7 @@ export class StageEditor {
       }
       else {
         if (this.shown.at(-1) !== id) this.send("front", { tool: id });
-        this.hooks.onSelect?.(id, { x: d.px, y: d.py });
+        this.hooks.onPick?.(id);
       }
     };
     el.addEventListener("pointermove", move);
@@ -346,7 +347,7 @@ export class StageEditor {
     if (e.target !== e.currentTarget) return;
     if (e.key === " ") {
       e.preventDefault();
-      this.hooks.onSelect?.(id);
+      this.hooks.onSettings?.(id);
       return;
     }
     if (e.key === "Enter") {

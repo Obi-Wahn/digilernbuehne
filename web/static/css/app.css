@@ -414,6 +414,27 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .klasse-fehlt { padding: .35rem .25rem; color: var(--muted); line-height: 1.5; border-bottom: 1px solid var(--line); }
 .klasse-werkzeuge { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding-top: .35rem; border-top: 1px solid var(--line); }
 .klasse-dran-info { font-weight: 600; }
+/* Bereich unter der Bühne (klasse-unten.js): so breit wie sie, nie höher als der freie Platz. */
+.klasse-unten { display: grid; grid-template-columns: 1.3fr 1.1fr 1.5fr .9fr; border: 1px solid var(--line); border-radius: 10px; padding: .55rem 0; }
+.klasse-unten[hidden] { display: none; }
+.klasse-unten.schmal { grid-template-columns: 1fr 1fr; row-gap: .5rem; }
+.ku-spalte { display: grid; gap: .35rem; align-content: start; justify-items: start; min-width: 0; padding: 0 .9rem; max-height: var(--ku-hoch); overflow-y: auto; }
+.ku-spalte + .ku-spalte { border-left: 1px solid var(--line); }
+.klasse-unten.schmal .ku-spalte:nth-child(3) { border-left: 0; }
+.ku-kopf { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 1.9rem; }
+.ku-kopf h3 { margin: 0; font-size: .92rem; }
+.ku-kopf .small { min-height: 1.9rem; padding: .1rem .5rem; font-size: .8rem; white-space: nowrap; }
+.ku-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.ku-liste { list-style: none; margin: 0; padding: 0; width: 100%; }
+.ku-liste[hidden] { display: none; }
+.ku-liste li { display: flex; align-items: center; gap: .5rem; padding: .15rem 0; }
+.ku-liste .ku-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.ku-liste .small { min-height: 1.9rem; padding: .1rem .5rem; }
+.ku-namen { margin: 0; overflow-wrap: anywhere; }
+.ku-schreiben { display: flex; gap: .4rem; align-items: flex-end; width: 100%; }
+.ku-schreiben textarea { flex: 1; min-width: 0; resize: none; }
+.ku-tipp { grid-column: 1 / -1; display: flex; align-items: center; gap: .6rem; margin: .45rem .9rem 0; padding: .1rem .5rem; border-radius: 6px; background: var(--note-bg); color: var(--note-fg); }
+.ku-tipp[hidden] { display: none; }
 .klasse-liste { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; border-top: 1px solid var(--line); }
 .klasse-zeile { padding: .3rem .25rem; border-bottom: 1px solid var(--line); }
 .klasse-zeile.hilfe { background: var(--help-soft); }
@@ -493,9 +514,9 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .stage-leiste button:hover, .stage-leiste button:focus-visible { background: var(--accent-soft); color: var(--accent-soft-fg); }
 .stage-leiste .stage-remove:hover { background: var(--help-soft); color: var(--help); }
 .stage-leiste .symbol { width: 1.15rem; height: 1.15rem; }
-/* Schmale Kacheln: Einstellungen öffnen sich auch beim Antippen. */
-@container (max-width: 115px) { .stage-leiste .stage-einst { display: none; } }
-@container (max-width: 80px) { .stage-leiste .stage-remove { display: none; } }
+/* Schmale Kacheln: Was hier fehlt, steht im Menü ⋮. */
+@container (max-width: 115px) { .stage-leiste .stage-remove { display: none; } }
+@container (max-width: 80px) { .stage-leiste .stage-einst { display: none; } }
 /* Festgehalten: nicht verschieben, nicht in der Größe ändern. */
 .stage-item.fest { cursor: pointer; }
 .stage-item.fest > .stage-resize { display: none; }
@@ -507,7 +528,7 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 
 /* Werkzeugleiste am linken Rand der Bühne: ein Symbol je Werkzeug, zum Antippen oder Draufziehen. */
 .stage-wrap { display: flex; gap: .6rem; align-items: flex-start; }
-.stage-wrap .stage { flex: 1; min-width: 0; }
+.stage-spalte { flex: 1; min-width: 0; display: grid; gap: .6rem; }
 .leiste { flex: none; display: grid; gap: .3rem; justify-items: stretch; }
 /* Nicht breiter als die Werkzeuge darüber, sonst kostet der Text Bühnenbreite. */
 .leiste .alle-btn { width: 0; min-width: 100%; }
@@ -527,10 +548,12 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
 .alle-werkzeuge > p { margin: 0; }
 .alle-werkzeuge h3 { margin: .8rem 0 .35rem; font-size: .88rem; color: var(--muted); }
 .alle-gruppe { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.8rem, 1fr)); gap: .4rem; }
-.alle-zelle { position: relative; display: grid; }
+.alle-zelle { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .25rem; min-width: 0; }
 .alle-zelle .tool-btn { min-height: 4.2rem; padding-top: .7rem; font-size: .74rem; }
 .stern { position: absolute; right: 0; top: 0; width: 32px; height: 32px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); }
 .stern .symbol { width: 1.05rem; height: 1.05rem; }
+.alle-einst { display: flex; align-items: center; justify-content: center; gap: .25rem; min-width: 0; padding: .2rem 0; font-size: .74rem; }
+.alle-einst .symbol { width: 1rem; height: 1rem; flex: none; }
 .stern[aria-pressed="true"] { color: var(--gelb); }
 .stern[aria-pressed="true"] .symbol { fill: currentColor; }
 
@@ -540,6 +563,11 @@ button.klasse-chip:hover .klasse-erledigt { opacity: 1; }
   hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere;
   touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
 }
+.tool-btn { position: relative; }
+.tool-einst { position: absolute; right: .2rem; top: .2rem; display: grid; color: var(--muted); }
+.tool-btn .tool-einst .symbol { width: .95rem; height: .95rem; }
+/* Auf der Tafel wählt ein Klick nur die Kachel aus; in „Alle Werkzeuge“ steht dort der Stern. */
+:is(.tool-btn.on, .alle-zelle) .tool-einst { display: none; }
 .tool-btn.dragging { opacity: .5; cursor: grabbing; }
 body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
 .drop-ghost {
@@ -562,13 +590,19 @@ body.tool-dragging, body.tool-dragging * { cursor: grabbing !important; }
   width: 24rem; overflow: auto; overscroll-behavior: contain;
   background: var(--card); border-left: 1px solid var(--line);
   box-shadow: -8px 0 24px var(--shadow);
-  padding: .75rem 1rem 1rem;
+  padding: 0 1rem 1rem; --kopf: 2.75rem; scroll-padding-top: calc(var(--kopf) + .5rem);
 }
-.tool-panel.durchlass { pointer-events: none; }
-.tool-panel > header { display: flex; align-items: flex-start; gap: .5rem; }
+/* Der schlanke Kopf bleibt beim Scrollen oben stehen: So sieht man immer, welches
+   Werkzeug man einstellt, und kann jederzeit schließen. */
+.tool-panel > header {
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; gap: .25rem;
+  min-height: var(--kopf); margin: 0 -1rem; padding: 0 .6rem 0 1rem;
+  background: var(--card); border-bottom: 1px solid var(--line);
+}
+.tool-panel > header .icon-btn { width: 2.25rem; height: 2.25rem; min-height: 0; border-color: transparent; }
+@media (pointer: coarse) { .tool-panel > header .icon-btn { width: 2.6rem; height: 2.6rem; } }
 .tool-panel-head { flex: 1; min-width: 0; }
-.tool-panel-head h2 { margin: .2rem 0 .1rem; }
-.tool-panel-head p { margin: 0; }
+.tool-panel-head h2 { margin: 0; min-width: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .tool-panel-actions { margin: .5rem 0 .75rem; }
 .icon-btn { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; font-size: 1.1rem; flex: none; }
 @media (max-width: 700px) {
@@ -1024,7 +1058,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .gruppen-kind { max-width: 100%; padding: .1rem .35rem; border-color: transparent; background: transparent; color: inherit; text-align: left; overflow-wrap: anywhere; }
 .gruppen-kind.wartet { font-style: italic; opacity: .7; }
 .gruppen-kind[aria-pressed="true"] { border-color: var(--accent); background: var(--card); color: var(--fg); opacity: 1; }
-.gruppen-menue { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: var(--card); border: 1px solid var(--accent); border-radius: 8px; }
+.gruppen-menue { position: sticky; top: calc(var(--kopf, 0rem) + .25rem); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .5rem .6rem; background: var(--card); border: 1px solid var(--accent); border-radius: 8px; }
 .gruppen-menue strong { overflow-wrap: anywhere; }
 .gruppen-themen > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .5rem; align-items: center; margin-top: .4rem; }
 .gruppen-themen input { min-width: 0; padding: .3rem .5rem; }
@@ -1532,7 +1566,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .schulapps-form { display: grid; gap: .4rem; margin-bottom: .5rem; }
 .schulapps-form p { margin: 0; }
 .schulapps-form .row input { flex: 1; min-width: 0; }
-.schulapps-status { margin: 0; flex: 1; }
+/* Eigene Zeile, sonst quetschen die Knöpfe den Text zusammen. */
+.schulapps-status { margin: 0; flex: 1 0 100%; }
 .schulapps-status.fehler { color: var(--help); }
 .schulapps-verwaltung { list-style: none; margin: .75rem 0 0; padding: 0; display: grid; gap: .3rem; }
 .schulapps-zeile { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 8px; }
@@ -1600,7 +1635,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-vollbild .wb-auswahl-loeschen { background: var(--b-tile); }
 .wb-leiste { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
 .wb-gruppe { display: flex; gap: .25rem; align-items: center; }
-.wb-rechts { margin-left: auto; }
+.wb-aussen { margin-left: auto; }
 .wb-knopf {
   display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
   min-width: 2.5rem; min-height: 2.5rem; padding: .3rem .45rem; border-radius: 10px;
@@ -1680,7 +1715,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-vollbild .wb-laser-knopf .wb-schnell-text { display: inline; }
 .wb-symbol[hidden] { display: none; }
 .wb-vollbild .wb-schnell { display: flex; }
-.wb-vollbild .wb-rechts .wb-schnell { margin-right: .4rem; }
+.wb-vollbild .wb-schnell-rechts { margin-right: .4rem; }
+.wb-name { display: none; }
 .wb-vollbild .wb-beschriftet { display: inline-flex; flex-direction: column; gap: .12rem; padding: .15rem .3rem; }
 .wb-beschriftet .wb-symbol { width: 1.2rem; height: 1.2rem; }
 .wb-schnell-text { font-size: .66rem; line-height: 1.1; font-weight: 500; white-space: nowrap; }
@@ -1703,6 +1739,38 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 @media (max-width: 1240px) {
   .wb-vollbild .wb-farbe { width: 1.75rem; height: 1.75rem; }
   .wb-vollbild .wb-groesse { width: 6.2rem; }
+}
+
+/* Handy: Farben und Regler teilen sich eine Zeile. */
+@media (max-width: 560px) { .wb-vollbild .wb-groesse { width: 5.8rem; } }
+
+/* Hohe Leiste, wenn unter der Fläche sonst Platz leer bliebe: oben Werkzeuge,
+   Rückgängig und Seiten, darunter nah an der Fläche Farben und Stiftgröße. */
+.wb-hoch .wb-leiste { gap: .45rem .9rem; padding: .45rem .6rem; }
+.wb-hoch .wb-leiste::before { content: ""; order: 2; flex-basis: 100%; height: 0; margin-bottom: -.45rem; }
+.wb-hoch .wb-aussen { display: contents; }
+.wb-hoch .wb-rechts { order: 1; margin-left: auto; }
+.wb-hoch .wb-farben { order: 3; }
+.wb-hoch .wb-groesse { order: 4; }
+.wb-hoch .wb-schnell-rechts { order: 5; margin: 0 0 0 auto; }
+.wb-hoch .wb-gruppe { gap: .3rem; }
+.wb-hoch .wb-leiste :is(.wb-knopf, .wb-fertig, .wb-seiten .wb-knopf, .wb-knopf:not(.wb-beschriftet)) {
+  flex-direction: column; gap: .15rem; min-width: 4.5rem; min-height: 3.35rem; padding: .25rem .35rem;
+}
+.wb-hoch .wb-leiste .wb-seiten .wb-knopf { min-width: 3.4rem; }
+.wb-hoch .wb-leiste .wb-symbol { width: 1.5rem; height: 1.5rem; }
+.wb-hoch .wb-name { display: inline; }
+.wb-hoch .wb-leiste :is(.wb-name, .wb-schnell-text, .wb-fertig-text) { font-size: .76rem; line-height: 1.1; font-weight: 500; white-space: nowrap; }
+.wb-hoch .wb-leiste .wb-farben { gap: .5rem; padding: .3rem .5rem; }
+.wb-hoch .wb-leiste .wb-farbe { width: 2.6rem; height: 2.6rem; }
+.wb-hoch .wb-leiste .wb-groesse { width: 14rem; }
+/* Tablet quer: enger, damit auch mit mehreren Seiten zwei Zeilen reichen. */
+@media (max-width: 1320px) {
+  .wb-hoch .wb-leiste { column-gap: .5rem; padding-inline: .4rem; }
+  .wb-hoch .wb-gruppe { gap: .2rem; }
+  .wb-hoch .wb-leiste :is(.wb-knopf, .wb-fertig, .wb-seiten .wb-knopf, .wb-knopf:not(.wb-beschriftet)) { min-width: 3.3rem; padding-inline: .2rem; }
+  .wb-hoch .wb-leiste .wb-seiten .wb-knopf { min-width: 2.9rem; }
+  .wb-hoch .wb-leiste :is(.wb-name, .wb-schnell-text, .wb-fertig-text) { font-size: .72rem; }
 }
 
 /* Schüler: Knopf „Groß“ und Vollbild */
@@ -1728,11 +1796,11 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-vollbild .wb-papier option { color: initial; }
 
 /* ---- Einheitlicher Aufbau der Werkzeugfenster ----
-   Kopf · Schalter „Auf der Tafel“ · Inhalt · Bedienen · Darstellung ·
+   Kopf · Schalter „Auf der Tafel zeigen“ · Inhalt · Bedienen · Darstellung ·
    Schülergeräte · Fuß (Datenschutz, Löschknöpfe). */
-.tool-panel-ico { width: 2rem; height: 2rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-fg);
-  display: grid; place-items: center; flex: none; margin-top: .15rem; }
-.tool-panel-ico svg { width: 1.3rem; height: 1.3rem; }
+.tool-panel-ico { width: 1.7rem; height: 1.7rem; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-fg);
+  display: grid; place-items: center; flex: none; }
+.tool-panel-ico svg { width: 1.15rem; height: 1.15rem; }
 .tool-panel-head { display: flex; align-items: center; gap: .6rem; }
 .tool-panel-desc { margin: .35rem 0 0; }
 .auf-tafel { display: flex; align-items: center; gap: .6rem; margin: .6rem 0 .25rem; padding: .45rem .65rem;

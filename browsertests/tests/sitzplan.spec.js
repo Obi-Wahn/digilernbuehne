@@ -90,7 +90,8 @@ test("Lehrkraft sieht den Plan vom Pult aus, Tafel und Schülergerät aus Sicht 
   expect(await vorn(gross)).toBe("unten");
   expect(await vorn(fenster.locator(".sp-vorschau"))).toBe("unten");
   await expect(fenster).toContainText("Sicht vom Pult");
-  expect(await gerade()).toEqual(["oben", "oben"]);
+  // Das Schülergerät ist gerade erst beigetreten und zeichnet den Plan vielleicht noch.
+  await expect.poll(gerade).toEqual(["oben", "oben"]);
 
   // Umschalten gilt auch für die Vorschau im Fenster, sonst nirgends.
   await gross.getByRole("button", { name: "Sicht der Klasse" }).click();
