@@ -1,13 +1,12 @@
 {
   "art": "digilernbuehne-vorlage",
-  "name": "Test oder Klassenarbeit",
+  "name": "Prüfung",
   "vorlage": {
     "version": 1,
     "shown": [
       "aufgabe",
       "timer",
-      "uhr",
-      "arbeitsform"
+      "uhr"
     ],
     "grid": {
       "on": true,
@@ -16,27 +15,21 @@
     },
     "rects": {
       "aufgabe": {
-        "x": 0.0,
-        "y": 0.0,
-        "w": 0.5417,
-        "h": 1.0
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 1
       },
       "timer": {
-        "x": 0.5417,
-        "y": 0.0,
-        "w": 0.4583,
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
         "h": 0.5833
       },
       "uhr": {
-        "x": 0.5417,
+        "x": 0.5,
         "y": 0.5833,
-        "w": 0.25,
-        "h": 0.4167
-      },
-      "arbeitsform": {
-        "x": 0.7917,
-        "y": 0.5833,
-        "w": 0.2083,
+        "w": 0.5,
         "h": 0.4167
       }
     },
@@ -47,7 +40,7 @@
     "tools": {
       "aufgabe": {
         "title": "Hinweise",
-        "text": "Name und Datum auf jedes Blatt.\nLies zuerst alle Aufgaben.\nErlaubte Hilfsmittel: …\nBei Fragen leise melden.\nAm Ende alles noch einmal durchsehen.",
+        "text": "Name und Datum auf jedes Blatt.\nLies zuerst alle Aufgaben.\nErlaubte Hilfsmittel: …\nHandy und Smartwatch ausschalten und weglegen.\nBei Fragen leise melden.\nAm Ende alles noch einmal durchsehen.",
         "students": true,
         "size": "l",
         "style": "punkte",
@@ -57,14 +50,20 @@
         "mode": "countdown",
         "seconds": 2700,
         "style": "kreis",
-        "sound": true
+        "sound": false,
+        "extra": [
+          {
+            "on": true,
+            "minutes": 15
+          },
+          {
+            "on": true,
+            "minutes": 30
+          }
+        ]
       },
       "uhr": {
-        "analog": true
-      },
-      "arbeitsform": {
-        "form": "still",
-        "light": "rot"
+        "analog": false
       }
     }
   }

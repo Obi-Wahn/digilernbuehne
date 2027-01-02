@@ -142,3 +142,38 @@ func TestSchuelerzahl(t *testing.T) {
 		t.Fatal("Schülerzahl fehlt")
 	}
 }
+
+func TestNochEinmalAbstimmen(t *testing.T) {
+	in := Tool{}.New()
+	do(t, in, teacher, "start", `{"question":"Dafür?","options":["Ja","Nein"]}`)
+	if in.Handle(teacher, "again", nil) == nil {
+		t.Fatal("ohne Stimmen gibt es nichts zu vergleichen")
+	}
+	do(t, in, student("a"), "vote", `{"option":0}`)
+	do(t, in, student("b"), "vote", `{"option":1}`)
+	in.Leave("b")
+	do(t, in, teacher, "close", "")
+	do(t, in, teacher, "again", "")
+
+	// Die zweite Runde beginnt leer, auch wer fort war, darf wieder abstimmen.
+	do(t, in, student("b"), "vote", `{"option":0}`)
+	if v := view(in, teacher); !reflect.DeepEqual(v["counts"], []int{1, 0}) || !reflect.DeepEqual(v["before"], []int{1, 1}) || v["open"] != true {
+		t.Fatal(v)
+	}
+	// Das frühere Ergebnis sehen die anderen erst mit dem neuen.
+	for _, a := range []tools.Actor{board, student("a")} {
+		if _, ok := view(in, a)["before"]; ok {
+			t.Fatal("das alte Ergebnis ist während der Runde sichtbar")
+		}
+	}
+	do(t, in, teacher, "close", "")
+	for _, a := range []tools.Actor{board, student("a")} {
+		if !reflect.DeepEqual(view(in, a)["before"], []int{1, 1}) {
+			t.Fatal("der Vergleich fehlt")
+		}
+	}
+	do(t, in, teacher, "reset", "")
+	if _, ok := view(in, teacher)["before"]; ok {
+		t.Fatal("„Stimmen löschen“ löscht auch das frühere Ergebnis")
+	}
+}

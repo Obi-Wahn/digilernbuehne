@@ -14,6 +14,8 @@ type vorlage struct {
 	Seconds int64  `json:"seconds"`
 	Style   string `json:"style"`
 	Sound   bool   `json:"sound"`
+	// Extra sind Zeit B und C, nur wenn eine eingeschaltet ist.
+	Extra []extraTime `json:"extra,omitempty"`
 }
 
 // Template liefert Art, Dauer und Darstellung, nicht den Lauf.
@@ -22,7 +24,11 @@ func (in *instance) Template() any {
 	if mode != ModeStopwatch {
 		mode = ModeCountdown
 	}
-	return vorlage{Mode: mode, Seconds: int64(in.duration.Seconds()), Style: in.style, Sound: in.sound}
+	v := vorlage{Mode: mode, Seconds: int64(in.duration.Seconds()), Style: in.style, Sound: in.sound}
+	if in.longest() > 0 {
+		v.Extra = in.extra[:]
+	}
+	return v
 }
 
 // ApplyTemplate stellt den Timer wie gespeichert ein, ohne ihn zu starten.
@@ -33,6 +39,11 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 	}
 	if v.Seconds > 0 {
 		if err := in.Handle(tools.Teacher, "set", mustJSON(map[string]any{"seconds": v.Seconds})); err != nil {
+			return err
+		}
+	}
+	if len(v.Extra) > 0 {
+		if err := in.Handle(tools.Teacher, "extra", mustJSON(map[string]any{"times": v.Extra})); err != nil {
 			return err
 		}
 	}

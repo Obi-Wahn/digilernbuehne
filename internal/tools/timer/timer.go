@@ -4,6 +4,10 @@
 //   - Stoppuhr: zählt vorwärts;
 //   - „Bis Uhrzeit“: zählt bis zu einem Zeitpunkt herunter, z. B. bis zur Pause.
 //
+// Der Countdown kann zwei weitere, längere Zeiten mitzeigen (Zeit B und C),
+// z. B. für Prüfungen. Alle beginnen gemeinsam. Die Namen sind fest und
+// neutral, und für wen welche Zeit gilt, erfährt der Server nicht.
+//
 // Der Server speichert nur Zeitpunkte bzw. Restzeiten. Die Geräte rechnen
 // die Anzeige selbst hoch, damit nicht jede Sekunde Daten fließen. Den Gong
 // erzeugt die Tafel im Browser (Web Audio), es gibt keine Tondateien.
@@ -28,6 +32,15 @@ const (
 	ModeStopwatch = "stoppuhr"
 	ModeUntil     = "bis"
 )
+
+// MaxExtraMinutes begrenzt die Verlängerung einer weiteren Zeit.
+const MaxExtraMinutes = 240
+
+// extraTime ist eine weitere Zeit: so viele Minuten länger als der Countdown.
+type extraTime struct {
+	On      bool `json:"on"`
+	Minutes int  `json:"minutes"`
+}
 
 // MaxLabel begrenzt die Beschriftung bei „Bis Uhrzeit“.
 const MaxLabel = 60
@@ -54,7 +67,8 @@ func (t Tool) New() tools.Instance {
 		now = time.Now
 	}
 	d := 5 * time.Minute
-	return &instance{now: now, mode: ModeCountdown, style: "kreis", sound: true, duration: d, remaining: d}
+	return &instance{now: now, mode: ModeCountdown, style: "kreis", sound: true, duration: d, remaining: d,
+		extra: [2]extraTime{{Minutes: 15}, {Minutes: 30}}}
 }
 
 type instance struct {
@@ -67,8 +81,9 @@ type instance struct {
 
 	// Countdown
 	duration  time.Duration
-	remaining time.Duration // gültig, solange nicht läuft
+	remaining time.Duration // gültig, solange nicht läuft; mit weiteren Zeiten auch negativ
 	endsAt    time.Time     // gültig, solange läuft
+	extra     [2]extraTime  // Zeit B und Zeit C
 
 	// Stoppuhr
 	elapsed   time.Duration // gültig, solange nicht läuft
@@ -84,8 +99,9 @@ type view struct {
 	Style string `json:"style"`
 	Sound bool   `json:"sound"`
 
-	Running     bool  `json:"running"`
-	DurationMs  int64 `json:"durationMs"`
+	Running    bool  `json:"running"`
+	DurationMs int64 `json:"durationMs"`
+	// RemainingMs ist negativ, wenn nur noch weitere Zeiten laufen.
 	RemainingMs int64 `json:"remainingMs"`
 	EndsAt      int64 `json:"endsAt,omitempty"` // Unix-Millisekunden
 
@@ -94,6 +110,21 @@ type view struct {
 
 	TargetAt int64  `json:"targetAt,omitempty"`
 	Label    string `json:"label,omitempty"`
+
+	// Extra sind Zeit B und Zeit C. Tafel und Schüler bekommen sie nur, wenn
+	// eine davon eingeschaltet ist, und von einer ausgeschalteten keine Minuten.
+	Extra []extraTime `json:"extra,omitempty"`
+}
+
+// longest ist die größte eingeschaltete Verlängerung, 0 = keine weitere Zeit.
+func (in *instance) longest() time.Duration {
+	m := 0
+	for _, e := range in.extra {
+		if e.On {
+			m = max(m, e.Minutes)
+		}
+	}
+	return time.Duration(m) * time.Minute
 }
 
 func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) error {
@@ -163,6 +194,21 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 			return err
 		}
 		in.label = label
+	case "extra":
+		// Zeit B und C; gilt auch, während der Countdown läuft.
+		var p struct {
+			Times []extraTime `json:"times"`
+		}
+		if err := json.Unmarshal(data, &p); err != nil || len(p.Times) != len(in.extra) {
+			return errors.New("ungültige Angabe")
+		}
+		for _, e := range p.Times {
+			if e.Minutes < 1 || e.Minutes > MaxExtraMinutes {
+				return errors.New("die Verlängerung muss zwischen 1 und 240 Minuten liegen")
+			}
+		}
+		copy(in.extra[:], p.Times)
+		in.remaining = max(in.remaining, -in.longest())
 	case "options":
 		var p struct {
 			Style *string `json:"style"`
@@ -206,7 +252,7 @@ func (in *instance) start() {
 	}
 	switch in.mode {
 	case ModeCountdown:
-		if in.remaining <= 0 {
+		if in.remaining+in.longest() <= 0 {
 			in.remaining = in.duration
 		}
 		in.endsAt = in.now().Add(in.remaining)
@@ -223,7 +269,7 @@ func (in *instance) pause() {
 	}
 	switch in.mode {
 	case ModeCountdown:
-		in.remaining = max(in.endsAt.Sub(in.now()), 0)
+		in.remaining = max(in.endsAt.Sub(in.now()), -in.longest())
 		in.running = false
 	case ModeStopwatch:
 		in.elapsed = in.now().Sub(in.startedAt)
@@ -238,14 +284,24 @@ func (in *instance) reset() {
 	in.target, in.label = time.Time{}, ""
 }
 
-func (in *instance) View(tools.Actor) any {
+func (in *instance) View(a tools.Actor) any {
 	v := view{Mode: in.mode, Style: in.style, Sound: in.sound, Running: in.running, DurationMs: in.duration.Milliseconds()}
 	now := in.now()
 	switch in.mode {
 	case ModeCountdown:
+		if a.Role == tools.RoleTeacher {
+			v.Extra = append(v.Extra, in.extra[:]...)
+		} else if in.longest() > 0 {
+			for _, e := range in.extra {
+				if !e.On {
+					e.Minutes = 0
+				}
+				v.Extra = append(v.Extra, e)
+			}
+		}
 		if in.running {
 			v.EndsAt = in.endsAt.UnixMilli()
-			v.RemainingMs = max(in.endsAt.Sub(now), 0).Milliseconds()
+			v.RemainingMs = max(in.endsAt.Sub(now), -in.longest()).Milliseconds()
 		} else {
 			v.RemainingMs = in.remaining.Milliseconds()
 		}
@@ -269,5 +325,12 @@ func (in *instance) View(tools.Actor) any {
 func (in *instance) Leave(string) {}
 
 // Rest hält Countdown und Stoppuhr an, wenn die Lehrkraft die Phase verlässt.
-// „Bis Uhrzeit“ läuft weiter, weil die Uhrzeit feststeht.
-func (in *instance) Rest() { in.pause() }
+// „Bis Uhrzeit“ läuft weiter, weil die Uhrzeit feststeht. Auch mit weiteren
+// Zeiten läuft er weiter: Eine Prüfung darf durch das Umschalten nicht stehen
+// bleiben.
+func (in *instance) Rest() {
+	if in.mode == ModeCountdown && in.longest() > 0 {
+		return
+	}
+	in.pause()
+}

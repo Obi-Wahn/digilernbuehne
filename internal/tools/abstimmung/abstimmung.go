@@ -54,6 +54,10 @@ type instance struct {
 	kept  []int           // Stimmen von Schülern, die den Raum verlassen haben
 	done  map[string]bool // Geräte, die abgestimmt und den Raum verlassen haben
 
+	// before ist das Ergebnis der vorigen Runde derselben Frage („Noch einmal
+	// abstimmen“), nur Anzahlen. nil = es gab keine.
+	before []int
+
 	students int // Zahl der verbundenen Schüler (nur die Zahl, keine Namen)
 
 	// Vorbereitete Frage aus einer Unterrichtsvorlage oder gerade eingetippt:
@@ -126,6 +130,17 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		}
 		in.question, in.options = q, opts
 		in.clearVotes()
+		in.before = nil
+		in.open, in.reveal = true, false
+	case "again":
+		// Gleiche Frage noch einmal, z. B. nach einer Debatte. Das bisherige
+		// Ergebnis bleibt zum Vergleich.
+		c, total := in.counts()
+		if total == 0 {
+			return errors.New("Es gibt noch keine Stimmen zum Vergleichen.")
+		}
+		in.clearVotes()
+		in.before = c
 		in.open, in.reveal = true, false
 	case "draft":
 		// Kommt beim Tippen, deshalb ohne Fehlermeldung. Was zu lang ist,
@@ -153,6 +168,7 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		in.reveal = p.On
 	case "reset":
 		in.clearVotes()
+		in.before = nil
 		in.open, in.reveal = len(in.options) > 0, false
 	case "clear":
 		*in = instance{students: in.students, votes: map[string]int{}, done: map[string]bool{}}
@@ -230,6 +246,11 @@ func (in *instance) View(a tools.Actor) any {
 		if in.reveal {
 			v["counts"] = counts
 		}
+	}
+	// Das frühere Ergebnis erscheint nur zusammen mit dem neuen, damit es
+	// während der zweiten Runde niemanden beeinflusst.
+	if _, shown := v["counts"]; shown && in.before != nil {
+		v["before"] = in.before
 	}
 	return v
 }

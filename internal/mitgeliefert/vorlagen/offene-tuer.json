@@ -1,0 +1,55 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Tag der offenen Tür",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "bild",
+      "uhr"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.6667
+      },
+      "bild": {
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
+        "h": 1
+      },
+      "uhr": {
+        "x": 0,
+        "y": 0.6667,
+        "w": 0.5,
+        "h": 0.3333
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel",
+      "motif": "entdecken"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Herzlich willkommen!",
+        "text": "10:00 Begrüßung, Raum …\n10:30 Führung, Treffpunkt: …\n11:00 Mitmachen, Raum …\n12:00 Fragen und Gespräche, Raum …",
+        "students": false,
+        "size": "l",
+        "style": "punkte",
+        "walk": false
+      },
+      "uhr": {
+        "analog": false
+      }
+    }
+  }
+}

@@ -130,7 +130,8 @@ test("Vorlage laden und die vorherige Tafel zurückholen", async ({ server, gera
   const wolke = await werkzeugOeffnen(lehrkraft, "wortwolke");
   await wolke.getByLabel("Frage oder Impuls").fill("Was schwimmt?");
   await lehrkraft.locator("#tplButton").click();
-  await lehrkraft.locator("#tplList li").filter({ hasText: "Tafelanschrieb" }).getByRole("button", { name: "Laden" }).click();
+  await lehrkraft.locator("#tplList").getByRole("button", { name: "Tafelanschrieb" }).click();
+  await lehrkraft.locator("#tplChosen").getByRole("button", { name: "Laden" }).click();
   await expect(lehrkraft.locator("#stageItems [data-tool=whiteboard]")).toBeVisible();
   await expect(lehrkraft.locator("#phaseBar")).toBeHidden();
   await lehrkraft.locator("#error").getByRole("button", { name: "Rückgängig" }).click();

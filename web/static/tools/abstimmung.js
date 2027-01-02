@@ -28,15 +28,19 @@ function votesText(n) {
 /**
  * Balkenliste: eine Zeile je Antwort mit Kennbuchstabe, Text, Balken und
  * Zahl. Ohne counts nur die Antworten (Ergebnis noch verdeckt).
- * mine markiert die eigene Antwort (Schüler).
+ * mine markiert die eigene Antwort (Schüler). before sind die Anzahlen der
+ * vorigen Runde, im gleichen Maßstab als schmaler Balken darunter.
  */
-function bars(options, counts, total, mine = -1) {
-  const max = counts ? Math.max(1, ...counts) : 1;
+function bars(options, counts, total, mine = -1, before = null) {
+  const max = counts ? Math.max(1, ...counts, ...(before || [])) : 1;
+  const hoechste = counts ? Math.max(...counts) : 0;
   return h("ol", { class: `abst-balken${counts ? "" : " verdeckt"}` },
     ...options.map((o, i) => {
       const fill = h("span", { class: "abst-fuellung" });
       if (counts) fill.style.width = `${(counts[i] / max) * 100}%`;
-      const top = counts && counts[i] === max && counts[i] > 0;
+      const alt = h("span", { class: "abst-vorher-balken" });
+      if (before) alt.style.width = `${(before[i] / max) * 100}%`;
+      const top = counts && counts[i] === hoechste && counts[i] > 0;
       return h("li", { class: `abst-zeile${top ? " vorn" : ""}${i === mine ? " eigene" : ""}` },
         h("span", { class: "abst-buchstabe", "aria-hidden": "true" }, LETTERS[i]),
         h("span", { class: "abst-antwort" }, o),
@@ -44,6 +48,7 @@ function bars(options, counts, total, mine = -1) {
           ? h("span", { class: "abst-zahl" }, `${counts[i]}`, h("small", {}, ` · ${percent(counts[i], total)} %`))
           : null,
         counts ? h("span", { class: "abst-spur" }, fill) : null,
+        counts && before ? h("span", { class: "abst-vorher" }, alt, `vorher ${votesText(before[i])}`) : null,
       );
     }),
   );
@@ -59,6 +64,7 @@ function boardView(el) {
       if (!v) return;
       const opts = v.options || [];
       el.style.setProperty("--n", String(Math.max(2, opts.length)));
+      el.classList.toggle("mit-vorher", !!v.before);
       if (!opts.length) {
         question.textContent = "";
         list.replaceChildren(h("p", { class: "abst-leer" }, "Noch keine Abstimmung."));
@@ -66,7 +72,7 @@ function boardView(el) {
         return;
       }
       question.textContent = v.question || "Abstimmung";
-      list.replaceChildren(bars(opts, v.counts, v.total));
+      list.replaceChildren(bars(opts, v.counts, v.total, -1, v.before));
       const state = v.open ? "Abstimmung läuft" : "Abstimmung beendet";
       status.textContent = `${state} · ${votesText(v.total)}`;
     },
@@ -113,7 +119,7 @@ function studentView(el, ctx) {
       else if (!v.open) hint.textContent = v.mine >= 0 ? "Die Abstimmung ist beendet. Deine Stimme ist gezählt." : "Die Abstimmung ist beendet.";
       else if (v.mine >= 0) hint.textContent = "Abgestimmt. Bis zum Ende kannst du deine Stimme noch ändern oder zurücknehmen.";
       else hint.textContent = "Tippe eine Antwort an. Die Abstimmung ist anonym.";
-      result.replaceChildren(...(v.counts ? [bars(opts, v.counts, v.total, v.mine)] : []));
+      result.replaceChildren(...(v.counts ? [bars(opts, v.counts, v.total, v.mine, v.before)] : []));
     },
   };
 }
@@ -209,12 +215,13 @@ function teacherView(el, ctx) {
   const results = h("div", { class: "abst-lk-ergebnis" });
   const reveal = h("input", { type: "checkbox", onchange: () => ctx.action("reveal", { on: reveal.checked }) });
   const openBtn = h("button", { type: "button", onclick: () => ctx.action(view.open ? "close" : "open") });
-  const resetBtn = h("button", { type: "button", class: "ghost", title: "Alle Stimmen löschen und mit derselben Frage neu abstimmen", onclick: () => ctx.action("reset") }, "Neue Runde");
+  const resetBtn = h("button", { type: "button", class: "ghost", title: "Alle Stimmen löschen und mit derselben Frage neu abstimmen", onclick: () => ctx.action("reset") }, "Stimmen löschen");
+  const againBtn = h("button", { type: "button", title: "Gleiche Frage, neue Stimmen. Das bisherige Ergebnis bleibt zum Vergleich stehen.", onclick: () => ctx.action("again") }, "Noch einmal abstimmen");
   const clearBtn = h("button", { type: "button", class: "ghost danger", onclick: () => ctx.action("clear") }, "Abstimmung entfernen");
   live.append(
     status, results,
     h("label", { class: "inline" }, reveal, " Ergebnis auf Tafel und Schülergeräten zeigen"),
-    h("div", { class: "row" }, openBtn, resetBtn),
+    h("div", { class: "row" }, openBtn, againBtn, resetBtn),
   );
   const bedienen = abschnitt("bedienen", live);
   const foot = fuss({
@@ -260,7 +267,8 @@ function teacherView(el, ctx) {
       const who = `${votesText(v.total)} · ${v.students === 1 ? "1 Schüler" : `${v.students || 0} Schüler`} verbunden`;
       status.textContent = `${v.open ? "Läuft" : "Beendet"} · ${who}`;
       status.classList.toggle("laeuft", v.open);
-      results.replaceChildren(bars(v.options, v.counts, v.total));
+      results.replaceChildren(bars(v.options, v.counts, v.total, -1, v.before));
+      againBtn.disabled = !v.total;
       reveal.checked = v.reveal;
       openBtn.textContent = v.open ? "Abstimmung beenden" : "Wieder öffnen";
       openBtn.className = v.open ? "primary" : "";

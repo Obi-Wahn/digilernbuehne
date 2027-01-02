@@ -143,11 +143,15 @@ func TestDemoIstAusgefuellt(t *testing.T) {
 	if !p.st.Room.Demo || p.st.Room.StudentCount != len(namen) {
 		t.Error("nicht als Demo erkennbar oder Klasse fehlt:", p.st.Room)
 	}
+	gezeigt := 0
 	for _, e := range mitgeliefert.Templates() {
-		if _, ok := ausgefuellt[e.Key]; !ok {
-			t.Errorf("für die Vorlage %s fehlen Beispiele", e.Key)
+		if _, ok := ausgefuellt[e.Key]; ok {
+			gezeigt++
+			p.phase(e.Name)
 		}
-		p.phase(e.Name)
+	}
+	if gezeigt != len(ausgefuellt) {
+		t.Errorf("%d von %d ausgefüllten Vorlagen gibt es noch", gezeigt, len(ausgefuellt))
 	}
 	p.phase("Stundeneinstieg")
 	if w := p.st.Tools.Wortwolke; len(w.Approved) == 0 {

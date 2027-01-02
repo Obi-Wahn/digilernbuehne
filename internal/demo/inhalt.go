@@ -70,8 +70,8 @@ type phasenInhalt struct {
 }
 
 // ausgefuellt nennt zu den mitgelieferten Vorlagen (nach ihrer Datei) die
-// Einstellungen, die die Demo ersetzt, und was dort passiert ist. Vorlagen ohne
-// Eintrag erscheinen so, wie sie ausgeliefert werden.
+// Einstellungen, die die Demo ersetzt, und was dort passiert ist. Die Demo zeigt
+// nur diese Vorlagen, denn ein Verlauf hat höchstens room.MaxPhases Phasen.
 var ausgefuellt = map[string]struct {
 	werkzeuge map[string]daten
 	spiele    func(r *regie)
@@ -110,9 +110,9 @@ var ausgefuellt = map[string]struct {
 		}},
 	}, nil},
 	"tafelanschrieb": {map[string]daten{"whiteboard": nil}, nil},
-	"klassenarbeit": {map[string]daten{
+	"pruefung": {map[string]daten{
 		"aufgabe": {"title": "Test: Der Wasserkreislauf", "text": "Name und Datum auf jedes Blatt.\nLies zuerst alle Aufgaben.\n" +
-			"Erlaubte Hilfsmittel: Lineal und Buntstifte.\nBei Fragen leise melden.\nAm Ende alles noch einmal durchsehen."},
+			"Erlaubte Hilfsmittel: Lineal und Buntstifte.\nHandy und Smartwatch ausschalten und weglegen.\nBei Fragen leise melden.\nAm Ende alles noch einmal durchsehen."},
 	}, nil},
 	"abschlussrunde": {map[string]daten{
 		"wortwolke": {"prompt": frageEnde},
@@ -122,16 +122,19 @@ var ausgefuellt = map[string]struct {
 	}},
 }
 
-// phasen liefert die Phasen der Demo: alle mitgelieferten Vorlagen und am Ende
+// phasen liefert die Phasen der Demo: die ausgefüllten Vorlagen und am Ende
 // die Werkzeuge, die in keiner Vorlage vorkommen, darunter der Sitzplan.
 func phasen() []phasenInhalt {
 	var out []phasenInhalt
 	for _, e := range mitgeliefert.Templates() {
+		inhalt, ok := ausgefuellt[e.Key]
+		if !ok {
+			continue
+		}
 		p := phasenInhalt{name: e.Name}
 		if err := json.Unmarshal(e.Data, &p.vorlage); err != nil {
 			panic(fmt.Errorf("mitgelieferte Vorlage %s: %w", e.Key, err))
 		}
-		inhalt := ausgefuellt[e.Key]
 		for id, neu := range inhalt.werkzeuge {
 			if id == "whiteboard" {
 				p.vorlage.Tools[id] = tafelbild

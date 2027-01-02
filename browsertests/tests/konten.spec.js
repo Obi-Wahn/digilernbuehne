@@ -77,22 +77,27 @@ test("Konten einrichten: eigene PIN, eigene Tafeln, Vorlagen freigeben", async (
   await fuchs.keyboard.press("Escape");
 
   // Eine Vorlage ist privat, bis sie freigegeben wird.
+  const reiter = (seite, name) => seite.locator("#tplTabs").getByRole("button", { name });
   await fuchs.locator("#tplButton").click();
+  await reiter(fuchs, "Eigene").click();
   await fuchs.locator("#tplName").fill("Bruchrechnen");
   await fuchs.locator("#tplSave").getByRole("button", { name: "Speichern" }).click();
-  const eigene = fuchs.locator("#tplList .tpl-item", { hasText: "Bruchrechnen" });
-  await expect(eigene).toBeVisible();
-  const beiEule = eule.locator("#tplList .tpl-item", { hasText: "Bruchrechnen" });
+  await fuchs.locator("#tplList").getByRole("button", { name: "Bruchrechnen" }).click();
+  const eigene = fuchs.locator("#tplChosen");
+  const beiEule = eule.locator("#tplList").getByRole("button", { name: "Bruchrechnen" });
   await eule.locator("#tplButton").click();
-  await expect(eule.locator("#tplList")).toContainText("Mitgeliefert");
-  await expect(beiEule).toHaveCount(0);
+  await expect(reiter(eule, "Eigene")).toHaveText("Eigene (0)");
+  await eigene.getByRole("button", { name: "Mehr" }).click();
   await eigene.getByRole("button", { name: "Für alle freigeben" }).click();
   await expect(eigene).toContainText("für alle freigegeben");
   await eule.keyboard.press("Escape");
   await eule.locator("#tplButton").click();
-  await expect(beiEule).toContainText("von Fuchs");
-  await expect(beiEule.getByRole("button", { name: "Löschen" })).toHaveCount(0);
-  await beiEule.getByRole("button", { name: "Laden" }).click();
+  await reiter(eule, "Eigene").click();
+  await beiEule.click();
+  const gewaehlt = eule.locator("#tplChosen");
+  await expect(gewaehlt).toContainText("von Fuchs");
+  await expect(gewaehlt.getByRole("button", { name: /Mehr|Löschen/ })).toHaveCount(0);
+  await gewaehlt.getByRole("button", { name: "Laden" }).click();
   await expect(eule.locator("#error")).toContainText("geladen");
 });
 

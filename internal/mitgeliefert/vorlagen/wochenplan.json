@@ -1,0 +1,57 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Wochenplan oder Lernzeit",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "timer",
+      "meldungen"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5833,
+        "h": 1
+      },
+      "timer": {
+        "x": 0.5833,
+        "y": 0,
+        "w": 0.4167,
+        "h": 0.5833
+      },
+      "meldungen": {
+        "x": 0.5833,
+        "y": 0.5833,
+        "w": 0.4167,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Das steht an",
+        "text": "Pflicht: …\nPflicht: …\nPflicht: …\nWahl: …\nWahl: …\nFertig? Kontrolliere und hake ab.",
+        "students": true,
+        "size": "l",
+        "style": "punkte",
+        "walk": false
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 2700,
+        "style": "kreis",
+        "sound": true
+      }
+    }
+  }
+}

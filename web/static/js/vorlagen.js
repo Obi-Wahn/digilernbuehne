@@ -76,10 +76,13 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     toast(hinweise.length ? `„${name}“ ${text}, aber: ${hinweise.join("; ")}` : `„${name}“ ${text}.`, knopf);
   }
 
-  // ---- Gespeicherte Einträge: eine Liste für Vorlagen, eine für Verläufe ----
-  function sammlung({ pfad, wort, liste, fehler, leer, datei, laedt }) {
+  // ---- Gespeicherte Einträge: Vorlagen nach Bereichen, Verläufe als Liste ----
+  function sammlung({ pfad, wort, liste, fehler, leer, datei, laedt, bereiche }) {
     let eintraege = [];
     let umbenannt = 0;
+    let gewaehlterBereich = ""; // angetippter Reiter
+    let gewaehlt = 0; // angetippte Vorlage
+    let mehr = false; // weitere Knöpfe der gewählten Vorlage
 
     const melde = (err) => { fehler.textContent = err?.message || ""; };
     async function versuche(fn) {
@@ -98,21 +101,20 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
       zeige();
     }
 
-    function zeile(t) {
-      if (umbenannt === t.id) {
-        return h("li", {}, umbenennen(t.name,
-          (name) => versuche(() => api(`/api/${pfad}/${t.id}/name`, { method: "PUT", body: JSON.stringify({ name }) })),
-          () => { umbenannt = 0; hole().catch(melde); }));
-      }
+    const umbenennZeile = (t) => umbenennen(t.name,
+      (name) => versuche(() => api(`/api/${pfad}/${t.id}/name`, { method: "PUT", body: JSON.stringify({ name }) })),
+      () => { umbenannt = 0; hole().catch(melde); });
+    const angaben = (t) => h("div", { class: "tpl-info" },
+      h("strong", {}, t.name),
+      h("span", { class: "small-text muted" }, (t.inhalt.join(pfad === "verlaeufe" ? " → " : ", ") || "keine Werkzeuge auf der Tafel") + (t.mitgeliefert ? "" : ` · ${fmtDate(t.updated)}`)
+        + (t.von ? ` · von ${t.von}` : konto && t.geteilt ? " · für alle freigegeben" : "")),
+    );
+    function ladeKnopf(t) {
       const [knopf, titel, fn] = laedt(t);
-      return h("li", { class: "tpl-item" },
-        h("div", { class: "tpl-info" },
-          h("strong", {}, t.name),
-          h("span", { class: "small-text muted" }, (t.inhalt.join(pfad === "verlaeufe" ? " → " : ", ") || "keine Werkzeuge auf der Tafel") + (t.mitgeliefert ? "" : ` · ${fmtDate(t.updated)}`)
-            + (t.von ? ` · von ${t.von}` : konto && t.geteilt ? " · für alle freigegeben" : "")),
-        ),
-        h("div", { class: "tpl-actions" },
-          h("button", { class: "small primary", type: "button", title: titel, onclick: () => versuche(() => fn(t)) }, knopf),
+      return h("button", { class: "small primary", type: "button", title: titel, onclick: () => versuche(() => fn(t)) }, knopf);
+    }
+    /** Alle Knöpfe außer dem zum Laden. */
+    const weitere = (t) => [
           konto && eigen(t) ? h("button", { class: "small ghost", type: "button",
             title: t.geteilt ? "Nur noch du siehst den Eintrag" : "Alle Lehrkräfte können den Eintrag laden, ändern kannst nur du",
             onclick: () => versuche(async () => {
@@ -124,11 +126,57 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
             onclick: () => versuche(() => herunterladen(t)) }, "Datei"),
           !eigen(t) ? null : sicherKnopf("Löschen", "Wirklich löschen?", () =>
             versuche(() => api(`/api/${pfad}/${t.id}`, { method: "DELETE" })).then(() => hole().catch(melde))),
-        ),
+    ];
+
+    function zeile(t) {
+      if (umbenannt === t.id) return h("li", {}, umbenennZeile(t));
+      return h("li", { class: "tpl-item" }, angaben(t), h("div", { class: "tpl-actions" }, ladeKnopf(t), ...weitere(t)));
+    }
+
+    // ---- Vorlagen: Reiter, Namen zum Antippen, darunter die gewählte ----
+    function zeigeBereiche() {
+      const fokus = document.activeElement?.closest?.("#tplPanel [data-merk]")?.dataset.merk;
+      const inhalt = new Map([["Eigene", eintraege.filter((t) => !t.mitgeliefert)]]);
+      for (const t of eintraege.filter((e) => e.mitgeliefert)) inhalt.set(t.bereich, [...(inhalt.get(t.bereich) || []), t]);
+      const bereich = inhalt.has(gewaehlterBereich) ? gewaehlterBereich : inhalt.get("Eigene").length ? "Eigene" : [...inhalt.keys()][1] || "Eigene";
+      const hier = inhalt.get(bereich);
+      bereiche.reiter.replaceChildren(...[...inhalt].map(([name, list]) =>
+        h("button", { type: "button", class: `small seg${name === bereich ? " active" : ""}`, "aria-pressed": String(name === bereich), "data-merk": name,
+          onclick: () => { gewaehlterBereich = name; gewaehlt = umbenannt = 0; melde(); zeigeBereiche(); bereiche.nachWechsel(); } }, `${name} (${list.length})`)));
+      for (const el of bereiche.nurEigene) el.hidden = bereich !== "Eigene";
+
+      const gruppen = new Map();
+      for (const t of hier) {
+        const titel = t.mitgeliefert ? t.gruppe || "" : t.von ? "Von anderen freigegeben" : "";
+        gruppen.set(titel, [...(gruppen.get(titel) || []), t]);
+      }
+      liste.replaceChildren(
+        ...(bereich === "Eigene" && !hier.some(eigen) ? [h("p", { class: "muted small-text" }, leer)] : []),
+        ...[...gruppen].flatMap(([titel, list]) => [
+          titel ? h("p", { class: "tpl-gruppe" }, titel) : null,
+          h("div", { class: "tpl-namen" }, ...list.map((t) =>
+            h("button", { type: "button", class: `tpl-name${t.id === gewaehlt ? " gewaehlt" : ""}`, "aria-pressed": String(t.id === gewaehlt), "data-merk": t.id,
+              onclick: () => { gewaehlt = t.id; umbenannt = 0; mehr = false; melde(); zeigeBereiche(); } }, t.name))),
+        ].filter(Boolean)),
       );
+
+      const t = hier.find((e) => e.id === gewaehlt);
+      bereiche.auswahl.hidden = !hier.length;
+      if (!t) bereiche.auswahl.replaceChildren(h("p", { class: "muted small-text" }, "Tippe eine Vorlage an, um sie zu laden."));
+      else if (umbenannt === t.id) bereiche.auswahl.replaceChildren(umbenennZeile(t));
+      else {
+        const knoepfe = weitere(t).filter(Boolean);
+        bereiche.auswahl.replaceChildren(
+          h("div", { class: "tpl-zeile" }, angaben(t), h("div", { class: "tpl-actions" }, ladeKnopf(t),
+            ...(eigen(t) ? [h("button", { type: "button", class: "small ghost", "aria-expanded": String(mehr), "data-merk": "mehr", onclick: () => { mehr = !mehr; zeigeBereiche(); } }, mehr ? "Weniger ▴" : "Mehr ▾")] : knoepfe))),
+          ...(eigen(t) && mehr ? [h("div", { class: "tpl-actions" }, ...knoepfe)] : []),
+        );
+      }
+      if (fokus) document.querySelector(`#tplPanel [data-merk="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
     }
 
     function zeige() {
+      if (bereiche) return zeigeBereiche();
       const eigene = eintraege.filter(eigen);
       const fremde = eintraege.filter((t) => t.von);
       const mit = eintraege.filter((t) => t.mitgeliefert);
@@ -162,7 +210,7 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
       });
     });
 
-    return { hole, zeige, versuche, start: () => { umbenannt = 0; melde(); zeige(); }, eintraege: () => eintraege };
+    return { hole, zeige, versuche, start: () => { umbenannt = gewaehlt = 0; mehr = false; melde(); zeige(); }, eintraege: () => eintraege };
   }
 
   /** Formular „unter einem Namen speichern“ mit Rückfrage bei gleichem Namen. */
@@ -191,6 +239,10 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
   const vorlagen = sammlung({
     pfad: "vorlagen", wort: "Vorlage", liste: $("tplList"), fehler: $("tplError"), datei: $("tplFile"),
     leer: "Noch keine eigene Vorlage gespeichert.",
+    bereiche: {
+      reiter: $("tplTabs"), auswahl: $("tplChosen"), nurEigene: [$("tplSave"), $("tplFileRow"), $("tplNote")],
+      nachWechsel: () => fenster.tpl.lege(),
+    },
     laedt: () => verlauf()
       ? ["Als Phase", "Hinten an den Verlauf dieser Tafel anhängen", (t) => laden(`/api/vorlagen/${t.id}/phase`, t.name, "als Phase angehängt")]
       : ["Laden", "Aufbau dieser Vorlage auf die Tafel bringen", async (t) => {
@@ -398,10 +450,11 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
   }
 
   const optionen = (list, vor = "") => [
-    ["Eigene", eigen], ["Freigegeben", (t) => t.von], ["Mitgeliefert", (t) => t.mitgeliefert],
+    ["Eigene", eigen], ["Freigegeben", (t) => t.von],
+    ...[...new Set(list.filter((t) => t.mitgeliefert).map((t) => t.bereich))].map((b) => [b || "Mitgeliefert", (t) => t.mitgeliefert && t.bereich === b]),
   ].flatMap(([titel, passt]) => {
     const teil = list.filter(passt);
-    return teil.length ? [h("optgroup", { label: vor ? `${vor} (${titel.toLowerCase()})` : titel }, ...teil.map((t) => h("option", { value: vor ? `${vor === "Verläufe" ? "verlauf" : "vorlage"}:${t.id}` : String(t.id) }, t.name)))] : [];
+    return teil.length ? [h("optgroup", { label: vor ? `${vor}: ${titel}` : titel }, ...teil.map((t) => h("option", { value: vor ? `${vor === "Verläufe" ? "verlauf" : "vorlage"}:${t.id}` : String(t.id) }, t.name)))] : [];
   });
   function setzeOptionen(sel, ...kinder) {
     const vorher = sel.value;

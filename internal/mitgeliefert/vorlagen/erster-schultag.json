@@ -1,0 +1,55 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Erster Schultag",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "wuerfel",
+      "sitzplan"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.6667
+      },
+      "wuerfel": {
+        "x": 0,
+        "y": 0.6667,
+        "w": 0.5,
+        "h": 0.3333
+      },
+      "sitzplan": {
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
+        "h": 1
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel",
+      "motif": "kreidetafel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Willkommen! Würfle deine Frage:",
+        "text": "Wie möchtest du genannt werden?\nWas machst du gern?\nWas isst du am liebsten?\nWelches Tier magst du?\nWorauf freust du dich?\nWas kannst du gut?",
+        "students": true,
+        "size": "m",
+        "style": "nummern",
+        "walk": false
+      },
+      "wuerfel": {
+        "count": 1
+      }
+    }
+  }
+}

@@ -173,7 +173,10 @@ type entryView struct {
 	Content []string `json:"inhalt"`
 	Updated int64    `json:"updated,omitempty"`
 	Builtin bool     `json:"mitgeliefert,omitempty"`
-	Shared  bool     `json:"geteilt,omitempty"`
+	// Area und Group ordnen mitgelieferte Vorlagen in der Übersicht ein.
+	Area   string `json:"bereich,omitempty"`
+	Group  string `json:"gruppe,omitempty"`
+	Shared bool   `json:"geteilt,omitempty"`
 	// Von ist die Lehrkraft, der ein fremder, freigegebener Eintrag gehört.
 	Von string `json:"von,omitempty"`
 }
@@ -197,7 +200,7 @@ func (s *Server) handleEntries(t Teacher, sh *shelf, w http.ResponseWriter, r *h
 		out = append(out, s.view(sh, e))
 	}
 	for _, e := range sh.builtin {
-		out = append(out, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Builtin: true})
+		out = append(out, entryView{ID: e.ID, Name: e.Name, Content: sh.names(s.hub, e.List), Builtin: true, Area: e.Area, Group: e.Group})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{sh.path: out})
 }
