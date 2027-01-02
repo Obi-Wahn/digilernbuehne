@@ -127,6 +127,14 @@ type Stroke struct {
 	// Druck 0 setzt neu an, ohne Linie vom Punkt davor.
 	Straight bool `json:"straight,omitempty"`
 
+	// Nur bei getipptem Text (Art „text“, siehe text.go): der Text, seine
+	// fertig umbrochenen Zeilen mit ihren Breiten, und die Breite, auf der er
+	// umbrochen wird (0 = bis zum Rand der Fläche).
+	Text   string   `json:"text,omitempty"`
+	Lines  []string `json:"lines,omitempty"`
+	Widths []int    `json:"widths,omitempty"`
+	Wrap   int      `json:"wrap,omitempty"`
+
 	// Nur bei verschiebbaren Bildern (Art „bild“, siehe bilder.go): Name der
 	// Datei zum Abruf, die Datei selbst und Höhe/Breite.
 	Image string `json:"image,omitempty"`
@@ -134,7 +142,9 @@ type Stroke struct {
 	ratio float64
 }
 
-func (s *Stroke) count() int { return len(s.Pts) / 3 }
+// count ist die Zahl der Punkte. Zeichen in Texten zählen für die
+// Speichergrenze mit.
+func (s *Stroke) count() int { return len(s.Pts)/3 + len(s.Text)/4 }
 
 // placed ist ein Strich mit seiner Stelle in der Reihenfolge (für Rückgängig).
 type placed struct {
@@ -148,15 +158,21 @@ const (
 	opErase = "erase" // Striche wegradiert
 	opClear = "clear" // alles gelöscht
 	opMove  = "move"  // Striche verschoben
+	opText  = "text"  // Text getippt oder geändert
 )
 
 type entry struct {
 	op      string
 	strokes []placed
-	// Nur bei opMove: welche Striche von wo nach wo. group hält die vielen
-	// kleinen Schritte eines Ziehens zu einem Eintrag zusammen.
+	// Bei opMove und opText: group hält die vielen kleinen Schritte eines
+	// Ziehens oder Tippens zu einem Eintrag zusammen.
 	group string
+	// Nur bei opMove: welche Striche von wo nach wo.
 	moves []move
+	// Nur bei opText: der Text vorher und nachher (nil = nicht da) und seine Stelle.
+	id            string
+	index         int
+	before, after *Stroke
 }
 
 // move verschiebt einen Strich; die Lage ist die seines ersten Punkts, bei
@@ -235,6 +251,12 @@ type payload struct {
 	Group string     `json:"group"`
 	Live  bool       `json:"live"`
 
+	// Getippter Text (siehe text.go).
+	Text   string   `json:"text"`
+	Lines  []string `json:"lines"`
+	Widths []int    `json:"widths"`
+	Wrap   int      `json:"wrap"`
+
 	Ref string `json:"ref"` // Kennung eines hochgeladenen Bildes
 
 	// Laserpointer: Strich fertig, Laser sofort aus (siehe laser.go).
@@ -258,7 +280,7 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 	case "sync":
 		// Alle dürfen den aktuellen Stand holen, die das Werkzeug sehen.
 		return tools.Live{Sender: in.all()}, true, nil
-	case "begin", "points", "shape", "end", "image", "erase", "move", "undo", "redo", "clear", "laser":
+	case "begin", "points", "shape", "end", "image", "text", "erase", "move", "undo", "redo", "clear", "laser":
 	default:
 		return tools.Live{}, false, nil
 	}
@@ -287,6 +309,8 @@ func (in *instance) Stream(a tools.Actor, action string, data json.RawMessage) (
 		}
 	case "image":
 		out, err = in.place(pg, p)
+	case "text":
+		out, err = in.text(pg, p)
 	case "erase":
 		out = in.erase(pg, p.IDs)
 	case "move":
@@ -376,7 +400,7 @@ func (in *instance) addPoints(pg *page, p payload) (map[string]any, error) {
 		return nil, err
 	}
 	s := pg.strokes[i]
-	if s.pic != nil {
+	if s.boxed() {
 		return nil, errors.New("ungültige Punkte")
 	}
 	have := s.count()
@@ -411,7 +435,7 @@ func (in *instance) shape(pg *page, p payload) (map[string]any, error) {
 		return nil, err
 	}
 	s := pg.strokes[i]
-	if s.pic != nil {
+	if s.boxed() {
 		return nil, errors.New("ungültige Form")
 	}
 	if len(p.Pts)/3 > maxStrokePoints || in.points-s.count()+len(p.Pts)/3 > maxPoints {
@@ -615,6 +639,9 @@ func (in *instance) step(pg *page, from, to *[]entry, back bool) map[string]any 
 	*to = append(*to, e)
 	if e.op == opMove {
 		return in.stepMove(pg, e, back)
+	}
+	if e.op == opText {
+		return in.stepText(pg, e, back)
 	}
 	// Zeichnen fügt hinzu, Radieren und Löschen nehmen weg; rückgängig
 	// jeweils umgekehrt.

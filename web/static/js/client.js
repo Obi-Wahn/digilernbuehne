@@ -133,6 +133,7 @@ export function connect(makeHello, handlers) {
     action(tool, action, data, stand) {
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: "action", tool, action, data, stand }));
+        return true;
       }
     },
     close() {

@@ -9,8 +9,11 @@ import { joined } from "/js/formen.js";
 const SHARE = 0.5;
 // Abstand der Proben entlang eines Strichs, in Einheiten.
 const STEP = 100;
-// Bilder: so viele Proben je Richtung, um die umkreiste Fläche zu schätzen.
+// Bilder und Texte: so viele Proben je Richtung, um die umkreiste Fläche zu schätzen.
 const GRID = 8;
+
+/** Striche, deren zwei Punkte die Ecken eines Kastens sind: Bilder und Texte. */
+export const isBox = (s) => s.kind === "bild" || s.kind === "text";
 
 /**
  * Striche, die überwiegend in der Schlinge liegen. loop sind Punkte [x, y];
@@ -28,7 +31,7 @@ export function umkreist(loop, strokes) {
 export function rahmen(strokes) {
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const s of strokes) {
-    const pad = s.size / 2;
+    const pad = isBox(s) ? 0 : s.size / 2;
     for (let i = 0; i + 1 < s.pts.length; i += 3) {
       extend(b, s.pts[i] - pad, s.pts[i + 1] - pad);
       extend(b, s.pts[i] + pad, s.pts[i + 1] + pad);
@@ -43,8 +46,8 @@ function share(s, inside) {
   if (pts.length < 3) return 0;
   let all = 0;
   let hit = 0;
-  if (s.kind === "bild") {
-    // Bei Bildern zählt die Fläche, nicht der Weg zwischen den zwei Ecken.
+  if (isBox(s)) {
+    // Bei Bildern und Texten zählt die Fläche, nicht der Weg zwischen den zwei Ecken.
     for (let i = 0; i < GRID * GRID; i++) {
       const u = ((i % GRID) + 0.5) / GRID;
       const v = (Math.floor(i / GRID) + 0.5) / GRID;
