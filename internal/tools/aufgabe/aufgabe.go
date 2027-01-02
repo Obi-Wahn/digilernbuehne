@@ -59,8 +59,9 @@ type Step struct {
 
 type instance struct {
 	title, text string
-	students    bool   // auch auf Schülergeräten zeigen
-	size        string // Schriftgröße auf der Tafel: s, m, l
+	von         struct{ Title, Text string } // Name der Lehrkraft, die das Feld zuletzt geändert hat
+	students    bool                         // auch auf Schülergeräten zeigen
+	size        string                       // Schriftgröße auf der Tafel: s, m, l
 	style       string
 	steps       []Step
 	walk        bool // Schritte durchgehen
@@ -89,7 +90,7 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 	}
 	switch action {
 	case "set":
-		return in.set(data)
+		return in.set(a, data)
 	case "step":
 		var p struct {
 			Index int `json:"index"`
@@ -107,15 +108,17 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 	}
 }
 
-func (in *instance) set(data json.RawMessage) error {
-	var p struct {
+// set ändert die genannten Angaben, alle anderen bleiben. So überschreibt ein
+// Häkchen nicht den Text, den eine zweite Lehrkraft gerade übernommen hat.
+func (in *instance) set(a tools.Actor, data json.RawMessage) error {
+	p := struct {
 		Title    string `json:"title"`
 		Text     string `json:"text"`
 		Students bool   `json:"students"`
 		Size     string `json:"size"`
 		Style    string `json:"style"`
 		Walk     bool   `json:"walk"`
-	}
+	}{in.title, in.text, in.students, in.size, in.style, in.walk}
 	if err := json.Unmarshal(data, &p); err != nil {
 		return errors.New("ungültige Aufgabe")
 	}
@@ -145,6 +148,12 @@ func (in *instance) set(data json.RawMessage) error {
 		}
 	} else {
 		p.Walk = false
+	}
+	if p.Title != in.title {
+		in.von.Title = a.Name
+	}
+	if p.Text != in.text {
+		in.von.Text = a.Name
 	}
 	in.title, in.text, in.students, in.size, in.style = p.Title, p.Text, p.Students, p.Size, p.Style
 	in.steps = steps
@@ -178,6 +187,9 @@ func (in *instance) View(a tools.Actor) any {
 	// Text nötig.
 	if a.Role == tools.RoleTeacher || in.style == StyleFree {
 		v["text"] = in.text
+	}
+	if a.Role == tools.RoleTeacher {
+		v["von"] = map[string]string{"title": in.von.Title, "text": in.von.Text}
 	}
 	return v
 }

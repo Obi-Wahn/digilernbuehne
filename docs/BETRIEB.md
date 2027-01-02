@@ -124,6 +124,7 @@ Nach der Installation und nach dem Aktualisieren nutzen alle Lehrkräfte eine ge
 - **Konten anlegen:** Die Verwaltung gibt nur einen Namen oder ein Kürzel ein und reicht die angezeigte Start-PIN weiter. Die Lehrkraft ersetzt sie beim ersten Anmelden durch eine eigene.
 - **PIN vergessen:** Die Verwaltung vergibt unter „Lehrer-Konten“ eine neue Start-PIN. Hat die Verwaltung ihre eigene PIN vergessen, helfen die Befehle unter [PIN verwalten](#pin-verwalten).
 - **Tafeln** sieht und steuert nur, wer sie angelegt hat, auch die Verwaltung sieht keine fremden.
+- **Zu zweit unterrichten:** „Menü ▾“ → „Lehrkraft einladen …“, dann den Namen oder das Kürzel genau eintippen. Die Tafel erscheint bei der anderen Lehrkraft unter den laufenden Tafeln. Höchstens zwei Lehrkräfte lassen sich einladen. Sie bedienen alles mit und sehen auch die Namen der Schüler, können die Tafel aber nicht beenden. Die Einladung endet mit der Tafel oder mit „Entfernen“.
 - **Vorlagen und Verläufe** sind privat, bis die Lehrkraft sie für alle freigibt. Vorhandene bleiben beim Einrichten freigegeben und gehören der Verwaltung.
 - **Konto löschen:** Laufende Tafeln des Kontos enden, private Vorlagen und Verläufe werden gelöscht, freigegebene übernimmt die Verwaltung.
 

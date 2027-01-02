@@ -156,6 +156,7 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /api/rooms/{code}/werkzeuge/{tool}/{name}", s.handleToolFile)
 	s.collectionRoutes()
 	s.accountRoutes()
+	s.teamRoutes()
 	s.zentraleRoutes()
 	s.mux.HandleFunc("GET /api/displays", s.handleDisplays)
 	s.mux.HandleFunc("POST /api/displays/{code}", s.handleAssignDisplay)
@@ -276,7 +277,15 @@ func (s *Server) handleRooms(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"rooms": s.hub.List(t.ID)})
+	rooms := s.hub.List(t.ID)
+	for i := range rooms {
+		if rooms[i].Guest {
+			if acc, err := s.auth.st.Account(rooms[i].Owner); err == nil {
+				rooms[i].Von = acc.Name
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"rooms": rooms})
 }
 
 // handleCreateRoom legt für die Lehrkraft eine neue Tafel (einen Raum) an.
@@ -359,8 +368,8 @@ func (s *Server) handleEndRoom(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
-	if !ok {
+	rm, ok := s.teamRoom(w, t, r.PathValue("code"))
+	if !ok || !ownerOnly(w, t, rm) {
 		return
 	}
 	s.hub.End(rm.Code)
@@ -374,7 +383,7 @@ func (s *Server) handleUploadBackground(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
+	rm, ok := s.teamRoom(w, t, r.PathValue("code"))
 	if !ok {
 		return
 	}
@@ -416,7 +425,7 @@ func (s *Server) handleToolUpload(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
+	rm, ok := s.teamRoom(w, t, r.PathValue("code"))
 	if !ok {
 		return
 	}
@@ -496,7 +505,7 @@ func (s *Server) handleAssignDisplay(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "ungültige Anfrage"})
 		return
 	}
-	rm, ok := s.ownRoom(w, t, p.Room)
+	rm, ok := s.teamRoom(w, t, p.Room)
 	if !ok {
 		return
 	}

@@ -210,6 +210,17 @@ button.active, button.seg.active { background: var(--accent); color: var(--accen
 .pill.warn { background: var(--help-soft); color: var(--help); }
 .pill.demo { background: var(--accent-soft); color: var(--accent-soft-fg); }
 .pill[hidden] { display: none; }
+/* Wer mitsteuert. Reicht die Kopfzeile nicht, bleibt nur das Zeichen (team.js). */
+.team-pill { display: inline-flex; align-items: center; white-space: nowrap; }
+.team-text { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+.team-symbol { display: none; }
+.team-symbol svg { display: block; width: 1.3em; height: 1.3em; }
+.team-pill.eng .team-symbol { display: block; }
+.team-pill.eng .team-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.team-pill.weg { display: none; }
+.menu-zeile { margin: 0; padding: .4rem .7rem; color: var(--ok); font-size: .9rem; }
+.menu-zeile[hidden] { display: none; }
+.team-panel { width: min(25rem, calc(100vw - 16px)); }
 .room-list .pill { margin-left: .5rem; font-weight: 400; }
 /* Seite „Neue Tafel“: links neu anlegen, rechts laufende Tafeln, darunter die
    Demo. Auf schmalen Geräten untereinander, auf großen Bildschirmen größer. */
@@ -1979,7 +1990,11 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .status-balken i { display: block; height: 100%; border-radius: 9px; background: var(--accent); }
 .status-balken.knapp i { background: var(--gelb); }
 .status-fuss { margin: .6rem 0 0; }
-@media (max-width: 700px) { .bg-panel.status-panel, .bg-panel.konten-panel { width: auto; } }
+@media (max-width: 700px) { .bg-panel.status-panel, .bg-panel.konten-panel, .bg-panel.team-panel { width: auto; } }
+
+/* Aufgabe: Eine andere Lehrkraft hat denselben Text geändert. */
+.aufgabe-konflikt { display: grid; gap: .5rem; padding: .6rem .75rem; border-radius: 8px; background: var(--note-bg); color: var(--note-fg); }
+.aufgabe-konflikt[hidden] { display: none; }
 
 /* ---------- Werkzeug: Sitzplan ---------- */
 .sp-plan { display: block; width: 100%; height: 100%; max-height: 100%; }

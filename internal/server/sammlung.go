@@ -15,7 +15,12 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/mitgeliefert"
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/store"
+	"github.com/obi-wahn/digilernbuehne/internal/tools"
 )
+
+// deviceHeader nennt bei Anfragen das Gerät (Client-ID der WebSocket-Verbindung),
+// damit es keinen Hinweis auf seine eigene Aktion bekommt.
+const deviceHeader = "X-Geraet"
 
 // Unterrichtsvorlagen (Aufbau einer Tafel) und Unterrichtsverläufe (mehrere
 // Vorlagen als Phasen): Die Lehrkraft speichert sie unter einem Namen und lädt
@@ -241,7 +246,7 @@ func (s *Server) handleSaveEntry(t Teacher, sh *shelf, w http.ResponseWriter, r 
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	rm, ok := s.ownRoom(w, t, p.Room)
+	rm, ok := s.teamRoom(w, t, p.Room)
 	if !ok {
 		return
 	}
@@ -291,7 +296,7 @@ func (s *Server) target(t Teacher, sh *shelf, w http.ResponseWriter, r *http.Req
 	if !decode(w, r, &p) {
 		return 0, nil, false
 	}
-	rm, ok := s.ownRoom(w, t, p.Room)
+	rm, ok := s.teamRoom(w, t, p.Room)
 	return id, rm, ok
 }
 
@@ -342,6 +347,13 @@ func (s *Server) handleApplyEntry(t Teacher, sh *shelf, w http.ResponseWriter, r
 		sh.fail(w, loadErr)
 		return
 	}
+	if err == nil {
+		what := "hat eine Vorlage geladen"
+		if sh == flows {
+			what = "hat einen Verlauf geladen"
+		}
+		rm.Notice(tools.Actor{Name: t.Name, Account: t.ID, ClientID: r.Header.Get(deviceHeader)}, what)
+	}
 	writeHints(w, hints, err)
 }
 
@@ -368,7 +380,7 @@ func (s *Server) handlePhasePreview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rm, ok := s.ownRoom(w, t, r.PathValue("code"))
+	rm, ok := s.teamRoom(w, t, r.PathValue("code"))
 	if !ok {
 		return
 	}

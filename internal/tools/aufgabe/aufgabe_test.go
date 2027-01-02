@@ -122,3 +122,28 @@ func TestFilesWithoutText(t *testing.T) {
 		t.Fatal("leeren", err)
 	}
 }
+
+// Zwei Lehrkräfte: Nur Genanntes ändert sich, und jedes Feld nennt, wer es war.
+func TestSetKeepsOtherFields(t *testing.T) {
+	in := Tool{}.New()
+	set := func(name, data string) map[string]any {
+		t.Helper()
+		a := tools.Actor{Role: tools.RoleTeacher, Name: name}
+		if err := in.Handle(a, "set", json.RawMessage(data)); err != nil {
+			t.Fatal(err)
+		}
+		return in.View(a).(map[string]any)
+	}
+	set("Eule", `{"title":"Seite 12","text":"Nr. 3","size":"l"}`)
+	set("Fuchs", `{"text":"Nr. 4"}`)
+	v := set("Dachs", `{"students":true}`)
+	if v["title"] != "Seite 12" || v["text"] != "Nr. 4" || v["size"] != "l" || v["students"] != true {
+		t.Fatalf("Angaben: %v", v)
+	}
+	if von := v["von"].(map[string]string); von["title"] != "Eule" || von["text"] != "Fuchs" {
+		t.Fatalf("von: %v", von)
+	}
+	if b := in.View(tools.Actor{Role: tools.RoleBoard}).(map[string]any); b["von"] != nil {
+		t.Fatal("die Tafel braucht den Namen nicht")
+	}
+}

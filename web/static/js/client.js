@@ -51,7 +51,7 @@ export function serverNow() {
  * Abbruch automatisch neu.
  *
  * @param {() => object} makeHello  liefert die Hello-Nachricht (wird bei jedem Verbindungsaufbau neu erzeugt)
- * @param {object} handlers  onWelcome, onStandby, onEnded, onState, onError, onStatus
+ * @param {object} handlers  onWelcome, onStandby, onEnded, onState, onNotice, onError, onStatus
  */
 export function connect(makeHello, handlers) {
   let ws = null;
@@ -106,6 +106,10 @@ export function connect(makeHello, handlers) {
           for (const host of hosts) {
             if (host.container.isConnected) host.live(msg.tool, msg.data);
           }
+          break;
+        case "notice":
+          // Eine andere Lehrkraft hat etwas an der ganzen Tafel geändert.
+          handlers.onNotice?.(msg.message);
           break;
         case "error":
           if (msg.fatal) stopped = true;
