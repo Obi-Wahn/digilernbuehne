@@ -54,6 +54,16 @@ func (in *instance) ApplyTemplate(data json.RawMessage) error {
 		if s == nil {
 			continue
 		}
+		if s.Kind == kindText {
+			p := payload{ID: s.ID, Group: "vorlage", Color: s.Color, Size: s.Size, Pts: s.Pts, Text: s.Text, Lines: s.Lines, Widths: s.Widths, Wrap: s.Wrap}
+			if in.cur().find(s.ID) >= 0 {
+				continue
+			}
+			if _, err := in.text(in.cur(), p); err != nil {
+				return err
+			}
+			continue
+		}
 		if _, err := in.begin(in.cur(), payload{ID: s.ID, Kind: s.Kind, Color: s.Color, Size: s.Size, Pts: s.Pts, Straight: s.Straight}); err != nil {
 			return err
 		}

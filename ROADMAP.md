@@ -19,7 +19,7 @@ Timer, Meldungen (auf Wunsch mit Ort im Schulgebäude und Rückruf), Mitteilunge
 ### Unterricht
 
 - **Unterrichtsvorlagen erweitern:** auf Wunsch Bilder und Dateien mitspeichern (brauchen Platz auf dem Server).
-- **Whiteboard erweitern:** mehrere Seiten, Text und Formen, Zeichnen direkt an einer Touch-Tafel und auf Wunsch einzelne Schüler mitzeichnen lassen.
+- **Whiteboard erweitern:** Zeichnen direkt an einer Touch-Tafel und auf Wunsch einzelne Schüler mitzeichnen lassen.
 - **Feedback und Stimmungsbarometer:** kurze Rückmeldung am Ende der Stunde, auf der Tafel nur als Summe.
 - **Schülerbeiträge:** Texte oder Fotos von Schülergeräten, die erst nach Freigabe der Lehrkraft auf der Tafel erscheinen.
 - **Punktetafel** für Gruppen oder Teams.

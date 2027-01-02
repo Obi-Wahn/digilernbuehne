@@ -37,16 +37,21 @@
 // links oben und rechts unten), liegen immer unter dem Geschriebenen und
 // lassen sich markieren, verschieben und an der Ecke größer ziehen.
 //
+// Mit „Text“ tippt die Lehrkraft direkt auf die Fläche (js/tippen.js). Ein Text
+// ist ein Strich der Art „text“ mit zwei Punkten (Ecken). „text“ nennt immer
+// den ganzen Text; Tafel und Schülergeräte sehen schon das Tippen live.
+//
 // Der Laserpointer (js/laser.js) zeigt einen roten Punkt oder zieht einen
 // Leuchtstrich, der von selbst verschwindet. Er gehört nicht zur Zeichnung.
 import { h, toolFileUrl } from "/js/client.js";
-import { rahmen, umkreist } from "/js/auswahl.js";
+import { isBox, rahmen, umkreist } from "/js/auswahl.js";
 import { farbschema } from "/js/farbschema.js";
 import { joined, lineEnds, recognize, straightLine } from "/js/formen.js";
 import { cells, MAX_CELLS, vorlage, VORLAGEN } from "/js/formen-vorlagen.js";
 import { kritzelei, ueberkritzelt } from "/js/kritzeln.js";
 import { KEEPALIVE_MS, Laser, LINGER_MS } from "/js/laser.js";
 import { isPdf, openPdf, parsePages } from "/js/pdf.js";
+import { drawText, isText, scaleText, TEXT_STEP, textEditor, textLines, textSizeAt, textStepOf } from "/js/tippen.js";
 
 const WIDTH = 10000; // Breite der Fläche in Einheiten (wie im Go-Teil)
 const PREFS_KEY = "dlb-whiteboard";
@@ -107,7 +112,8 @@ class Surface {
     this.selected = new Set(); // markierte Striche (nur bei der Lehrkraft)
     this.lasso = null; // Schlinge, die gerade gezogen wird: [[x, y], …]
     this.onSelection = null; // meldet, wenn sich Auswahl oder ihre Lage geändert hat
-    this.mine = new Set(); // Formen und Verschiebungen, die dieses Gerät selbst setzt (Echo vom Server überspringen)
+    this.editing = null; // ID des Textes, der hier gerade im Schreibfeld steht
+    this.mine = new Set(); // Formen, Texte und Verschiebungen, die dieses Gerät selbst setzt (Echo vom Server überspringen)
     this.drawn = 0; // so viele Striche liegen schon auf der Ebene base
     this.baseDirty = true;
     this.frame = 0;
@@ -180,7 +186,7 @@ class Surface {
   }
 
   grow(s, from = 0) {
-    const pad = s.size;
+    const pad = isBox(s) ? 0 : s.size;
     for (let i = from * 3; i < s.pts.length; i += 3) {
       if (s.pts[i] + pad > this.extent.x) this.extent.x = s.pts[i] + pad;
       if (s.pts[i + 1] + pad > this.extent.y) this.extent.y = s.pts[i + 1] + pad;
@@ -323,20 +329,31 @@ class Surface {
     return this.selected.size ? rahmen(this.strokes.filter((s) => this.selected.has(s.id))) : null;
   }
 
-  /** Das markierte Bild, wenn genau eines und sonst nichts markiert ist. */
-  selectedPicture() {
+  /** Das markierte Bild oder der markierte Text, wenn sonst nichts markiert ist. */
+  selectedBox() {
     if (this.selected.size !== 1) return null;
     const s = this.byId.get([...this.selected][0]);
-    return s && isPicture(s) ? s : null;
+    return s && isBox(s) ? s : null;
   }
 
   /** Mitte des Griffs an der Ecke rechts unten, ganz auf der Fläche. */
   handle() {
-    const s = this.selectedPicture();
+    const s = this.selectedBox();
     if (!s) return null;
     const edge = HANDLE_R + 2;
     const at = (v, off, size) => (Math.min(v * this.scale + off, size - edge) - off) / this.scale;
     return [at(s.pts[3], this.offX, this.W), at(s.pts[4], this.offY, this.H)];
+  }
+
+  /** Text, der gerade im Schreibfeld steht, hier nicht zeichnen (null = keiner). */
+  setEditing(id) {
+    this.editing = id;
+    this.invalidate();
+  }
+
+  /** Farbe eines Strichs, der an (x, y) beginnt. */
+  ink(color, x, y) {
+    return (color === "fg" ? this.inkAt(x, y) : this.palette[color]) || this.palette.fg;
   }
 
   /** Gelöschte Striche aus der Auswahl nehmen. */
@@ -420,6 +437,12 @@ class Surface {
         if (this.mine.has(m.group) && !m.local) return;
         this.move(m.items || [], !!m.live);
         break;
+      case "text": {
+        // Eigenes Echo: Hier ist das Tippen schon weiter.
+        if (this.mine.has(m.group) && !m.local) return;
+        this.setText(m);
+        break;
+      }
       case "laser":
         // Eigenes Echo: Hier leuchtet der Laser schon.
         if (!this.mine.has(m.id) || m.local) this.laser.apply(m);
@@ -481,6 +504,32 @@ class Surface {
     if (items.some((it) => this.selected.has(it.id))) this.onSelection?.();
   }
 
+  /** Text in einer neuen Fassung (stroke), oder weg (ohne stroke). */
+  setText({ id, index, stroke, live }) {
+    const old = this.byId.get(id);
+    if (!stroke) {
+      if (!old) return;
+      this.strokes = this.strokes.filter((s) => s !== old);
+      this.byId.delete(id);
+      this.active.delete(id);
+      this.pruneSelection();
+    } else {
+      const s = norm(stroke);
+      if (old) Object.assign(old, s);
+      else {
+        this.strokes.splice(Math.min(index ?? Infinity, this.strokes.length), 0, s);
+        this.byId.set(id, s);
+      }
+    }
+    // Beim Tippen und Ziehen (live) liegt er auf der Ebene der entstehenden Striche.
+    if (!live || !stroke || !this.active.has(id)) this.baseDirty = true;
+    if (live && stroke) this.active.add(id);
+    else this.active.delete(id);
+    if (!live) this.recomputeExtent();
+    else if (stroke) this.grow(this.byId.get(id));
+    if (this.selected.has(id)) this.onSelection?.();
+  }
+
   /** Strich ist fertig: auf die Ebene der fertigen Striche legen. */
   finish(id) {
     if (!this.active.delete(id)) return;
@@ -523,7 +572,7 @@ class Surface {
       const u = this.cleared(this.under);
       this.drawBackground(u);
       const c = this.cleared(this.base);
-      for (const s of this.strokes) if (!this.active.has(s.id)) this.drawStroke(isPicture(s) ? u : c, s);
+      for (const s of this.strokes) if (!this.active.has(s.id) && s.id !== this.editing) this.drawStroke(isPicture(s) ? u : c, s);
     }
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -536,7 +585,7 @@ class Surface {
     ctx.drawImage(this.base, 0, 0);
     if (this.active.size || this.preview || this.selected.size || this.lasso) {
       this.inUnits(ctx);
-      for (const s of this.strokes) if (!isPicture(s) && this.active.has(s.id)) this.drawStroke(ctx, s);
+      for (const s of this.strokes) if (!isPicture(s) && this.active.has(s.id) && s.id !== this.editing) this.drawStroke(ctx, s);
       if (this.preview) this.drawStroke(ctx, this.preview);
       this.drawSelection(ctx);
     }
@@ -545,8 +594,8 @@ class Surface {
   /** Markierte Striche hinterlegen, dazu gestrichelt Rahmen und Schlinge. */
   drawSelection(ctx) {
     const px = 1 / this.scale; // ein Bildschirmpunkt in Einheiten
-    // Bilder bekommen nur den Rahmen, sonst verschwände das Geschriebene darauf.
-    const selected = this.strokes.filter((s) => this.selected.has(s.id) && !isPicture(s));
+    // Bilder und Texte bekommen nur den Rahmen, sonst verschwände das Geschriebene darauf.
+    const selected = this.strokes.filter((s) => this.selected.has(s.id) && !isBox(s));
     for (const s of selected) this.drawStroke(ctx, { ...s, kind: "marker", color: "blau", size: s.size + 10 * px });
     // Darüber noch einmal der Strich selbst, damit er seine Farbe behält
     // (Textmarker nicht, er würde doppelt so dunkel).
@@ -589,7 +638,8 @@ class Surface {
     ctx.lineJoin = "round";
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
-    if (s.straight && n > 1) {
+    if (isText(s)) drawText(ctx, s);
+    else if (s.straight && n > 1) {
       // Linie oder Form: gerade Stücke, gleich breit, Ecken spitz genug.
       ctx.globalAlpha = s.kind === "marker" ? MARKER_ALPHA : 1;
       ctx.lineWidth = s.kind === "marker" ? s.size : widthAt(s.size, pts[2]);
@@ -645,6 +695,11 @@ class Surface {
     return this.strokes.findLast((s) => isPicture(s) && contains(s, x, y))?.id;
   }
 
+  /** Der oberste Text an Punkt (x, y), auch zwischen den Zeilen. */
+  textAt(x, y) {
+    return this.strokes.findLast((s) => isText(s) && contains(s, x, y));
+  }
+
   /**
    * Striche, die der Radierer an Punkt (x, y) mit Radius r berührt. Bilder
    * nicht: Wer darauf radiert, meint das Geschriebene.
@@ -653,6 +708,12 @@ class Surface {
     const out = [];
     for (const s of this.strokes) {
       if (isPicture(s)) continue;
+      if (isText(s)) {
+        // Die Zeilen selbst, nicht der leere Platz neben einer kurzen Zeile.
+        const near = r / 3;
+        if (textLines(s).some(([x0, y0, x1, y1]) => x1 > x0 && x >= x0 - near && x <= x1 + near && y >= y0 && y <= y1)) out.push(s.id);
+        continue;
+      }
       const pad = r + (s.kind === "marker" ? s.size : widthAt(s.size, 100)) / 2;
       const pts = s.pts;
       for (let i = 0; i < pts.length; i += 3) {
@@ -716,7 +777,7 @@ class Surface {
 
 const isPicture = (s) => s.kind === "bild";
 
-/** Liegt (x, y) auf dem Bild s? */
+/** Liegt (x, y) im Kasten von s (Bild oder Text)? */
 function contains(s, x, y) {
   return x >= s.pts[0] && x <= s.pts[3] && y >= s.pts[1] && y <= s.pts[4];
 }
@@ -758,7 +819,8 @@ async function pictureRatio(file) {
 }
 
 function norm(s) {
-  return { id: s.id, image: s.image, kind: s.kind, color: s.color, size: s.size || 0, straight: !!s.straight, pts: Array.isArray(s.pts) ? s.pts.slice() : [] };
+  return { id: s.id, image: s.image, kind: s.kind, color: s.color, size: s.size || 0, straight: !!s.straight, pts: Array.isArray(s.pts) ? s.pts.slice() : [],
+    text: s.text || "", lines: s.lines || [], widths: s.widths || [], wrap: s.wrap || 0 };
 }
 
 /** Glatte Linie durch die Mittelpunkte zwischen den Punkten. */
@@ -952,6 +1014,7 @@ function loadPrefs() {
     prefs.step = [0, 1, 2].includes(prefs.size) ? 6 * (prefs.size + 1) : SIZE_DEFAULT;
   }
   delete prefs.size;
+  if (!(Number.isInteger(prefs.textStep) && prefs.textStep >= 0 && prefs.textStep <= SIZE_STEPS)) prefs.textStep = TEXT_STEP;
   return prefs;
 }
 
@@ -986,6 +1049,7 @@ const ICONS = {
   zahlenstrahl: ["M2 12h20", "M19 9.5l3 2.5-3 2.5", "M5 9v6M8.5 10.5v3M12 9v6M15.5 10.5v3"],
   tabelle: ["M3 4.5h18v15H3z", "M9 4.5v15M15 4.5v15", "M3 9.5h18M3 14.5h18"],
   sprechblase: ["M6 4h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3h-7l-5.5 4.5L7 16H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"],
+  text: ["M5 7.5V4.5h14v3", "M12 4.5v15", "M9 19.5h6"],
   undo: ["M9 7L4.5 11.5 9 16", "M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2"],
   redo: ["M15 7l4.5 4.5L15 16", "M19.5 11.5H10a5.5 5.5 0 0 0 0 11h2"],
   gross: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
@@ -1017,6 +1081,8 @@ function teacherView(el, ctx) {
   // Aktionen zu Strichen nennen ihre Seite, damit nichts auf eine andere
   // Seite gerät, wenn gerade umgeblättert wird.
   const act = (action, data = {}, page = surface.page) => ctx.action(action, page ? { ...data, page } : data);
+  /** Rückgängig, Wiederholen, Alles löschen: erst den offenen Text übernehmen. */
+  const step = (action) => (editor.finish(), act(action));
   // Laserpunkt dieses Geräts; pts ist null, solange er aus ist.
   const dot = { id: `laser-${Math.random().toString(36).slice(2, 10)}`, pts: null, page: null, pointerId: null, timer: 0, hiding: 0 };
   surface.mine.add(dot.id);
@@ -1055,20 +1121,34 @@ function teacherView(el, ctx) {
   // Farbe und Breite so, wie sie auf der Fläche ankommen.
   const sizeInput = h("input", { type: "range", min: "0", max: String(SIZE_STEPS), step: "1", title: "Stiftgröße", "aria-label": "Stiftgröße",
     oninput: () => {
-      setPref("step", Number(sizeInput.value));
+      const step = Number(sizeInput.value);
+      if (sizesText()) {
+        prefs.textStep = step;
+        editor.set({ size: textSizeAt(step) });
+        setPref("textStep", step);
+      } else setPref("step", step);
       showSample();
     },
     onpointerdown: () => showSample(),
+    onchange: () => editor.focus(),
     onblur: () => (sizeSample.hidden = true) });
   const sizeLine = h("span");
   const sizeSample = h("div", { class: "wb-groesse-probe wb-tafelfarben", "aria-hidden": "true", hidden: true }, sizeLine);
   const sizeGroup = h("div", { class: "wb-gruppe wb-groesse" }, sizeInput, sizeSample);
   let sampleTimer = 0;
+  /** Stellt der Regler gerade die Schriftgröße ein? */
+  const sizesText = () => editor.active || (!armed && prefs.tool === "text");
   function showSample() {
+    if (editor.active) return; // der Text selbst zeigt die Größe
     for (const k of ["tafel", "kachel"]) sizeSample.dataset[k] = box.dataset[k] || "";
     // Weißer Grund bei Grundfarbe „Weiß“ und auf eingefügten Seiten.
     sizeSample.classList.toggle("wb-probe-weiss", !!surface.bg || box.dataset.flaeche === "weiss");
     const marker = prefs.tool === "marker";
+    const text = sizesText();
+    sizeLine.textContent = text ? "Abc" : "";
+    sizeSample.classList.toggle("wb-probe-text", text);
+    sizeLine.style.fontSize = text ? `${textSizeAt(prefs.textStep) * surface.scale}px` : "";
+    sizeLine.style.color = surface.palette[prefs.color];
     sizeLine.style.height = `${Math.max(1, strokeSize(marker) * surface.scale)}px`;
     sizeLine.style.background = surface.palette[marker ? `marker-${prefs.color}` : prefs.color];
     sizeLine.style.opacity = marker ? String(MARKER_ALPHA) : "";
@@ -1096,10 +1176,12 @@ function teacherView(el, ctx) {
       h("label", { class: "inline" }, "Zeilen ", cellInput("rows", "Zeilen der Tabelle"))),
     ...shapeItems.slice(4),
   );
+  const textBtn = toolBtn("text", "Text tippen: Stelle antippen und schreiben", "Text");
+  tools.push(textBtn);
   // Farbtupfer in den Farben der Tafel-Kacheln (Weiß statt Schwarz auf dunkler Tafel).
   const colorGroup = h("div", { class: "wb-gruppe wb-farben wb-tafelfarben" }, ...colorBtns);
-  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => act("undo") }, icon(ICONS.undo), nameText("Rückgängig"));
-  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => act("redo") }, icon(ICONS.redo), nameText("Wiederholen"));
+  const undo = h("button", { type: "button", class: "wb-knopf", title: "Rückgängig (Strg+Z)", "aria-label": "Rückgängig", onclick: () => step("undo") }, icon(ICONS.undo), nameText("Rückgängig"));
+  const redo = h("button", { type: "button", class: "wb-knopf", title: "Wiederholen (Strg+Y)", "aria-label": "Wiederholen", onclick: () => step("redo") }, icon(ICONS.redo), nameText("Wiederholen"));
   const bigBtn = h("button", { type: "button", class: "wb-knopf wb-gross", title: "Große Ansicht: Whiteboard nur auf diesem Gerät groß", "aria-label": "Große Ansicht", onclick: () => setBig(!big) }, icon(ICONS.gross), h("span", { class: "wb-gross-text" }, "Große Ansicht"));
   // Kachel über die ganze Tafel und zurück (wie Doppelklick auf der Bühne).
   const fillBtn = h("button", { type: "button", class: "small wb-fuellen", "aria-pressed": "false", onclick: () => ctx.toggleFull?.() }, "Tafel füllen");
@@ -1130,11 +1212,11 @@ function teacherView(el, ctx) {
   const quickStudents = quickBtn("schueler", "Bei Schülern groß", "Schüler groß", "Bei allen Schülern groß zeigen", () => ctx.action("big", { on: !view?.big }));
   const quick = h("div", { class: "wb-gruppe wb-schnell wb-schnell-rechts" }, quickImport, quickFill, quickStudents);
   // Steht neben „Rückgängig“, weil ein Tipp darauf alles zurückholt.
-  const quickClear = quickBtn("loeschen", "Alles löschen", "Alles löschen", "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", () => act("clear"));
+  const quickClear = quickBtn("loeschen", "Alles löschen", "Alles löschen", "Alle Striche und verschiebbaren Bilder dieser Seite löschen (mit „Rückgängig“ kommen sie zurück)", () => step("clear"));
   quickClear.classList.add("danger", "wb-schnell-loeschen");
   // Die Reihenfolge ist in der hohen Leiste dieselbe, damit nichts umherwandert.
   const bar = h("div", { class: "wb-leiste", role: "toolbar", "aria-label": "Zeichenwerkzeuge" },
-    h("div", { class: "wb-gruppe wb-links" }, ...tools, shapeBtn, shapeMenu, laserMenu),
+    h("div", { class: "wb-gruppe wb-links" }, ...tools.filter((b) => b !== textBtn), shapeBtn, textBtn, shapeMenu, laserMenu),
     h("div", { class: "wb-gruppe" }, undo, redo, quickClear),
     h("div", { class: "wb-gruppe" }, pageNav, quickPages),
     colorGroup,
@@ -1156,7 +1238,7 @@ function teacherView(el, ctx) {
   const studentsBig = h("input", { type: "checkbox", onchange: () => ctx.action("big", { on: studentsBig.checked }) });
   const studentsSave = h("input", { type: "checkbox", onchange: () => ctx.action("save", { on: studentsSave.checked }) });
   const savePng = h("button", { type: "button", class: "small", onclick: download }, "Als Bild speichern");
-  const clear = h("button", { type: "button", class: "small danger", title: "Alle Striche und verschiebbaren Bilder dieser Seite löschen", onclick: () => act("clear") }, "Alles löschen");
+  const clear = h("button", { type: "button", class: "small danger", title: "Alle Striche und verschiebbaren Bilder dieser Seite löschen", onclick: () => step("clear") }, "Alles löschen");
   const hint = h("p", { class: "small-text muted wb-hinweis" });
 
   // Seiten: PDF oder Bilder als Hintergrund einfügen, leere Seite, entfernen.
@@ -1216,9 +1298,16 @@ function teacherView(el, ctx) {
   // Das Menü hängt am Zahnrad und liegt über der Fläche.
   menuBtn.parentNode.append(menu);
   // Knopf an der Auswahl. Berührungen gehören ihm, nicht der Fläche darunter.
-  const deleteBtn = h("button", { type: "button", class: "wb-knopf wb-auswahl-loeschen", title: "Markiertes löschen (Entf)", "aria-label": "Markiertes löschen", hidden: true, onclick: eraseSelected }, icon(ICONS.loeschen));
-  for (const type of ["pointerdown", "touchstart", "touchmove"]) deleteBtn.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
-  box.append(deleteBtn);
+  const deleteBtn = h("button", { type: "button", class: "wb-knopf wb-auswahl-loeschen", title: "Markiertes löschen (Entf)", "aria-label": "Markiertes löschen", hidden: true, onclick: eraseSelected }, icon(ICONS.loeschen), h("span", { class: "wb-auswahl-text" }, "Löschen"));
+  const editBtn = h("button", { type: "button", class: "wb-knopf wb-auswahl-loeschen wb-text-aendern", title: "Text ändern", hidden: true,
+    onclick: () => {
+      const s = surface.selectedBox();
+      if (s && isText(s)) openText(s);
+    } }, icon(ICONS.stift), h("span", { class: "wb-auswahl-text" }, "Text ändern"));
+  for (const b of [deleteBtn, editBtn]) {
+    for (const type of ["pointerdown", "touchstart", "touchmove"]) b.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+  }
+  box.append(editBtn, deleteBtn);
   const drawing = h("div", { class: "wb-zeichnen" }, bar, box);
   el.append(drawing);
 
@@ -1230,6 +1319,7 @@ function teacherView(el, ctx) {
     if (on) arm(null);
   }
   function arm(t) {
+    if (t) editor.finish();
     armed = t;
     paint();
   }
@@ -1330,21 +1420,105 @@ function teacherView(el, ctx) {
     act("end", { id: stroke.id }, page);
   }
 
+  // --- Text tippen ---
+  /** Kennung für eine Folge von Textänderungen; ihr Echo vom Server gilt hier nicht. */
+  function newGroup() {
+    const g = newStrokeId();
+    surface.mine.add(g);
+    return g;
+  }
+  /** Fassung eines Textes hier zeigen und verschicken; ohne Text wird er weggenommen. */
+  function sendText(s, { group, live = false, page = surface.page }) {
+    surface.apply({ op: "text", page, id: s.id, stroke: s.text ? s : null, group, live, local: true });
+    const { id, text, lines, widths, wrap, color, size, pts } = s;
+    return act("text", { id, group, live, ...(text ? { text, lines, widths, wrap, color, size, pts } : {}) }, page);
+  }
+  const editor = textEditor(box, surface, {
+    area,
+    newId: () => newGroup(),
+    icon: icon(ICONS.fertig),
+    send: sendText,
+    onPlace: showCaret,
+    onChange(id) {
+      // Über „Text fertig“ beendet: beim Markieren bleibt der Text ausgewählt.
+      if (!editor.active) {
+        showCaret();
+        if (big) requestAnimationFrame(() => big && layoutBig());
+        if (id && prefs.tool === "auswahl" && surface.byId.has(id)) surface.select([id]);
+      }
+      paint();
+    },
+  });
+  function openText(s) {
+    surface.select([]);
+    editor.open(s);
+  }
+  /** Mit dem Werkzeug „Text“ angetippt: vorhandenen Text ändern oder hier einen neuen beginnen. */
+  function tapText([x, y]) {
+    const s = surface.textAt(x, y);
+    if (s) return openText(s);
+    const size = textSizeAt(prefs.textStep);
+    const [x0, y0, x1, y1] = area();
+    openText({
+      size, color: prefs.color,
+      x: Math.round(Math.max(x0, Math.min(x, x1 - Math.min(4 * size, (x1 - x0) / 2)))),
+      y: Math.round(Math.max(y0, Math.min(y - 0.6 * size, y1 - 1.25 * size))),
+    });
+  }
+  /**
+   * Große Ansicht: Verdeckt die Bildschirmtastatur die Schreibmarke, rutscht
+   * nur die Fläche hoch. Die Leiste bleibt, wo sie ist.
+   */
+  function showCaret() {
+    const vv = window.visualViewport;
+    const at = big && editor.active ? editor.caret : null;
+    overlay.style.top = at && vv?.offsetTop ? `${vv.offsetTop}px` : "";
+    let up = 0;
+    if (at && vv) {
+      const top = box.offsetTop; // im Overlay, ohne die Verschiebung
+      const space = vv.height - top;
+      up = Math.max(0, Math.min(Math.max(at.bottom + 16, at.button + 8) - space, at.top - 12));
+    }
+    box.style.transform = up ? `translateY(${-Math.round(up)}px)` : "";
+    box.style.clipPath = up ? `inset(${Math.round(up)}px 0 0 0)` : "";
+  }
+  const onViewport = () => editor.active && showCaret();
+  window.visualViewport?.addEventListener("resize", onViewport);
+  window.visualViewport?.addEventListener("scroll", onViewport);
+  const resendText = () => editor.resend();
+  window.addEventListener("dlb-verbunden", resendText);
+
   function pressed(btn, on) {
     btn.classList.toggle("aktiv", on);
     btn.setAttribute("aria-pressed", String(on));
   }
   function setPref(k, v) {
+    if (k === "tool") editor.finish();
     prefs[k] = v;
     save();
+    if (k === "color") {
+      if (editor.active) {
+        editor.set({ color: v });
+        editor.focus();
+      } else if (prefs.tool === "auswahl" && !armed && !current) {
+        // Markierten Text umfärben.
+        for (const s of surface.strokes) {
+          if (isText(s) && surface.selected.has(s.id) && s.color !== v) sendText({ ...s, color: v }, { group: newGroup() });
+        }
+      }
+    }
     paint();
   }
   function paint() {
     for (const b of tools) b.classList.toggle("aktiv", !armed && b.dataset.wbTool === prefs.tool);
-    for (const b of colorBtns) b.classList.toggle("aktiv", b.dataset.wbColor === prefs.color);
+    for (const b of colorBtns) b.classList.toggle("aktiv", b.dataset.wbColor === (editor.color || prefs.color));
     for (const b of [...tools, ...colorBtns]) b.setAttribute("aria-pressed", String(b.classList.contains("aktiv")));
-    sizeInput.value = String(prefs.step);
-    sizeInput.setAttribute("aria-valuetext", `${prefs.step + 1} von ${SIZE_STEPS + 1}`);
+    const text = sizesText();
+    const level = editor.active ? textStepOf(editor.size) : text ? prefs.textStep : prefs.step;
+    sizeInput.value = String(level);
+    sizeInput.title = text ? "Schriftgröße" : "Stiftgröße";
+    sizeInput.setAttribute("aria-label", sizeInput.title);
+    sizeInput.setAttribute("aria-valuetext", `${level + 1} von ${SIZE_STEPS + 1}`);
     shapeBtn.classList.toggle("aktiv", !!armed);
     penOnly.checked = prefs.penOnly;
     shapes.checked = prefs.shapes !== false;
@@ -1403,7 +1577,7 @@ function teacherView(el, ctx) {
    */
   let barWaits = false;
   function chooseBar() {
-    barWaits = !!current;
+    barWaits = !!current || editor.active;
     if (barWaits) return;
     overlay.classList.remove("wb-hoch");
     const w = widthBig();
@@ -1415,13 +1589,19 @@ function teacherView(el, ctx) {
   for (const type of ["pointerup", "pointercancel"]) {
     box.addEventListener(type, () => barWaits && requestAnimationFrame(() => big && layoutBig()));
   }
+  let laidWidth = 0;
   function layoutBig() {
+    // Beim Tippen macht die Bildschirmtastatur das Fenster niedriger. Davon
+    // soll sich nichts umordnen; nach dem Tippen wird neu gerechnet.
+    if (editor.active && laidWidth === window.innerWidth) return showCaret();
+    laidWidth = window.innerWidth;
     chooseBar();
     const w = widthBig();
     box.style.width = `${Math.floor(w)}px`;
     box.style.height = `${Math.floor(w / aspect)}px`;
   }
   function setBig(on) {
+    editor.finish();
     big = on;
     hideDot(); // die Fläche rutscht unter dem Zeiger weg
     if (on) {
@@ -1448,6 +1628,15 @@ function teacherView(el, ctx) {
     if (!big && !el.contains(document.activeElement)) return;
     const mod = e.ctrlKey || e.metaKey;
     const typing = e.target instanceof Element && e.target.matches("input, select, textarea");
+    if (editor.owns(e.target)) {
+      // Im Schreibfeld gehören die Tasten dem Text, auch Strg+Z.
+      if (e.key === "Escape") editor.cancel();
+      else if (e.key === "Enter" && mod) editor.finish(true);
+      else return void e.stopPropagation();
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (e.key === "Escape" && !menu.hidden) setMenu(false);
     else if (e.key === "Escape" && !shapeMenu.hidden) setShapeMenu(false);
     else if (e.key === "Escape" && !laserMenu.hidden) setLaserMenu(false);
@@ -1457,8 +1646,8 @@ function teacherView(el, ctx) {
       surface.select([]);
     } else if ((e.key === "Delete" || e.key === "Backspace") && surface.selected.size && !typing) eraseSelected();
     else if (big && e.key === "Escape") setBig(false);
-    else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) act("undo");
-    else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) act("redo");
+    else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey) step("undo");
+    else if (mod && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) step("redo");
     else return;
     e.preventDefault();
     e.stopPropagation(); // Escape schließt sonst auch das Einstellungsfenster
@@ -1466,7 +1655,7 @@ function teacherView(el, ctx) {
   document.addEventListener("keydown", onKey, true);
 
   // --- Zeichnen ---
-  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}, {…, lasso} oder {…, move}, {…, dot} oder {…, beam}
+  let current = null; // {pointerId, type, stroke, sent, timer, erase, anchor, hold, shape, shapePts} oder {…, form, from, to}, {…, lasso} oder {…, move}, {…, dot}, {…, beam} oder {…, tap}
   let lastPen = 0; // Ende des letzten Stiftstrichs (Handballen kurz danach ignorieren)
   const rand = () => Math.random().toString(36).slice(2, 8);
   let counter = 0;
@@ -1554,7 +1743,7 @@ function teacherView(el, ctx) {
   function startSelect(e) {
     const at = point(e);
     const c = { pointerId: e.pointerId, type: e.pointerType, page: surface.page, anchor: [e.clientX, e.clientY], from: at };
-    const pic = onHandle(at, e.pointerType !== "mouse") ? surface.selectedPicture() : null;
+    const pic = onHandle(at, e.pointerType !== "mouse") ? surface.selectedBox() : null;
     if (pic) {
       // Größe ändern: Die Ecke links oben bleibt, das Seitenverhältnis auch.
       const [x, y] = pic.pts;
@@ -1563,14 +1752,15 @@ function teacherView(el, ctx) {
       const [, , x1, y1] = area();
       c.move = {
         group: newStrokeId(), start: [place0(pic)], begun: false,
-        resize: { x, y, w, h: hgt, max: Math.max(1, Math.min((x1 - x) / w, (y1 - y) / hgt)), min: Math.min(1, MIN_PICTURE / Math.min(w, hgt)) },
+        text: isText(pic) ? structuredClone(pic) : null, // Text: Die Schrift wächst mit.
+        resize: { x, y, w, h: hgt, max: Math.max(1, Math.min((x1 - x) / w, (y1 - y) / hgt)), min: isText(pic) ? Math.min(1, textSizeAt(0) / pic.size) : Math.min(1, MIN_PICTURE / Math.min(w, hgt)) },
       };
     } else if (inSelection(at)) {
       const strokes = surface.strokes.filter((s) => surface.selected.has(s.id));
       const b = rahmen(strokes);
       // Nichts über den Rand schieben (dort würde alles verkleinert). Was
       // schon übersteht, darf nur nach innen. grow() rechnet die volle Breite.
-      const pad = Math.max(...strokes.map((s) => s.size)) / 2;
+      const pad = Math.max(...strokes.map((s) => (isBox(s) ? 0 : s.size))) / 2;
       const [x0, y0, x1, y1] = area();
       c.move = {
         group: newStrokeId(),
@@ -1605,9 +1795,19 @@ function teacherView(el, ctx) {
     if (!m.begun) {
       m.begun = true;
       surface.mine.add(m.group);
-      deleteBtn.hidden = true;
+      deleteBtn.hidden = editBtn.hidden = true;
     }
     const [x, y] = point(last);
+    if (m.text) {
+      const now = scaleText(m.text, growth(m.resize, x - c.from[0], y - c.from[1]));
+      m.now = now;
+      surface.apply({ op: "text", page: c.page, id: now.id, stroke: now, group: m.group, live: true, local: true });
+      c.timer ||= setTimeout(() => {
+        c.timer = 0;
+        sendText(m.now, { group: m.group, live: true, page: c.page });
+      }, 40);
+      return;
+    }
     m.items = m.resize ? resized(m, x - c.from[0], y - c.from[1]) : shifted(m, x - c.from[0], y - c.from[1]);
     surface.apply({ op: "move", page: c.page, items: m.items, group: m.group, live: true, local: true });
     // Je mehr Striche, desto seltener; sehr viele erst beim Loslassen.
@@ -1624,11 +1824,14 @@ function teacherView(el, ctx) {
     const y = Math.min(Math.max(dy, m.dy[0]), m.dy[1]);
     return m.start.map((s) => ({ ...s, x: s.x + x, y: s.y + y }));
   }
-  /** Größe aus dem Weg des Griffs, gemessen entlang der Diagonale des Bildes. */
+  /** Vergrößerung aus dem Weg des Griffs, gemessen entlang der Diagonale. */
+  function growth(r, dx, dy) {
+    const f = 1 + (dx * r.w + dy * r.h) / (r.w * r.w + r.h * r.h);
+    return Math.min(Math.max(f, r.min), r.max);
+  }
   function resized(m, dx, dy) {
     const r = m.resize;
-    const f = 1 + (dx * r.w + dy * r.h) / (r.w * r.w + r.h * r.h);
-    const k = Math.min(Math.max(f, r.min), r.max);
+    const k = growth(r, dx, dy);
     return [{ id: m.start[0].id, x: r.x, y: r.y, w: Math.floor(r.w * k), h: Math.floor(r.h * k) }];
   }
   /** Umkreisen, Antippen oder Ziehen ist zu Ende; cancelled stellt alles zurück. */
@@ -1637,6 +1840,11 @@ function teacherView(el, ctx) {
     const lasso = surface.lasso;
     surface.lasso = null;
     surface.schedule();
+    if (c.move?.begun && c.move.text) {
+      sendText(cancelled ? c.move.text : c.move.now, { group: c.move.group, page: c.page });
+      placeDelete();
+      return;
+    }
     if (c.move?.begun) {
       const { group, start } = c.move;
       const items = cancelled ? start : c.move.items;
@@ -1650,12 +1858,16 @@ function teacherView(el, ctx) {
     // Angetippt: der oberste Strich dort. Ein Tipp in die Auswahl neben alle
     // Striche lässt sie bestehen.
     // Geschriebenes geht vor, sonst zählt das Bild darunter.
-    const hit = surface.hits(c.from[0], c.from[1], Math.max(150, 14 / surface.scale)).pop() || surface.pictureAt(c.from[0], c.from[1]);
-    if (hit) {
+    const hit = surface.hits(c.from[0], c.from[1], Math.max(150, 14 / surface.scale)).pop() || surface.textAt(c.from[0], c.from[1])?.id || surface.pictureAt(c.from[0], c.from[1]);
+    const marked = surface.selectedBox();
+    // Noch ein Tipp auf den markierten Text: ändern.
+    if (hit && marked?.id === hit && isText(marked)) {
+      if (!c.move?.resize) openText(marked);
+    } else if (hit) {
       if (!surface.selected.has(hit)) surface.select([hit]);
       // Noch ein Tipp auf das markierte Bild hebt die Markierung auf. Füllt es
       // die Fläche, gäbe es sonst keine Stelle daneben.
-      else if (!c.move?.resize && surface.selectedPicture()) surface.select([]);
+      else if (!c.move?.resize && marked) surface.select([]);
     } else if (!c.move) surface.select([]);
   }
   function eraseSelected() {
@@ -1664,22 +1876,32 @@ function teacherView(el, ctx) {
     surface.apply({ op: "remove", ids });
     for (let i = 0; i < ids.length; i += ERASE_CHUNK) act("erase", { ids: ids.slice(i, i + ERASE_CHUNK) });
   }
-  /** Löschknopf rechts über den Rahmen setzen, oder darunter, wenn oben kein Platz ist. */
+  /** Knöpfe rechts über den Rahmen setzen, oder darunter, wenn oben kein Platz ist. */
   function placeDelete() {
     const b = surface.selectionBox();
+    const marked = surface.selectedBox();
     deleteBtn.hidden = !b || !!current?.move?.begun;
+    editBtn.hidden = deleteBtn.hidden || !marked || !isText(marked);
     if (deleteBtn.hidden) return;
-    const size = deleteBtn.offsetWidth || 40;
+    deleteBtn.classList.toggle("wb-mit-text", !editBtn.hidden);
+    const size = deleteBtn.offsetHeight || 40;
+    const wide = deleteBtn.offsetWidth || 40;
+    const more = editBtn.hidden ? 0 : editBtn.offsetWidth + 6;
     const top = b.y0 * surface.scale + surface.offY - SELECTION_PAD - 6 - size;
-    const grip = surface.selectedPicture() ? HANDLE_R : 0;
+    const grip = marked ? HANDLE_R : 0;
     const below = b.y1 * surface.scale + surface.offY + SELECTION_PAD + 6 + grip;
     // Großes Bild ohne Platz darüber: in die Ecke des Bildes, nicht auf den Griff.
-    const inside = grip && (b.y1 - b.y0) * surface.scale > 2 * size + 20 ? Math.max(4, b.y0 * surface.scale + surface.offY + 6) : 0;
-    const left = b.x1 * surface.scale + surface.offX + SELECTION_PAD - size;
-    deleteBtn.style.left = `${Math.min(Math.max(left, 4), surface.W - size - 4)}px`;
-    deleteBtn.style.top = `${top >= 4 ? top : inside || Math.min(below, surface.H - size - 4)}px`;
+    const inside = grip && !more && (b.y1 - b.y0) * surface.scale > 2 * size + 20 ? Math.max(4, b.y0 * surface.scale + surface.offY + 6) : 0;
+    const right = Math.min(Math.max(b.x1 * surface.scale + surface.offX + SELECTION_PAD, wide + more + 4), surface.W - 4);
+    const y = `${top >= 4 ? top : inside || Math.min(below, surface.H - size - 4)}px`;
+    deleteBtn.style.left = `${right - wide}px`;
+    editBtn.style.left = `${right - wide - more}px`;
+    deleteBtn.style.top = editBtn.style.top = y;
   }
-  surface.onSelection = placeDelete;
+  surface.onSelection = () => {
+    placeDelete();
+    editor.place();
+  };
 
   // --- Laserpointer ---
   function sendLaser(m, page) {
@@ -1783,7 +2005,9 @@ function teacherView(el, ctx) {
     if (current) return; // nur ein Finger bzw. Stift gleichzeitig
     // Handballen und Finger: nichts zeichnen, aber auch keine Geste
     // (Scrollen, Zoomen) starten, die dem Stift die Eingabe wegnimmt.
-    if (e.pointerType === "touch" && (prefs.penOnly || Date.now() - lastPen < 1000)) {
+    // Zum Tippen darf auch der Finger die Stelle wählen.
+    const fingerOk = editor.active || (!armed && prefs.tool === "text");
+    if (e.pointerType === "touch" && ((prefs.penOnly && !fingerOk) || Date.now() - lastPen < 1000)) {
       e.preventDefault();
       return;
     }
@@ -1794,11 +2018,25 @@ function teacherView(el, ctx) {
     } catch {
       // ohne Capture geht es auch, solange der Zeiger auf der Fläche bleibt
     }
+    // Ein Tipp neben das Schreibfeld beendet den Text, mehr nicht. Nur auf
+    // einem anderen Text geht es mit „Text“ gleich dort weiter.
+    if (editor.active) {
+      const at = point(e);
+      const next = prefs.tool === "text" ? surface.textAt(at[0], at[1]) : null;
+      const to = next && next.id !== editor.id ? at : null;
+      editor.finish();
+      current = { pointerId: e.pointerId, type: e.pointerType, tap: to, anchor: [e.clientX, e.clientY], page: surface.page };
+      return;
+    }
     // Radiertaste des Stifts (Surface) oder gewählter Radierer.
     const erase = prefs.tool === "radierer" || (e.buttons & 32) !== 0 || e.button === 5;
     if (erase) {
       current = { pointerId: e.pointerId, type: e.pointerType, erase: true, page: surface.page };
       eraseAt(e);
+      return;
+    }
+    if (!armed && prefs.tool === "text") {
+      current = { pointerId: e.pointerId, type: e.pointerType, tap: point(e), anchor: [e.clientX, e.clientY], page: surface.page };
       return;
     }
     if (!armed && prefs.tool === "auswahl") return startSelect(e);
@@ -1836,6 +2074,7 @@ function teacherView(el, ctx) {
       for (const ev of events.length ? events : [e]) eraseAt(ev);
       return;
     }
+    if ("tap" in current) return;
     if (current.lasso || current.move) return moveSelect(events.length ? events : [e]);
     if (current.dot) return showDot(e);
     if (current.beam) return moveBeam(events.length ? events : [e]);
@@ -1883,6 +2122,10 @@ function teacherView(el, ctx) {
   // Strich eines Fingers abbrechen, weil der Stift kommt (Handballen).
   function abort() {
     if (!current) return;
+    if ("tap" in current) {
+      current = null;
+      return;
+    }
     if (current.dot || current.beam) {
       if (current.beam) endBeam(current, true);
       else hideDot();
@@ -1917,12 +2160,18 @@ function teacherView(el, ctx) {
   // Schnelle Kritzeleien, die stehen geblieben sind: Schraffur. Wer sie mit
   // weiteren Strichen verdichtet, will sie nicht löschen.
   const hatching = new Set();
+  /** Text für das Drüberkritzeln: eine Linie durch die Mitte jeder Zeile. */
+  function asLines(s) {
+    if (!isText(s)) return s;
+    const pts = textLines(s).filter(([x0, , x1]) => x1 > x0).flatMap(([x0, y0, x1, y1], i) => [x0, (y0 + y1) / 2, i ? 0 : 50, x1, (y0 + y1) / 2, 50]);
+    return { id: s.id, kind: "stift", straight: true, size: s.size, pts };
+  }
   function eraseScribbled(c) {
     const s = c.stroke;
     if (prefs.scribble === false || c.shape || s.kind !== "stift" || c.page !== surface.page) return;
     const k = kritzelei(s.pts, c.last - c.start, surface.scale);
     if (!k) return;
-    const ids = ueberkritzelt(k, surface.strokes.filter((o) => o.id !== s.id && !isPicture(o)));
+    const ids = ueberkritzelt(k, surface.strokes.filter((o) => o.id !== s.id && !isPicture(o)).map(asLines));
     if (ids.every((id) => hatching.has(id))) {
       hatching.add(s.id);
       return;
@@ -1937,6 +2186,14 @@ function teacherView(el, ctx) {
   function end(e) {
     if (!current || e.pointerId !== current.pointerId) return;
     if (current.type === "pen") lastPen = Date.now();
+    if ("tap" in current) {
+      const c = current;
+      current = null;
+      // Wer wischt, meint keine Stelle.
+      const still = Math.hypot(e.clientX - c.anchor[0], e.clientY - c.anchor[1]) < 24;
+      if (c.tap && still && e.type === "pointerup" && c.page === surface.page) tapText(c.tap);
+      return;
+    }
     if (current.dot || current.beam) {
       if (current.beam) endBeam(current);
       // Schwebt der Stift weiter über der Fläche, bleibt der Punkt an.
@@ -1981,6 +2238,8 @@ function teacherView(el, ctx) {
     if (e.cancelable) e.preventDefault();
   };
   box.addEventListener("touchstart", noGesture, { passive: false });
+  // Safari öffnet die Bildschirmtastatur erst beim Loslassen des Fingers.
+  box.addEventListener("touchend", () => editor.focus());
   box.addEventListener("touchmove", noGesture, { passive: false });
   const whileWriting = (e) => {
     if (current?.type === "pen" && e.cancelable) e.preventDefault();
@@ -2247,6 +2506,7 @@ function teacherView(el, ctx) {
     update(v) {
       if (!v) return;
       view = v;
+      if (editor.active && v.page && v.page !== editor.page) editor.finish(); // umgeblättert
       v0.update(v);
       el.style.setProperty("--wb-aspect", String(aspect));
       if (document.activeElement !== paper) paper.value = v.paper || "";
@@ -2274,6 +2534,10 @@ function teacherView(el, ctx) {
       markInserted();
     },
     destroy() {
+      editor.finish();
+      window.visualViewport?.removeEventListener("resize", onViewport);
+      window.visualViewport?.removeEventListener("scroll", onViewport);
+      window.removeEventListener("dlb-verbunden", resendText);
       if (big) setBig(false);
       if (current?.beam) endBeam(current);
       hideDot();

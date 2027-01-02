@@ -1638,6 +1638,25 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .wb-lk-flaeche[data-werkzeug="laser"][data-laser="punkt"] { cursor: none; }
 .wb-auswahl-loeschen { position: absolute; z-index: 1; background: var(--card); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .wb-vollbild .wb-auswahl-loeschen { background: var(--b-tile); }
+.wb-auswahl-text { display: none; }
+.wb-text-aendern .wb-auswahl-text, .wb-mit-text .wb-auswahl-text { display: inline; white-space: nowrap; }
+.wb-auswahl-loeschen[hidden] { display: none; }
+
+/* Text tippen: Rahmen mit Schreibfeld, Griff für die Breite und „Text fertig“.
+   Der Rahmen schneidet das breitere Feld ab, daneben gehört alles der Fläche. */
+.wb-lk-flaeche[data-werkzeug="text"] { cursor: text; }
+.wb-text-rahmen { position: absolute; z-index: 2; box-sizing: border-box; padding: 6px; overflow: hidden; border: 2px solid var(--accent); border-radius: 8px; }
+.wb-text-feld, .wb-text-mass { margin: 0; padding: 0; border: 0; font-weight: 400; letter-spacing: normal; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 1; }
+.wb-text-feld {
+  display: block; min-height: 0; max-width: none; resize: none; overflow: hidden; background: transparent; border-radius: 0;
+  outline: none; box-shadow: none; user-select: text; -webkit-user-select: text; touch-action: manipulation;
+}
+.wb-text-feld:focus-visible { outline: none; }
+.wb-text-mass { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
+.wb-text-griff { position: absolute; z-index: 3; width: 12px; height: 34px; margin: -17px 0 0 -6px; box-sizing: border-box; border: 2px solid #fff; border-radius: 6px; background: var(--accent); cursor: ew-resize; touch-action: none; }
+/* Größere Trefferfläche für Finger. */
+.wb-text-griff::before { content: ""; position: absolute; inset: -8px -10px; }
+.wb-knopf.wb-text-fertig, .wb-vollbild .wb-knopf.wb-text-fertig { position: absolute; z-index: 3; white-space: nowrap; background: var(--accent); color: var(--accent-fg); border-color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .3); }
 .wb-leiste { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; }
 .wb-gruppe { display: flex; gap: .25rem; align-items: center; }
 .wb-aussen { margin-left: auto; }
@@ -1690,6 +1709,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 }
 .wb-groesse-probe[hidden] { display: none; }
 .wb-groesse-probe.wb-probe-weiss { background: #ffffff; }
+.wb-groesse-probe.wb-probe-text { right: auto; min-width: 100%; box-sizing: border-box; white-space: nowrap; }
+.wb-groesse-probe.wb-probe-text span { height: auto !important; background: none !important; text-align: center; line-height: 1.1; }
 .wb-groesse-probe span { display: block; border-radius: 99px; }
 .wb-einstellungen { align-items: center; gap: .5rem 1.25rem; flex-wrap: wrap; }
 .wb-hinweis { margin: 0; }
@@ -1733,17 +1754,13 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   .wb-vollbild .wb-gruppe { gap: .2rem; }
   .wb-vollbild .wb-farben { gap: .15rem; }
   .wb-vollbild .wb-seitenzahl { min-width: 2.4rem; }
-  .wb-vollbild .wb-groesse { width: 7.3rem; }
+  .wb-vollbild .wb-groesse { width: 6.2rem; }
   .wb-vollbild .wb-leiste .wb-knopf:not(.wb-beschriftet) { min-width: 2.3rem; padding-inline: .3rem; }
   .wb-vollbild .wb-leiste .wb-seiten .wb-knopf { min-width: 2rem; }
   .wb-vollbild .wb-leiste .wb-fertig { flex-direction: column; gap: .12rem; padding-block: .15rem; }
   .wb-fertig .wb-symbol { width: 1.2rem; height: 1.2rem; }
   .wb-fertig-text { font-size: .66rem; line-height: 1.1; }
-}
-/* Tablet quer: Farben und Regler etwas schmaler, damit es bei einer Zeile bleibt. */
-@media (max-width: 1240px) {
   .wb-vollbild .wb-farbe { width: 1.75rem; height: 1.75rem; }
-  .wb-vollbild .wb-groesse { width: 6.2rem; }
 }
 
 /* Handy: Farben und Regler teilen sich eine Zeile. */
