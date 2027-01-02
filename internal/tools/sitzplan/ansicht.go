@@ -42,6 +42,8 @@ type teacherView struct {
 	planView
 	People []personView `json:"people"`
 	Undo   bool         `json:"undo"`
+	// Roster ist die Zahl der Kinder auf der Klassenliste, 0 ohne Liste.
+	Roster int `json:"roster,omitempty"`
 }
 
 type personView struct {
@@ -52,6 +54,11 @@ type personView struct {
 	Manual bool   `json:"manual,omitempty"`
 	Absent bool   `json:"absent,omitempty"`
 	Seated bool   `json:"seated"`
+	// Listed: steht auf der Klassenliste. Waiting: war noch nie angemeldet.
+	// Guest: Es gibt eine Klassenliste, aber ohne diesen Namen.
+	Listed  bool `json:"listed,omitempty"`
+	Waiting bool `json:"waiting,omitempty"`
+	Guest   bool `json:"guest,omitempty"`
 	// MaybeIDs: Personen auf dem Plan, die es sein könnten. Die Lehrkraft entscheidet.
 	MaybeIDs []int `json:"maybe,omitempty"`
 }
@@ -89,12 +96,18 @@ func (in *instance) View(a tools.Actor) any {
 	people := make([]personView, len(in.people))
 	for i := range in.people {
 		p := &in.people[i]
-		people[i] = personView{p.id, p.name, labels[p.id], p.client != "", p.manual, p.absent, in.seatOf(p.id) != nil, in.candidates(p)}
+		listed := in.listed(p.kid)
+		people[i] = personView{
+			ID: p.id, Name: p.name, Label: labels[p.id],
+			Online: p.client != "", Manual: p.manual, Absent: in.isAbsent(p), Seated: in.seatOf(p.id) != nil,
+			Listed: listed, Waiting: listed && p.client == "" && p.last == "", Guest: len(in.roster) > 0 && !listed,
+			MaybeIDs: in.candidates(p),
+		}
 	}
 	slices.SortStableFunc(people, func(a, b personView) int {
 		return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name))
 	})
-	return teacherView{v, people, len(in.undo) > 0}
+	return teacherView{v, people, len(in.undo) > 0, len(in.roster)}
 }
 
 // labels liefert für jede Person einen kurzen Namen: den Vornamen, bei

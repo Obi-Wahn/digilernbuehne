@@ -120,11 +120,12 @@ export function pdfDialog(v) {
 
 // ---- Große Ansicht ----
 
-export function sitzplanEditor(ctx) {
+/** beiSicht() meldet, dass die Lehrkraft die Blickrichtung umgeschaltet hat. */
+export function sitzplanEditor(ctx, beiSicht) {
   let v = null;
   let offen = false;
   let modus = "namen"; // oder "tische"
-  let pult = false;
+  let pult = true; // Sicht der Lehrkraft; Tafel und Schülergeräte zeigen die der Klasse
   let gewaehlt = null; // Person, die als Nächstes einen Platz bekommt
   let reiter = "plan"; // schmale Geräte: "plan" oder "liste"
   let geladen = false; // nach dem Laden einer Datei die Zusammenfassung zeigen
@@ -145,21 +146,27 @@ export function sitzplanEditor(ctx) {
     gewaehlt = null;
     male();
   });
-  const sichtWahl = wahl("Ansicht", [[false, "Sicht der Klasse"], [true, "vom Pult"]], () => pult, (w) => ((pult = w), male()));
+  const sichtWahl = wahl("Ansicht", [[false, "Sicht der Klasse"], [true, "vom Pult"]], () => pult, (w) => {
+    pult = w;
+    male();
+    beiSicht();
+  });
   const reiterWahl = wahl("Darstellung", [["plan", "Plan"], ["liste", "Liste"]], () => reiter, (w) => ((reiter = w), male()));
   reiterWahl.el.classList.add("sp-reiter");
   const meldung = h("div", { class: "sp-hinweis", role: "status" });
   const ohneTitel = h("h3", {});
+  const klassenInfo = h("p", { class: "sp-klasse small-text", hidden: true });
+  const ohneHilfe = h("p", { class: "muted small-text" });
   const ohne = h("ul", { class: "sp-ohne" });
   const tipp = h("p", { class: "sp-tipp small-text", role: "status" });
   const neu = h("input", { placeholder: "Name ergänzen …", "aria-label": "Name ergänzen, mehrere mit Komma", maxlength: "600", autocomplete: "off" });
-  const seite = h("aside", {}, ohneTitel, ohne, tipp,
+  const seite = h("aside", {}, ohneTitel, klassenInfo, ohne, tipp,
     h("form", { class: "sp-neu", onsubmit: (e) => {
       e.preventDefault();
       if (neu.value.trim()) tu("addPeople", { names: neu.value });
       neu.value = "";
     } }, neu, h("button", { type: "submit", class: "small", "aria-label": "Hinzufügen" }, "+")),
-    h("p", { class: "muted small-text" }, "Hier stehen verbundene und von Hand ergänzte Schüler ohne Platz. Mehrere Namen mit Komma trennen."));
+    ohneHilfe);
   const flaeche = h("div", { class: "sp-haupt" });
   const toast = h("div", { class: "sp-toast", role: "status", hidden: true });
   const wurzel = h("div", { class: "sp-gross", role: "dialog", "aria-modal": "true", "aria-label": "Sitzplan bearbeiten" },
@@ -352,7 +359,7 @@ export function sitzplanEditor(ctx) {
         liste.replaceChildren(...VORLAGEN.map((vl) => {
           const plan = vl.bauen(n);
           const b = h("button", { type: "button", "data-vorlage": vl.id, onclick: () => (zu(), nimmVorlage(vl, plan)) },
-            zeichne(plan, { mini: true }), h("strong", {}, vl.name), h("span", { class: "muted small-text" }, vl.text));
+            zeichne(plan, { mini: true, pult }), h("strong", {}, vl.name), h("span", { class: "muted small-text" }, vl.text));
           return h("li", {}, b);
         }));
       };
@@ -375,8 +382,8 @@ export function sitzplanEditor(ctx) {
     const neuerPlan = { ...v, ...plan, tables: plan.tables.map((t) => ({ ...t, seats: Array.from({ length: t.cols * t.rows }, () => ({ label: sitzend[k++] })) })) };
     dialog(`Zu „${vl.name}“ wechseln?`, (zu) => [
       h("div", { class: "sp-paar" },
-        h("figure", {}, h("figcaption", {}, "Bisher"), zeichne(v)),
-        h("figure", {}, h("figcaption", {}, `Neu: ${vl.name}`), zeichne(neuerPlan))),
+        h("figure", {}, h("figcaption", {}, "Bisher"), zeichne(v, { pult })),
+        h("figure", {}, h("figcaption", {}, `Neu: ${vl.name}`), zeichne(neuerPlan, { pult }))),
       h("p", {}, uebrig ? `${uebrig} Schüler ${uebrig === 1 ? "hat" : "haben"} danach keinen Platz mehr und ${uebrig === 1 ? "steht" : "stehen"} unter „Ohne Platz“. ` : "Alle behalten einen Platz, der Reihe nach verteilt. ",
         "Den bisherigen Plan holst du mit „Rückgängig“ zurück."),
       h("div", { class: "row sp-rechts" }, knopf("Abbrechen", zu, ""),
@@ -386,10 +393,12 @@ export function sitzplanEditor(ctx) {
   }
 
   // ---- Zeichnen ----
+  const GAST = "nicht in Klasse";
   function status(p) {
-    if (p.absent) return "fehlt";
     if (v.people.some((q) => q.maybe?.includes(p.id))) return "wer?";
-    return p.online || p.manual ? "" : "offline";
+    if (p.guest) return GAST; // „fehlt“ zeigt dann der durchgestrichene Name
+    if (p.absent) return "fehlt";
+    return p.online || p.manual || p.waiting ? "" : "offline";
   }
 
   function maleMeldung() {
@@ -397,7 +406,7 @@ export function sitzplanEditor(ctx) {
     const teile = [];
     if (geladen) {
       const sitzend = v.people.filter((p) => p.seated);
-      const weg = sitzend.filter((p) => status(p) === "offline");
+      const weg = sitzend.filter((p) => !p.online && !p.absent);
       const neue = v.people.filter((p) => p.online && !p.seated && !p.maybe?.length);
       const namen = (l) => (l.length && l.length <= 4 ? ` (${l.map((p) => p.label).join(", ")})` : "");
       teile.push(h("p", {}, h("strong", {}, "Plan aus Datei geladen. "), [
@@ -418,14 +427,21 @@ export function sitzplanEditor(ctx) {
   function maleOhne() {
     const liste = v.people.filter((p) => !p.seated);
     ohneTitel.textContent = `Ohne Platz (${liste.length})`;
+    klassenInfo.hidden = !v.roster;
+    if (v.roster) {
+      const gaeste = v.people.filter((p) => p.guest).length;
+      klassenInfo.replaceChildren(h("strong", {}, `Klasse: ${v.roster} ${v.roster === 1 ? "Name" : "Namen"}`), h("br"),
+        h("span", { class: "muted" }, `${v.people.filter((p) => p.listed && p.online).length} angemeldet${gaeste ? `, ${gaeste} nicht in der Klasse` : ""}`));
+    }
+    ohneHilfe.textContent = `${v.roster ? "Hier stehen alle Kinder der Klasse ohne Platz, auch ohne Anmeldung. Kursiv: noch nicht angemeldet." : "Hier stehen verbundene und von Hand ergänzte Schüler ohne Platz."} Mehrere Namen mit Komma trennen.`;
     ohne.replaceChildren(...liste.map((p) => {
-      const b = h("button", { type: "button", class: `sp-name-knopf${p.id === gewaehlt ? " an" : ""}${p.absent ? " fehlt" : ""}`, "data-key": `p${p.id}`, "aria-pressed": String(p.id === gewaehlt) },
-        p.name, p.absent ? h("span", { class: "small-text" }, " fehlt") : null);
+      const b = h("button", { type: "button", class: `sp-name-knopf${p.id === gewaehlt ? " an" : ""}${p.absent ? " fehlt" : ""}${p.waiting ? " wartet" : ""}`, "data-key": `p${p.id}`, "aria-pressed": String(p.id === gewaehlt) },
+        p.name, p.absent ? h("span", { class: "small-text" }, " fehlt") : null, p.guest ? [" ", h("span", { class: "gast-hinweis" }, GAST)] : null);
       b.addEventListener("click", () => zug?.gezogen || waehle(p.id));
       b.addEventListener("pointerdown", (e) => beginne(e, { art: "name", person: p.id }));
       return h("li", {}, b,
         knopf(p.absent ? "da" : "fehlt", () => tu("absent", { person: p.id, on: !p.absent }), "small ghost", { "aria-label": `${p.name} ${p.absent ? "ist da" : "fehlt heute"}` }),
-        p.online ? null : knopf("✕", () => tu("removePerson", { person: p.id }), "small ghost", { "aria-label": `${p.name} von der Liste nehmen`, title: "Von der Liste nehmen" }));
+        p.online || p.listed ? null : knopf("✕", () => tu("removePerson", { person: p.id }), "small ghost", { "aria-label": `${p.name} von der Liste nehmen`, title: "Von der Liste nehmen" }));
     }));
     const p = gewaehlt !== null && person(gewaehlt);
     tipp.hidden = !p;
@@ -435,10 +451,10 @@ export function sitzplanEditor(ctx) {
   function platzInfo(t, i, s) {
     const p = person(s.person);
     const st = p ? status(p) : s.blocked ? "freihalten" : gewaehlt === null ? "frei" : "";
-    const beschriftung = `Platz: ${p ? p.name : s.blocked ? "freigehalten" : "frei"}${p && st ? `, ${st}` : ""}${s.fixed ? ", festgehalten" : ""}`;
+    const beschriftung = `Platz: ${p ? p.name : s.blocked ? "freigehalten" : "frei"}${p && st ? `, ${st}` : ""}${p?.guest && p.absent ? ", fehlt" : ""}${p?.waiting ? ", noch nicht angemeldet" : ""}${s.fixed ? ", festgehalten" : ""}`;
     return {
-      status: st, schloss: s.fixed,
-      klasse: [p?.absent && "fehlt", !p && gewaehlt !== null && "ziel", p && p.id === gewaehlt && "an", s.blocked && "zu"].filter(Boolean).join(" "),
+      status: st, warnung: st === GAST, schloss: s.fixed,
+      klasse: [p?.absent && "fehlt", p?.waiting && "wartet", !p && gewaehlt !== null && "ziel", p && p.id === gewaehlt && "an", s.blocked && "zu"].filter(Boolean).join(" "),
       attrs: modus === "namen" ? { "data-platz": `${t.id}:${i}`, "data-key": `s${t.id}-${i}`, tabindex: 0, role: "button", "aria-label": beschriftung } : {},
     };
   }
@@ -654,6 +670,8 @@ export function sitzplanEditor(ctx) {
   return {
     oeffnen,
     schliessen,
+    /** Gilt gerade die Sicht vom Pult? */
+    vomPult: () => pult,
     /** Beim nächsten Zustand die Zusammenfassung nach dem Laden zeigen. */
     geladen: () => (geladen = true),
     update(neuV) {

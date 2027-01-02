@@ -804,6 +804,8 @@ document.addEventListener("keydown", (e) => {
   }
 });
 window.addEventListener("resize", () => placePanel());
+// Wird das Fenster höher (aufgeklappt, mehr Namen), soll es ganz zu sehen bleiben.
+new ResizeObserver(() => placePanel()).observe($("toolPanel"));
 window.addEventListener("scroll", () => placePanel(), { passive: true });
 
 const NARROW = window.matchMedia("(max-width: 700px)");

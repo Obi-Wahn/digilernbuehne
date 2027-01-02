@@ -31,6 +31,8 @@ type AwayInfo struct {
 	Since    int64  `json:"since"`
 	// Listed: steht in der Klassenliste der Zentrale.
 	Listed bool `json:"listed,omitempty"`
+	// Guest: Es gibt eine Klassenliste, und dieser Schüler steht nicht darauf.
+	Guest bool `json:"guest,omitempty"`
 }
 
 // Leave entfernt einen Client, dessen Verbindung abgerissen ist. Hat ein
@@ -75,9 +77,13 @@ func (r *Room) awayLocked(a tools.Actor) {
 	r.forgetLocked(oldest)
 }
 
-// forgetLocked löscht alles, was Werkzeuge über den Schüler wissen.
+// forgetLocked löscht alles, was Werkzeuge über den Schüler wissen. Wer auf der
+// Klassenliste steht, behält dort seine Gruppe und „Fehlt heute“.
 func (r *Room) forgetLocked(clientID string) {
 	delete(r.away, clientID)
+	if !r.listedLocked(clientID) {
+		delete(r.absences, clientID)
+	}
 	r.leaveToolsLocked(clientID, true)
 }
 
@@ -100,8 +106,7 @@ func (r *Room) leaveToolsLocked(clientID string, all bool) {
 func (r *Room) awayViewLocked() []AwayInfo {
 	out := make([]AwayInfo, 0, len(r.away))
 	for id, s := range r.away {
-		listed := slices.ContainsFunc(r.roster, func(k tools.Student) bool { return k.ClientID == id })
-		out = append(out, AwayInfo{id, s.name, s.since.UnixMilli(), listed})
+		out = append(out, AwayInfo{id, s.name, s.since.UnixMilli(), r.listedLocked(id), r.guestLocked(id)})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
@@ -114,15 +119,24 @@ func (r *Room) awayViewLocked() []AwayInfo {
 }
 
 // updateGroupsLocked reicht die Gruppen an Werkzeuge weiter, die sie brauchen.
+// Kinder, die noch nicht angemeldet waren, fehlen darin: Für sie gibt es dort
+// nichts zu melden oder zu zählen.
 func (r *Room) updateGroupsLocked() {
 	for _, in := range r.tools {
 		g, ok := in.(tools.Grouper)
 		if !ok {
 			continue
 		}
+		groups := slices.Clone(g.Groups())
+		for i := range groups {
+			groups[i] = slices.DeleteFunc(slices.Clone(groups[i]), func(s tools.Student) bool {
+				_, away := r.away[s.ClientID]
+				return !away && !r.hasClientLocked(s.ClientID)
+			})
+		}
 		for _, other := range r.tools {
 			if ga, ok := other.(tools.GroupAware); ok {
-				ga.SetGroups(g.Groups())
+				ga.SetGroups(groups)
 			}
 		}
 	}

@@ -187,7 +187,7 @@ function text(inhalt, x, y, breite, groesse, klasse) {
  *   pult      Sicht vom Pult
  *   mini      kleines Bild ohne Schrift und ohne Raum (Vorlagen)
  *   eigen     Schülergerät: größere Schrift am Rand
- *   platz(t, i, seat)  liefert für einen Platz {status, klasse, attrs} oder nichts
+ *   platz(t, i, seat)  liefert für einen Platz {status, warnung, klasse, attrs} oder nichts
  *   tisch(t)  liefert {klasse, attrs} oder nichts
  */
 export function zeichne(plan, opt = {}) {
@@ -227,7 +227,11 @@ export function zeichne(plan, opt = {}) {
         const name = extra.name ?? seat.label;
         const groesse = 22 * plan.scale;
         if (name) schrift.append(text(name, 0, extra.status ? -7 * plan.scale : 0, l.b * 0.88, groesse, "sp-name"));
-        if (extra.status) schrift.append(text(extra.status, 0, name ? 14 * plan.scale : 0, l.b * 0.88, 14.5 * plan.scale, "sp-status"));
+        if (extra.status) {
+          const y = name ? 14 * plan.scale : 0;
+          if (extra.warnung) schrift.append(s("rect", { x: -l.b * 0.43, y: y - 9 * plan.scale, width: l.b * 0.86, height: 18 * plan.scale, rx: 5 * plan.scale, class: "sp-warnung" }));
+          schrift.append(text(extra.status, 0, y, l.b * (extra.warnung ? 0.8 : 0.88), 14.5 * plan.scale, extra.warnung ? "sp-warnung-text" : "sp-status"));
+        }
         pg.append(schrift);
         if (extra.schloss) {
           pg.append(s("g", { class: "sp-schloss", transform: `translate(${l.b / 2 - 15 * plan.scale} ${-l.hoch / 2 + 15 * plan.scale}) scale(${plan.scale})` },

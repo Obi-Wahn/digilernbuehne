@@ -66,6 +66,8 @@ type Room struct {
 	away map[string]awayStudent
 	// roster: Klassenliste der Zentrale (siehe klassenliste.go), leer ohne.
 	roster []tools.Student
+	// absences: wer laut Lehrkraft heute fehlt, für alle Werkzeuge gemeinsam.
+	absences tools.Absences
 	// studentTimer verschickt Änderungen der Anordnung gebündelt an die
 	// Schülergeräte (beim Ziehen kommen viele Nachrichten).
 	studentTimer *time.Timer
@@ -96,6 +98,7 @@ func newRoom(code string, reg *tools.Registry, maxStudents int, now time.Time) *
 		bg:         newBackground(),
 		clients:    map[Client]struct{}{},
 		away:       map[string]awayStudent{},
+		absences:   tools.Absences{},
 		lastActive: now,
 		created:    now,
 		standID:    1,
@@ -119,6 +122,9 @@ func (r *Room) Join(c Client, greeting ...[]byte) error {
 	}
 	for _, msg := range greeting {
 		c.Send(msg)
+	}
+	if id := c.Actor().ClientID; c.Actor().Role == tools.RoleStudent && !r.hasClientLocked(id) {
+		delete(r.absences, id) // wer sich anmeldet, fehlt nicht
 	}
 	r.clients[c] = struct{}{}
 	delete(r.away, c.Actor().ClientID)
@@ -417,6 +423,9 @@ func (r *Room) handleToolLocked(a tools.Actor, m Message) error {
 	if err := in.Handle(a, m.Action, m.Data); err != nil {
 		return err
 	}
+	if _, ok := in.(tools.AbsenceAware); ok {
+		r.updateAbsencesLocked()
+	}
 	if _, ok := in.(tools.Grouper); ok {
 		r.updateGroupsLocked()
 	}
@@ -530,7 +539,18 @@ func (r *Room) updateStudentsLocked() {
 			sa.SetStudents(list)
 		}
 	}
+	r.updateAbsencesLocked()
 	r.updateGroupsLocked()
+}
+
+// updateAbsencesLocked teilt Werkzeugen mit, dass sich „Fehlt heute“ geändert
+// haben kann.
+func (r *Room) updateAbsencesLocked() {
+	for _, in := range r.tools {
+		if aa, ok := in.(tools.AbsenceAware); ok {
+			aa.SetAbsences(r.absences)
+		}
+	}
 }
 
 func (r *Room) instanceLocked(id string) (tools.Instance, error) {
@@ -542,6 +562,12 @@ func (r *Room) instanceLocked(id string) (tools.Instance, error) {
 		return nil, errors.New("unbekanntes Werkzeug")
 	}
 	in := t.New()
+	if aa, ok := in.(tools.AbsenceAware); ok {
+		aa.SetAbsences(r.absences)
+	}
+	if ra, ok := in.(tools.RosterAware); ok {
+		ra.SetRoster(r.roster)
+	}
 	if sa, ok := in.(tools.StudentAware); ok {
 		sa.SetStudents(r.studentsLocked())
 	}
@@ -591,6 +617,8 @@ type RoomView struct {
 type StudentInfo struct {
 	ClientID string `json:"clientId"`
 	Name     string `json:"name"`
+	// Guest: Es gibt eine Klassenliste, und dieser Schüler steht nicht darauf.
+	Guest bool `json:"guest,omitempty"`
 }
 
 // YouInfo beschreibt den empfangenden Client selbst.
@@ -669,7 +697,7 @@ func (r *Room) stateLocked(a tools.Actor) State {
 			visible = append(visible, info.ID)
 		}
 		for id, name := range students {
-			st.Room.Students = append(st.Room.Students, StudentInfo{id, name})
+			st.Room.Students = append(st.Room.Students, StudentInfo{id, name, r.guestLocked(id)})
 		}
 		sort.Slice(st.Room.Students, func(i, j int) bool {
 			return strings.ToLower(st.Room.Students[i].Name) < strings.ToLower(st.Room.Students[j].Name)
@@ -914,6 +942,7 @@ func (r *Room) end() {
 	}
 	clear(r.clients)
 	clear(r.away)
+	clear(r.absences)
 	r.roster = nil
 	clear(r.tools)
 	r.shown = nil

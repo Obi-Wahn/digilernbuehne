@@ -2,7 +2,7 @@
 // über die Kachel direkt in die Tafel seiner Klasse. Die Einmal-Schlüssel
 // baut der Test selbst, so wie die Zentrale. Namen sind erfunden.
 import { createHmac, randomBytes } from "node:crypto";
-import { anmelden, expect, test, werkzeugOeffnen } from "../hilfen/buehne.js";
+import { anmelden, beitreten, expect, test, werkzeugOeffnen } from "../hilfen/buehne.js";
 import { starteServer } from "../hilfen/server.js";
 
 const GEHEIMNIS = "geheimnis-nur-fuer-browsertests-0123456789";
@@ -117,6 +117,66 @@ test2("Klassenliste: Die Lehrkraft sieht, wer noch nicht angemeldet ist", async 
 
   await kind.close();
   await expect(lehrkraft.locator("#studentsTitle")).toHaveText("Klasse · 0 verbunden, 1 offline, 2 nicht angemeldet");
+});
+
+test2("Mit der Liste vorab: Sitzplan und Gruppen stehen, bevor ein Kind da ist", async ({ server, geraet }) => {
+  const kinder = ["Ben", "Lea", "Mia", "Tom"].map((name) => ({ id: `c-${name}`, name }));
+  const listeSchicken = async (liste) => {
+    const antwort = await fetch(`${server.adresse}/api/zentrale/klassenliste`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: schluessel({ rolle: "klassenliste", klassen: [KLASSE], kinder: liste }) }),
+    });
+    expect(antwort.status).toBe(200);
+  };
+  await listeSchicken(kinder);
+  const lehrkraft = await geraet();
+  await lehrkraft.goto(`${server.adresse}/lehrkraft#zentrale=${schluessel({ rolle: "lehrkraft", id: "k-linde", name: "Frau Linde", klassen: [KLASSE] })}`);
+  await lehrkraft.locator("#newBoard").click();
+  await expect(lehrkraft.locator("#roomCode")).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  // Gruppen: Tom fehlt, die anderen werden verteilt.
+  const gruppen = await werkzeugOeffnen(lehrkraft, "gruppen");
+  await gruppen.getByRole("button", { name: "Tom", exact: true }).click();
+  await gruppen.getByRole("button", { name: "Fehlt heute" }).click();
+  await gruppen.getByLabel("Zahl", { exact: true }).fill("3");
+  await gruppen.getByText("Themen", { exact: true }).click();
+  await gruppen.getByLabel("Thema der Gruppe 1").fill("Wolken");
+  await gruppen.getByRole("button", { name: "Gruppen bilden" }).click();
+  await expect(gruppen.locator(".gruppen-kind.wartet")).toHaveCount(3);
+  await expect(gruppen.locator(".gruppe-thema")).toHaveText(["Wolken"]);
+  await gruppen.getByRole("button", { name: "Mia", exact: true }).click();
+  const ziel = gruppen.getByRole("button", { name: "In Gruppe 1" });
+  if (await ziel.isEnabled()) await ziel.click();
+  else await gruppen.getByRole("button", { name: "Mia", exact: true }).click();
+  await expect(gruppen.locator(".gruppe").first()).toContainText("Mia");
+
+  // Sitzplan: dieselben Namen, Tom fehlt auch hier. Mia bekommt einen Platz.
+  const fenster = await werkzeugOeffnen(lehrkraft, "sitzplan");
+  await fenster.getByRole("button", { name: "Plan bearbeiten" }).click();
+  const plan = lehrkraft.getByRole("dialog", { name: "Sitzplan bearbeiten" });
+  await expect(plan.locator(".sp-klasse")).toContainText("Klasse: 4 Namen");
+  await expect(plan.locator(".sp-name-knopf")).toHaveText(["Ben", "Lea", "Mia", "Tom fehlt"]);
+  await plan.getByRole("button", { name: "+ Zweiertisch" }).click();
+  await plan.getByRole("button", { name: "Namen", exact: true }).click();
+  await plan.locator(".sp-name-knopf", { hasText: "Mia" }).click();
+  await plan.locator("[data-platz]").first().click();
+  await expect(plan.locator(".sp-plan .wartet")).toHaveText("Mia");
+
+  // Mia meldet sich an und hat Platz und Gruppe. Ein Gast ist erkennbar.
+  const mia = await geraet();
+  await mia.goto(`${server.adresse}/schueler#zentrale=${schluessel({ rolle: "kind", id: "c-Mia", name: "Mia", klassen: [KLASSE], kinder })}`);
+  await expect(mia.locator("#you")).toHaveText("Mia");
+  await expect(plan.locator(".sp-plan .wartet")).toHaveCount(0);
+  await expect(plan.locator(".sp-plan .sp-name")).toHaveText("Mia");
+  const gast = await geraet();
+  await beitreten(gast, server.adresse, await lehrkraft.locator("#roomCode").textContent(), "Igel");
+  await expect(plan.locator(".sp-ohne li", { hasText: "Igel" }).locator(".gast-hinweis")).toHaveText("nicht in Klasse");
+  // Aus der Klasse genommen: Der Platz bleibt, der Hinweis erscheint.
+  await listeSchicken(kinder.filter((k) => k.name !== "Mia"));
+  await expect(plan.locator(".sp-plan .sp-warnung-text")).toHaveText("nicht in Klasse");
+  await plan.getByRole("button", { name: "Fertig" }).click();
+  await lehrkraft.locator("#toggleStudents").click();
+  await expect(lehrkraft.locator("#studentList .gast-hinweis")).toHaveCount(2);
 });
 
 test2("Ohne gültigen Schlüssel bleibt die PIN", async ({ server, geraet }) => {

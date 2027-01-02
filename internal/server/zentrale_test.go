@@ -14,6 +14,8 @@ import (
 	"github.com/obi-wahn/digilernbuehne/internal/room"
 	"github.com/obi-wahn/digilernbuehne/internal/store"
 	"github.com/obi-wahn/digilernbuehne/internal/tools"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/gruppen"
+	"github.com/obi-wahn/digilernbuehne/internal/tools/sitzplan"
 	"github.com/obi-wahn/digilernbuehne/internal/tools/timer"
 	"github.com/obi-wahn/digilernbuehne/web"
 )
@@ -56,7 +58,7 @@ func newZentraleServer(t *testing.T, geheim string) *httptest.Server {
 	if err := auth.SetPIN("1234"); err != nil {
 		t.Fatal(err)
 	}
-	hub := room.NewHub(tools.NewRegistry(timer.Tool{}))
+	hub := room.NewHub(tools.NewRegistry(timer.Tool{}, gruppen.Tool{}, sitzplan.Tool{}))
 	ts := httptest.NewServer(New(Config{ZentraleSchluessel: geheim}, hub, auth, web.Static()))
 	t.Cleanup(ts.Close)
 	return ts
