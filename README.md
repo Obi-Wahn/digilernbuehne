@@ -17,7 +17,7 @@
 | Großanzeige im Klassenraum (`/tafel`). Zeigt nur, was die Lehrkraft auf die Bühne legt. | Steuerung aller Werkzeuge (`/lehrkraft`), mit PIN geschützt. Werkzeuge auf die Bühne ziehen, anordnen, einstellen. | Beitritt per QR-Code oder Raumcode (`/schueler`) mit frei gewähltem Namen oder Kürzel. |
 
 <p align="center">
-  <img src="docs/bilder/lehrkraft.png" alt="Ansicht der Lehrkraft: links die Favoriten, in der Mitte die Bühne, rechts die Meldungen mit erfundenen Namen" width="68%">
+  <img src="docs/bilder/lehrkraft.png" alt="Ansicht der Lehrkraft: links die Favoriten, in der Mitte die Bühne, rechts das Fenster „Meldungen“ mit allen Schülern: wer Hilfe braucht, wer fertig ist und wer arbeitet" width="68%">
   &nbsp;
   <img src="docs/bilder/schueler-handy.png" alt="Ansicht auf dem Handy eines Schülers: Timer, Arbeitsform, Meldeknöpfe und Abstimmungsergebnis" width="24%">
 </p>
@@ -94,7 +94,7 @@ Alle Symbole sind selbst als SVG gezeichnet, der Gong wird im Browser erzeugt. B
 ## Vorlagen und Unterrichtsverlauf
 
 - **Vorlagen:** Unter „Vorlagen“ speichert die Lehrkraft den Aufbau einer Tafel und lädt ihn später wieder. 17 Vorlagen liegen bei. Für den Unterricht: Stundeneinstieg, Tafelanschrieb, Abschlussrunde, Stillarbeit, Ich – Du – Wir, Gruppenarbeit, Gruppenpuzzle, Stationenlernen, Wochenplan oder Lernzeit, Präsentationen, Diskussion oder Debatte, Prüfung und Vertretungsstunde. Für das Schulleben: Klassenrat, Projekttag, Tag der offenen Tür und Erster Schultag. Eine laufende Tafel behält beim Laden ihren Hintergrund und ihre Farben, auch für neue Phasen; das gespeicherte Aussehen gilt, wenn eine neue Tafel mit der Vorlage beginnt. Nach dem Laden lässt sich die vorherige Tafel mit allen Ergebnissen zurückholen.
-- **Unterrichtsverlauf:** Unter „Verlauf planen“ reiht die Lehrkraft bis zu 12 Vorlagen oder leere Tafeln als Phasen aneinander und speichert sie unter einem Namen. Ein eigener Verlauf bringt das Aussehen seiner Phasen mit. Bei jeder Phase stehen ihre Werkzeuge, und ein Klick zeigt sie als Vorschau auf der Bühne der Lehrkraft. Die Tafel der Klasse ändert sich dabei nicht. Eine Beispielstunde liegt bei. Starten lässt sich ein Verlauf auf einer laufenden Tafel oder gleich beim Anlegen („Beginnen mit“).
+- **Unterrichtsverlauf:** Unter „Verlauf planen“ reiht die Lehrkraft bis zu 12 Vorlagen oder leere Tafeln als Phasen aneinander und speichert sie unter einem Namen. Ein eigener Verlauf bringt das Aussehen seiner Phasen mit. Bei jeder Phase stehen ihre Werkzeuge, und ein Klick zeigt sie als Vorschau auf der Bühne der Lehrkraft. Die Tafel der Klasse ändert sich dabei nicht. Eine Beispielstunde liegt bei. Starten lässt sich ein Verlauf auf einer laufenden Tafel oder gleich beim Anlegen („Womit beginnen?“).
 - **Im Unterricht** steht oben die gezeigte Phase, zum Beispiel „2/5 Erarbeitung“. „Weiter“, der Pfeil zurück oder ein Tipp auf den Namen mit der Liste aller Phasen wechselt; von selbst wechselt nichts. Jede Phase behält ihren Stand, zum Beispiel Tafelbild, Wortwolke und Abstimmung. Countdown und Stoppuhr halten beim Verlassen der Phase an. „Bis Uhrzeit“ und ein Countdown mit weiteren Zeiten laufen weiter. Bilder, Mitteilungen, Meldungen und Gruppen gelten für alle Phasen. „Verlauf löschen“ (unter „Vorlagen ▾ → Verlauf planen“) nimmt den Verlauf von der Tafel: Die gezeigte Phase bleibt stehen, gespeicherte Verläufe bleiben erhalten, und mit „Rückgängig“ kommt er kurz danach noch zurück.
 
 ## Lehrer-Konten
