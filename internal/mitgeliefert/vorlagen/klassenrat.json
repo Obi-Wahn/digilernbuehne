@@ -1,0 +1,73 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Klassenrat",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "wortwolke",
+      "zufall",
+      "abstimmung"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "wortwolke": {
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "zufall": {
+        "x": 0,
+        "y": 0.5833,
+        "w": 0.5,
+        "h": 0.4167
+      },
+      "abstimmung": {
+        "x": 0.5,
+        "y": 0.5833,
+        "w": 0.5,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Klassenrat",
+        "text": "Ämter verteilen: Leitung, Protokoll, Zeit\nWas lief gut?\nThemen besprechen\nAbstimmen\nBeschlüsse vorlesen",
+        "students": true,
+        "size": "m",
+        "style": "nummern",
+        "walk": true
+      },
+      "wortwolke": {
+        "prompt": "Worüber wollen wir sprechen?",
+        "limit": 3
+      },
+      "zufall": {
+        "noRepeat": true
+      },
+      "abstimmung": {
+        "question": "Nehmen wir den Vorschlag an?",
+        "options": [
+          "Ja",
+          "Nein",
+          "Enthaltung"
+        ]
+      }
+    }
+  }
+}

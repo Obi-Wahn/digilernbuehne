@@ -132,7 +132,7 @@
       </div>
     </header>
     <section id="demoHint" class="board-hint" aria-label="Demo-Tafel" hidden>
-      <span><strong>Demo-Tafel:</strong> Klasse und Inhalte sind erfunden. Die Phasen zeigen die mitgelieferten Vorlagen, die Klasse macht mit.</span>
+      <span><strong>Demo-Tafel:</strong> Klasse und Inhalte sind erfunden. Die Phasen zeigen eine Auswahl der mitgelieferten Vorlagen, die Klasse macht mit.</span>
       <a id="demoJoin" class="button small" href="#" target="_blank" rel="noopener">Selbst als Schüler mitmachen</a>
       <button id="demoHintClose" class="ghost icon-btn" type="button" aria-label="Hinweis ausblenden" title="Hinweis ausblenden">✕</button>
     </section>
@@ -304,9 +304,10 @@
     <ul id="statusListe" class="status-liste"></ul>
     <p class="muted small-text status-fuss">Nur Zahlen, keine Namen. Aktualisiert sich, solange das Fenster offen ist.</p>
   </section>
-  <section id="tplPanel" class="bg-panel tpl-panel" role="dialog" aria-labelledby="tplTitle" hidden>
+  <section id="tplPanel" class="bg-panel tpl-panel tpl-wahl" role="dialog" aria-labelledby="tplTitle" hidden>
     <h2 id="tplTitle">Unterrichtsvorlagen</h2>
     <button id="tplRestore" class="small" type="button" title="Die Tafel vor dem letzten Laden zurückholen, mit ihrem Stand" hidden>↶ Vorherige Tafel zurückholen</button>
+    <div id="tplTabs" class="row segmented tpl-tabs" role="group" aria-label="Bereich"></div>
     <form id="tplSave" class="tpl-save">
       <label class="bg-label" for="tplName">Diese Tafel als Vorlage speichern</label>
       <div class="row tpl-save-row">
@@ -318,14 +319,14 @@
         <button id="tplReplace" class="small danger" type="button">Überschreiben</button>
       </p>
     </form>
-    <p class="bg-label">Gespeicherte Vorlagen</p>
-    <ul id="tplList" class="tpl-list"></ul>
-    <div class="row">
+    <div id="tplList" class="tpl-kacheln"></div>
+    <div id="tplChosen" class="tpl-gewaehlt"></div>
+    <div id="tplFileRow" class="row">
       <label class="button small file-button">Vorlage aus Datei …
         <input id="tplFile" class="visually-hidden" type="file" accept=".json,application/json">
       </label>
     </div>
-    <p class="muted small-text tpl-note">Gespeichert werden Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und
+    <p id="tplNote" class="muted small-text tpl-note">Gespeichert werden Werkzeuge, Anordnung, Raster, Hintergrund, Kachelfarben und
       Einstellungen (z. B. Aufgabentext, Timer-Dauer, Fragen, Links, Whiteboard-Zeichnung). Nichts von Schülern, keine
       hochgeladenen Bilder oder Dateien. <span data-wer-sieht></span></p>
     <p id="tplError" class="error small-text" role="alert"></p>

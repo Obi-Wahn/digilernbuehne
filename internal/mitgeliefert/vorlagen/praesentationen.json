@@ -1,0 +1,61 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Präsentationen",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "timer",
+      "wortwolke"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "timer": {
+        "x": 0,
+        "y": 0.5833,
+        "w": 0.5,
+        "h": 0.4167
+      },
+      "wortwolke": {
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
+        "h": 1
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Reihenfolge",
+        "text": "Thema 1: …\nThema 2: …\nThema 3: …\nThema 4: …",
+        "students": true,
+        "size": "l",
+        "style": "nummern",
+        "walk": true
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 300,
+        "style": "kreis",
+        "sound": true
+      },
+      "wortwolke": {
+        "prompt": "Was war an der Präsentation gelungen?",
+        "limit": 3
+      }
+    }
+  }
+}

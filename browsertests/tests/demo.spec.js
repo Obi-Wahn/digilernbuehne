@@ -22,7 +22,7 @@ test("Demo-Tafel: ausgefüllte Vorlagen und eine Klasse, die mitmacht", async ({
   // Die Klasse antwortet auf eine eigene Frage.
   await phase(lehrkraft, "Abschlussrunde").click();
   const abstimmung = await werkzeugOeffnen(lehrkraft, "abstimmung");
-  await abstimmung.getByRole("button", { name: "Neue Runde" }).click();
+  await abstimmung.getByRole("button", { name: "Stimmen löschen" }).click();
   await expect(abstimmung).toContainText(/[1-9]\d* Stimmen? · 24 Schüler/, { timeout: 15_000 });
   await lehrkraft.keyboard.press("Escape");
 

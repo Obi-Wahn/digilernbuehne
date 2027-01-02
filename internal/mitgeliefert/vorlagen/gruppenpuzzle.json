@@ -1,0 +1,68 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Gruppenpuzzle",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "gruppen",
+      "timer",
+      "arbeitsform"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5417,
+        "h": 1
+      },
+      "gruppen": {
+        "x": 0.5417,
+        "y": 0,
+        "w": 0.4583,
+        "h": 0.5833
+      },
+      "timer": {
+        "x": 0.5417,
+        "y": 0.5833,
+        "w": 0.25,
+        "h": 0.4167
+      },
+      "arbeitsform": {
+        "x": 0.7917,
+        "y": 0.5833,
+        "w": 0.2083,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Gruppenpuzzle",
+        "text": "Stammgruppe: Verteilt die Themen unter euch.\nAllein: Lies deinen Text und notiere das Wichtigste.\nExpertengruppe: Trefft euch mit allen, die dasselbe Thema haben.\nStammgruppe: Erklärt euch gegenseitig eure Themen.\nGemeinsam: Löst die Abschlussaufgabe.",
+        "students": true,
+        "size": "m",
+        "style": "nummern",
+        "walk": true
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 600,
+        "style": "kreis",
+        "sound": true
+      },
+      "arbeitsform": {
+        "form": "gruppe",
+        "light": "gelb"
+      }
+    }
+  }
+}

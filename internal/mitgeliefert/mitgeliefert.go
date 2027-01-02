@@ -25,14 +25,24 @@ type Entry struct {
 	ID   int64
 	Key  string // Vorlage: Name der Datei ohne Endung
 	Name string
-	List []string // Vorlage: IDs der Werkzeuge; Verlauf: Namen der Phasen
-	Data []byte   // room.Template bzw. room.Flow als JSON
+	// Area und Group ordnen eine Vorlage in der Übersicht ein (Reiter und
+	// Zwischenüberschrift). Group kann leer sein.
+	Area, Group string
+	List        []string // Vorlage: IDs der Werkzeuge; Verlauf: Namen der Phasen
+	Data        []byte   // room.Template bzw. room.Flow als JSON
 }
 
 // order sind die Vorlagen in der Reihenfolge der Übersicht.
-var order = []string{
-	"stundeneinstieg", "stillarbeit", "ich-du-wir", "gruppenarbeit",
-	"stationenlernen", "tafelanschrieb", "klassenarbeit", "abschlussrunde",
+var order = []struct {
+	area, group string
+	keys        []string
+}{
+	{"Unterricht", "Beginnen, erklären, abschließen", []string{"stundeneinstieg", "tafelanschrieb", "abschlussrunde"}},
+	{"Unterricht", "Allein und gemeinsam arbeiten", []string{
+		"stillarbeit", "ich-du-wir", "gruppenarbeit", "gruppenpuzzle", "stationenlernen", "wochenplan",
+	}},
+	{"Unterricht", "Vortragen, prüfen, vertreten", []string{"praesentationen", "debatte", "pruefung", "vertretung"}},
+	{"Schulleben", "", []string{"klassenrat", "projekttag", "offene-tuer", "erster-schultag"}},
 }
 
 // flows sind die Verläufe: Name und Phasen (Name und Datei der Vorlage).
@@ -76,11 +86,13 @@ func entry(i int, name string, list []string, v any) Entry {
 // Templates liefert die mitgelieferten Vorlagen.
 func Templates() []Entry {
 	var out []Entry
-	for i, key := range order {
-		name, t := read(key)
-		e := entry(i, name, t.Shown, t)
-		e.Key = key
-		out = append(out, e)
+	for _, o := range order {
+		for _, key := range o.keys {
+			name, t := read(key)
+			e := entry(len(out), name, t.Shown, t)
+			e.Key, e.Area, e.Group = key, o.area, o.group
+			out = append(out, e)
+		}
 	}
 	return out
 }

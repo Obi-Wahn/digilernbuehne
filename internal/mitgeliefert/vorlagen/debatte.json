@@ -1,0 +1,65 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Diskussion oder Debatte",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "timer",
+      "abstimmung"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "timer": {
+        "x": 0,
+        "y": 0.5833,
+        "w": 0.5,
+        "h": 0.4167
+      },
+      "abstimmung": {
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
+        "h": 1
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Unsere Frage: …?",
+        "text": "Vorher abstimmen\nArgumente dafür: 2 Minuten\nArgumente dagegen: 2 Minuten\nFreie Aussprache\nNachher noch einmal abstimmen",
+        "students": true,
+        "size": "l",
+        "style": "nummern",
+        "walk": true
+      },
+      "timer": {
+        "mode": "countdown",
+        "seconds": 120,
+        "style": "kreis",
+        "sound": true
+      },
+      "abstimmung": {
+        "question": "Wie stehst du zu unserer Frage?",
+        "options": [
+          "Dafür",
+          "Dagegen",
+          "Unentschieden"
+        ]
+      }
+    }
+  }
+}

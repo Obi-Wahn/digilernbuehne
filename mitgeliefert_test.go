@@ -36,10 +36,15 @@ func TestMitgelieferteVorlagen(t *testing.T) {
 		}
 	}
 	list := mitgeliefert.Templates()
-	if len(list) != 8 {
+	if len(list) != 17 {
 		t.Errorf("%d Vorlagen", len(list))
 	}
+	namen := map[string]bool{}
 	for _, e := range list {
+		if e.Area == "" || namen[e.Name] {
+			t.Errorf("%s: kein Bereich oder Name doppelt", e.Name)
+		}
+		namen[e.Name] = true
 		var tm room.Template
 		if err := json.Unmarshal(e.Data, &tm); err != nil || e.ID >= 0 || e.Name == "" {
 			t.Fatal(e.ID, e.Name, err)

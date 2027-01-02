@@ -1,0 +1,61 @@
+{
+  "art": "digilernbuehne-vorlage",
+  "name": "Projekttag",
+  "vorlage": {
+    "version": 1,
+    "shown": [
+      "aufgabe",
+      "gruppen",
+      "uhr",
+      "meldungen"
+    ],
+    "grid": {
+      "on": true,
+      "cols": 24,
+      "rows": 12
+    },
+    "rects": {
+      "aufgabe": {
+        "x": 0,
+        "y": 0,
+        "w": 0.5,
+        "h": 1
+      },
+      "gruppen": {
+        "x": 0.5,
+        "y": 0,
+        "w": 0.5,
+        "h": 0.5833
+      },
+      "uhr": {
+        "x": 0.5,
+        "y": 0.5833,
+        "w": 0.25,
+        "h": 0.4167
+      },
+      "meldungen": {
+        "x": 0.75,
+        "y": 0.5833,
+        "w": 0.25,
+        "h": 0.4167
+      }
+    },
+    "background": {
+      "color": "standard",
+      "scheme": "dunkel"
+    },
+    "tools": {
+      "aufgabe": {
+        "title": "Unser Projekttag",
+        "text": "8:00 Start im Klassenraum\n8:30 Arbeit in den Gruppen\n10:00 Pause\n10:30 Weiterarbeit, Treffpunkt: …\n12:00 Ergebnisse vorstellen\n12:45 Aufräumen und Abschluss",
+        "students": true,
+        "size": "l",
+        "style": "punkte",
+        "walk": false
+      },
+      "uhr": {
+        "analog": false
+      }
+    }
+  }
+}

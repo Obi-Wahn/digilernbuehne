@@ -649,6 +649,21 @@ body.page-board[data-bg] { background-attachment: fixed; }
 .bg-image-row { margin-top: 0; }
 /* Unterrichtsvorlagen */
 .tpl-panel { width: min(30rem, calc(100vw - 16px)); }
+/* Vorlagen: Reiter, Namen zum Antippen, unten die gewählte mit „Laden“ */
+.tpl-wahl { width: min(34rem, calc(100vw - 16px)); }
+.tpl-tabs { flex-wrap: nowrap; margin: .3rem 0 .5rem; }
+.tpl-tabs button { flex: 1 1 auto; white-space: nowrap; }
+.tpl-kacheln > p { margin: .5rem 0 .3rem; }
+.tpl-kacheln > p:first-child { margin-top: 0; }
+.tpl-wahl #tplSave { margin-bottom: .7rem; }
+.tpl-namen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.tpl-name { min-height: 40px; padding: .45rem .7rem; text-align: left; font-size: .9rem; font-weight: 600; line-height: 1.2; overflow-wrap: break-word; hyphens: auto; }
+.tpl-name.gewaehlt { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+/* Bleibt unten stehen, wenn die Namen nicht ganz ins Fenster passen. */
+.tpl-gewaehlt { position: sticky; bottom: -1rem; margin: .7rem -1rem 0; padding: .6rem 1rem; display: grid; gap: .4rem; background: var(--card); border-top: 1px solid var(--line); }
+.tpl-gewaehlt p { margin: 0; }
+.tpl-zeile { display: flex; align-items: center; gap: .3rem .6rem; }
+.tpl-zeile .tpl-actions { flex: none; }
 .tpl-save .bg-label { display: block; }
 .tpl-save-row { margin-top: 0; flex-wrap: nowrap; }
 .tpl-save-row input { flex: 1; min-width: 0; }
@@ -712,6 +727,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   .phase-bar-name { grid-area: 1 / 1 / 2 / 3; }
   #flowDelete { grid-area: 1 / 3; justify-self: end; }
   .phase-wort { display: none; }
+  .tpl-namen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tpl-wahl { max-height: 80vh; }
   .bg-panel { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; border-radius: var(--radius) var(--radius) 0 0; }
   /* Darüber bleibt Platz für die Vorschau der gewählten Phase. */
   #flowPanel { max-height: 60vh; }
@@ -789,6 +806,23 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .timer[data-mode="stoppuhr"] .timer-bar { visibility: hidden; }
 .timer.warn .timer-ring-fill, .timer.warn .timer-bar-fill { stroke: #f59e0b; background: #f59e0b; }
 .timer.done .timer-ring-fill { stroke: var(--help); }
+/* Weitere Zeiten: eine Zeile je Zeit mit Endzeit, Restzeit und Balken */
+.timer-zeiten { display: grid; gap: .9rem; text-align: left; }
+.zeit { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: .1em .6em; }
+.zeit-name { font-weight: 700; font-size: 1.15em; }
+.zeit-bis { opacity: .8; white-space: nowrap; }
+.zeit-rest { font-weight: 800; font-size: 1.7em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zeit-spur { grid-column: 1 / -1; display: block; height: max(5px, .35em); border-radius: 99px; background: rgba(127, 127, 127, .25); overflow: hidden; }
+.zeit-spur .timer-bar-fill { display: block; }
+.zeit.warn .timer-bar-fill { background: #f59e0b; }
+.zeit.um { opacity: .65; }
+.zeit.um .zeit-rest { font-size: 1.15em; }
+.timer-tafel .timer-zeiten { align-content: space-evenly; gap: 3cqh; font-size: min(5.4cqw, 9.5cqh); }
+.timer-schueler .timer-zeiten { font-size: clamp(.8rem, 4.3cqw, 1.6rem); }
+.timer-extra { margin-top: .9rem; }
+.timer-extra .row { justify-content: start; }
+.timer-extra > .row + .row { margin-top: .4rem; }
+.timer-extra p { text-align: left; }
 .timer-status { min-height: 1.4em; font-weight: 600; }
 .timer-tafel .timer-status { font-size: min(6cqw, 8cqh); min-height: 1.2em; line-height: 1.2; }
 /* Im Kreis steht der Hinweis im Ring unter der Zeit. */
@@ -1180,6 +1214,8 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
 .abst-zahl { grid-area: z; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .abst-zahl small { font-weight: 500; opacity: .75; }
 .abst-spur { grid-area: s; height: .55em; border-radius: 99px; background: var(--soft-2); overflow: hidden; }
+.abst-vorher { grid-column: 2 / -1; display: grid; gap: .1em; font-size: .7em; opacity: .85; }
+.abst-vorher-balken { height: .45em; border-radius: 99px; background: currentColor; opacity: .55; }
 .abst-fuellung { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .4s ease; }
 .abst-zeile.vorn .abst-fuellung { background: #f59e0b; }
 .abst-zeile.eigene .abst-buchstabe { background: var(--accent); color: #fff; }
@@ -1191,6 +1227,7 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   height: 100%; display: flex; flex-direction: column; justify-content: center;
   font-size: max(.8rem, min(5.5cqw, calc(88cqh / (var(--n, 3) * 2.1 + 4.5))));
 }
+.board-tool .tool-body.abstimmung-tafel.mit-vorher { font-size: max(.8rem, min(5.5cqw, calc(88cqh / (var(--n, 3) * 3.5 + 4.5)))); }
 .abstimmung-tafel .abst-frage { font-size: 1.3em; text-align: center; }
 .abstimmung-tafel .abst-frage:empty { display: none; }
 .abstimmung-tafel .abst-status, .abstimmung-tafel .abst-leer { color: var(--muted); text-align: center; font-size: .8em; }
