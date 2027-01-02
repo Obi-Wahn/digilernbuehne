@@ -296,3 +296,38 @@ func TestAddPeople(t *testing.T) {
 		t.Fatalf("%d Personen nach dem Entfernen", n)
 	}
 }
+
+// Mit der Klassenliste zählt die Kennung, nicht der Name.
+func TestRoster(t *testing.T) {
+	b := neu(t, 2)
+	kind := func(id, name string) tools.Student { return tools.Student{ClientID: id, Name: name} }
+	b.in.SetRoster([]tools.Student{kind("z-1", "Mila"), kind("z-2", "Mila"), kind("z-3", "Otto")})
+	v := b.view()
+	if len(v.People) != 3 || v.Roster != 3 || !v.People[0].Waiting || !v.People[0].Listed {
+		t.Fatalf("Liste: %+v", v.People)
+	}
+	b.sit("Otto", 0, 0)
+	b.do("seat", fmt.Sprintf(`{"person":%d,"table":%d,"seat":1}`, v.People[0].ID, b.in.tables[0].id))
+	b.fails("removePerson", fmt.Sprintf(`{"person":%d}`, v.People[1].ID))
+	// Beide Milas melden sich an: keine Nachfrage, jede ist die Richtige.
+	b.in.SetStudents([]tools.Student{kind("z-2", "Mila"), kind("z-1", "Mila"), kind("gast", "Otto")})
+	for _, p := range b.view().People {
+		if p.Listed != (p.Name == "Mila" || !p.Online) || p.Guest == p.Listed || p.Waiting != (p.Name == "Otto" && !p.Online) {
+			t.Fatalf("nach dem Anmelden: %+v", p)
+		}
+	}
+	if s := b.in.View(student("z-1")).(planView).Tables[0].Seats[1]; !s.Me {
+		t.Fatal("Mila sitzt nicht auf ihrem Platz")
+	}
+	// Neuer Name, neues Kind, Otto ist nicht mehr in der Klasse: Sein Platz bleibt.
+	b.in.SetRoster([]tools.Student{kind("z-1", "Milena"), kind("z-2", "Mila"), kind("z-4", "Uhu")})
+	b.want("Otto Milena | - -")
+	if p := b.person("Uhu"); p.Seated || !p.Waiting {
+		t.Fatalf("neues Kind: %+v", p)
+	}
+	for _, p := range b.view().People {
+		if p.Name == "Otto" && !p.Guest {
+			t.Fatalf("Otto: %+v", p)
+		}
+	}
+}

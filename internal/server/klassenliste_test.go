@@ -96,3 +96,49 @@ func TestZentraleKlassenlisteGross(t *testing.T) {
 	k := key(map[string]any{"rolle": "kind", "id": "00000001", "name": "Mia", "klassen": klasse5a, "kinder": kinder})
 	want(t, "große Liste", apiCall(t, ts, "", "POST", "/api/zentrale/schueler", body(k), nil), 200)
 }
+
+// Öffnet eine Lehrkraft die DigiLernbühne aus der Zentrale, kommt die Liste
+// vorab: Sitzplan und Gruppen kennen die Klasse, bevor ein Kind da ist.
+func TestZentraleListeVorab(t *testing.T) {
+	ts := newZentraleServer(t, testGeheimnis)
+	var info struct{ Anmeldung map[string]any }
+	apiCall(t, ts, "", "GET", "/api/info", "", &info)
+	if info.Anmeldung["namenslisteVorab"] != true {
+		t.Fatalf("/api/info: %v", info.Anmeldung)
+	}
+	kinder := []any{map[string]any{"id": "c1", "name": "Ben"}, map[string]any{"id": "c2", "name": "Mia"}}
+	felder := func(mehr map[string]any) string {
+		f := map[string]any{"rolle": "klassenliste", "klassen": klasse5a, "kinder": kinder}
+		for k, v := range mehr {
+			f[k] = v
+		}
+		return body(key(f))
+	}
+	const pfad = "/api/zentrale/klassenliste"
+	want(t, "andere Rolle", apiCall(t, ts, "", "POST", pfad, felder(map[string]any{"rolle": "kind"}), nil), 400)
+	want(t, "ohne Klasse", apiCall(t, ts, "", "POST", pfad, felder(map[string]any{"klassen": []any{}}), nil), 400)
+	want(t, "ohne Schlüssel", apiCall(t, ts, "", "POST", pfad, body("falsch"), nil), 410)
+	einmal := felder(nil)
+	want(t, "Liste", apiCall(t, ts, "", "POST", pfad, einmal, nil), 200)
+	want(t, "noch einmal", apiCall(t, ts, "", "POST", pfad, einmal, nil), 410)
+
+	tok := lehrkraftAusZentrale(t, ts, "lehrkraft", "k-linde", "Frau Linde")
+	var raum struct{ Code string }
+	apiCall(t, ts, tok, "POST", "/api/rooms", `{"klasse":"kl-5a"}`, &raum)
+	lk := dial(t, ts, map[string]any{"role": "lehrkraft", "room": raum.Code, "token": tok})
+	zahl := func(n int) {
+		t.Helper()
+		lk.until(func(m map[string]any) bool {
+			ts, _ := m["tools"].(map[string]any)
+			g, _ := ts["gruppen"].(map[string]any)
+			p, _ := ts["sitzplan"].(map[string]any)
+			ohne, _ := g["without"].([]any)
+			leute, _ := p["people"].([]any)
+			return len(ohne) == n && len(leute) == n
+		})
+	}
+	zahl(2)
+	// Eine neue Liste kommt auch in einer laufenden Tafel an.
+	want(t, "neue Liste", apiCall(t, ts, "", "POST", pfad, felder(map[string]any{"kinder": append(kinder, map[string]any{"id": "c3", "name": "Tom"})}), nil), 200)
+	zahl(3)
+}

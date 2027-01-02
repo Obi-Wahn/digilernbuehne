@@ -108,6 +108,28 @@ type GroupAware interface {
 	SetGroups([][]Student)
 }
 
+// RosterAware können Werkzeuge implementieren, die auch mit Kindern arbeiten,
+// die noch nicht angemeldet sind (Sitzplan, Gruppen). Die Liste ist die
+// Klassenliste der Schulapp-Zentrale, leer ohne. Unter der ClientID läuft das
+// Kind, sobald es sich anmeldet. Der Raum ruft SetRoster beim Anlegen und bei
+// jeder Änderung auf.
+type RosterAware interface {
+	SetRoster([]Student)
+}
+
+// Absences sind die Schüler (ClientID), die laut Lehrkraft heute fehlen. Eine
+// fehlende Verbindung allein zählt nicht. Alle Werkzeuge eines Raums teilen
+// sich dieselbe Angabe und ändern sie nur in Handle. Meldet sich jemand an,
+// löscht der Raum den Eintrag.
+type Absences map[string]bool
+
+// AbsenceAware können Werkzeuge implementieren, die „Fehlt heute“ kennen. Der
+// Raum ruft SetAbsences beim Anlegen und nach jeder Aktion auf, die etwas
+// daran ändern kann.
+type AbsenceAware interface {
+	SetAbsences(Absences)
+}
+
 // ErrForbidden wird zurückgegeben, wenn eine Rolle eine Aktion nicht
 // ausführen darf.
 var ErrForbidden = errors.New("diese Aktion ist für deine Rolle nicht erlaubt")

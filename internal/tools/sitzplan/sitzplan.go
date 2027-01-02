@@ -5,6 +5,9 @@
 // entsteht im Browser. Eine Datei kommt über die Aktion „load“ zurück und wird
 // dabei vollständig geprüft (datei.go).
 //
+// Mit der Klassenliste der Schulapp-Zentrale stehen auch Kinder zur Wahl, die
+// noch nicht angemeldet sind. Sie werden an ihrer Kennung erkannt, nie am Namen.
+//
 // Anders als bei anderen Werkzeugen bleibt ein Platz vergeben, wenn ein Gerät
 // die Verbindung verliert: Das Kind sitzt ja noch da. Die Ansichten für Tafel
 // und Schüler enthalten nur, was dort gebraucht wird: Die Tafel bekommt kurze
@@ -55,7 +58,7 @@ func (t Tool) New() tools.Instance {
 	if sh == nil {
 		sh = rand.Shuffle
 	}
-	return &instance{shuffle: sh, plan: newPlan()}
+	return &instance{shuffle: sh, plan: newPlan(), absences: tools.Absences{}}
 }
 
 // person ist jemand auf dem Plan oder in der Liste „Ohne Platz“.
@@ -65,14 +68,28 @@ type person struct {
 	// client ist das verbundene Gerät, last das zuletzt verbundene. Beide
 	// leer heißt: von Hand oder aus einer Datei ergänzt.
 	client, last string
+	// kid ist die Kennung aus der Klassenliste, leer bei allen anderen.
+	kid string
 	// keep: bleibt auch ohne Gerät und ohne Platz in der Liste.
 	keep bool
 	// manual: von Hand ergänzt, hat also gar kein Gerät.
 	manual bool
-	// absent setzt nur die Lehrkraft, nie eine fehlende Verbindung.
+	// absent: „fehlt“ bei Personen ohne Kennung. Für alle anderen steht es in
+	// instance.absences. Setzt nur die Lehrkraft, nie eine fehlende Verbindung.
 	absent bool
 	// alone: ist niemand von den nicht verbundenen Personen gleichen Namens.
 	alone bool
+}
+
+// key ist die Kennung, unter der das Gerät läuft oder lief, "" ohne Gerät.
+func (p *person) key() string {
+	switch {
+	case p.kid != "":
+		return p.kid
+	case p.client != "":
+		return p.client
+	}
+	return p.last
 }
 
 type seat struct {
@@ -115,8 +132,18 @@ type instance struct {
 	plan
 	shuffle  func(int, func(i, j int))
 	students []tools.Student
-	undo     []plan
+	roster   []tools.Student
+	absences tools.Absences
+	undo     []step
 	nextID   int
+}
+
+// step ist ein Schritt zum Zurücknehmen: der Plan davor und, wenn er „fehlt“
+// geändert hat, für wen und was vorher galt.
+type step struct {
+	plan
+	absent string
+	was    bool
 }
 
 func (in *instance) newID() int {
@@ -149,7 +176,7 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 			return errors.New("ungültige Angabe")
 		}
 	}
-	before := in.plan.clone()
+	before := step{plan: in.plan.clone()}
 	var err error
 	switch action {
 	case "layout":
@@ -167,13 +194,20 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 	case "seat":
 		err = in.seat(p.Person, p.Table, p.Seat)
 	case "unseat":
-		err = in.withPerson(p.Person, func(q *person) { in.leaveSeat(q.id); q.keep = q.keep || q.client == "" })
+		err = in.withPerson(p.Person, func(q *person) { in.leaveSeat(q.id); q.keep = q.keep || q.client == "" && !in.listed(q.kid) })
 	case "fix":
 		err = in.withSeat(p.Table, p.Seat, func(s *seat) { s.fixed = p.On && s.person != 0 })
 	case "block":
 		err = in.block(p.Table, p.Seat, p.On)
 	case "absent":
-		err = in.withPerson(p.Person, func(q *person) { q.absent = p.On })
+		err = in.withPerson(p.Person, func(q *person) {
+			if k := q.key(); k == "" {
+				q.absent = p.On
+			} else if in.absences[k] != p.On {
+				before.absent, before.was = k, in.absences[k]
+				in.setAbsent(k, p.On)
+			}
+		})
 	case "addPeople":
 		err = in.addPeople(p.Names)
 	case "removePerson":
@@ -190,9 +224,13 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		if len(in.undo) == 0 {
 			return errors.New("es gibt nichts zurückzunehmen")
 		}
-		in.plan = in.undo[len(in.undo)-1]
+		s := in.undo[len(in.undo)-1]
 		in.undo = in.undo[:len(in.undo)-1]
+		in.plan = s.plan
 		in.connectStudents()
+		if s.absent != "" {
+			in.setAbsent(s.absent, s.was)
+		}
 		return nil
 	case "clear":
 		// Wirklich alles löschen, auch die Schritte zum Zurücknehmen: Darin
@@ -204,10 +242,10 @@ func (in *instance) Handle(a tools.Actor, action string, data json.RawMessage) e
 		return tools.ErrUnknownAction(action)
 	}
 	if err != nil {
-		in.plan = before
+		in.plan = before.plan
 		return err
 	}
-	if reflect.DeepEqual(before, in.plan) {
+	if before.absent == "" && reflect.DeepEqual(before.plan, in.plan) {
 		return nil // nichts geändert, also auch nichts zurückzunehmen
 	}
 	in.undo = append(in.undo, before)
@@ -305,7 +343,7 @@ func (in *instance) removeTable(id int) error {
 // keepUnseated sorgt dafür, dass jemand ohne Verbindung in der Liste bleibt,
 // wenn er seinen Platz verliert.
 func (in *instance) keepUnseated(id int) {
-	if p := in.personByID(id); p != nil && p.client == "" {
+	if p := in.personByID(id); p != nil && p.client == "" && !in.listed(p.kid) {
 		p.keep = true
 	}
 }
@@ -420,9 +458,10 @@ func (in *instance) addPeople(names string) error {
 		if len(in.people) >= MaxPeople {
 			return errors.New("mehr Namen passen nicht auf die Liste")
 		}
-		// Wer schon verbunden ist und gleich heißt, ist jemand anderes.
+		// Wer schon da oder auf der Klassenliste ist und gleich heißt, ist
+		// jemand anderes.
 		for i := range in.people {
-			if q := &in.people[i]; q.client != "" && sameName(q.name, n) {
+			if q := &in.people[i]; (q.client != "" || q.kid != "") && sameName(q.name, n) {
 				q.alone = true
 			}
 		}
@@ -443,6 +482,9 @@ func (in *instance) removePerson(id int) error {
 	}
 	if p.client != "" {
 		return errors.New("wer verbunden ist, bleibt auf der Liste")
+	}
+	if in.listed(p.kid) {
+		return errors.New("wer zur Klasse gehört, bleibt auf der Liste. Ist das Kind nicht da, setze es auf „fehlt“")
 	}
 	in.leaveSeat(id)
 	in.people = slices.DeleteFunc(in.people, func(q person) bool { return q.id == id })
@@ -478,7 +520,7 @@ func (in *instance) random(all bool) error {
 		}
 	}
 	for _, p := range in.people {
-		if !seated[p.id] && !p.absent {
+		if !seated[p.id] && !in.isAbsent(&p) {
 			who = append(who, p.id)
 		}
 	}
@@ -500,7 +542,38 @@ func (in *instance) random(all bool) error {
 	return nil
 }
 
-// ---- Verbundene Schüler ----
+// ---- Fehlende ----
+
+// SetAbsences übernimmt die gemeinsame Angabe des Raums.
+func (in *instance) SetAbsences(a tools.Absences) { in.absences = a }
+
+func (in *instance) setAbsent(key string, on bool) {
+	if on {
+		in.absences[key] = true
+	} else {
+		delete(in.absences, key)
+	}
+}
+
+func (in *instance) isAbsent(p *person) bool {
+	if k := p.key(); k != "" {
+		return in.absences[k]
+	}
+	return p.absent
+}
+
+// ---- Klassenliste und verbundene Schüler ----
+
+// SetRoster übernimmt die Klassenliste. Namen ändern sich mit, Plätze bleiben.
+// Wer nicht mehr darauf steht, behält nur einen vergebenen Platz.
+func (in *instance) SetRoster(list []tools.Student) {
+	in.roster = list
+	in.connectStudents()
+}
+
+func (in *instance) listed(kid string) bool {
+	return kid != "" && slices.ContainsFunc(in.roster, func(s tools.Student) bool { return s.ClientID == kid })
+}
 
 func (in *instance) SetStudents(list []tools.Student) {
 	in.students = list
@@ -511,8 +584,32 @@ func (in *instance) SetStudents(list []tools.Student) {
 // einen Platz hat, behält ihn, alle anderen verschwinden dort.
 func (in *instance) Leave(string) {}
 
-// connectStudents gleicht die Liste mit den verbundenen Geräten ab.
+// connectRoster sorgt dafür, dass jedes Kind der Klassenliste genau einmal
+// vorkommt und so heißt wie dort.
+func (in *instance) connectRoster() {
+	names := make(map[string]string, len(in.roster))
+	for _, s := range in.roster {
+		names[s.ClientID] = s.Name
+	}
+	for i := range in.people {
+		p := &in.people[i]
+		if name, ok := names[p.key()]; ok {
+			p.kid, p.name = p.key(), name
+			delete(names, p.kid)
+		}
+	}
+	for _, s := range in.roster {
+		if _, missing := names[s.ClientID]; missing {
+			delete(names, s.ClientID)
+			in.people = append(in.people, person{id: in.newID(), name: s.Name, kid: s.ClientID})
+		}
+	}
+}
+
+// connectStudents gleicht die Liste mit der Klassenliste und den verbundenen
+// Geräten ab.
 func (in *instance) connectStudents() {
+	in.connectRoster()
 	online := map[string]string{}
 	for _, s := range in.students {
 		online[s.ClientID] = s.Name
@@ -520,21 +617,27 @@ func (in *instance) connectStudents() {
 	known := map[string]bool{}
 	for i := range in.people {
 		p := &in.people[i]
-		if p.client == "" {
-			p.client = p.last
+		id := p.client
+		if id == "" {
+			id = p.last
 		}
-		if _, ok := online[p.client]; ok && p.client != "" && !known[p.client] {
-			known[p.client] = true
-			if p.last != "" && p.last == p.client {
-				p.absent = false // wieder da
-				p.last = ""
+		if id == "" {
+			id = p.kid
+		}
+		if _, ok := online[id]; ok && id != "" && !known[id] {
+			known[id] = true
+			if p.client == "" { // neu oder wieder da
+				delete(in.absences, id)
 			}
+			p.client, p.last = id, ""
 			continue
 		}
-		p.last, p.client = p.client, ""
+		if p.client != "" {
+			p.last, p.client = p.client, ""
+		}
 	}
 	in.people = slices.DeleteFunc(in.people, func(p person) bool {
-		return p.client == "" && !p.keep && in.seatOf(p.id) == nil
+		return p.client == "" && !p.keep && !in.listed(p.kid) && in.seatOf(p.id) == nil
 	})
 	for _, s := range in.students {
 		if !known[s.ClientID] {
@@ -555,15 +658,18 @@ func shortName(a, b string) bool {
 }
 
 // candidates liefert, wer p auf dem Plan sein könnte: nicht verbundene
-// Personen mit gleichem Namen, sonst mit passendem Anfang.
+// Personen mit gleichem Namen, sonst mit passendem Anfang. Kinder der
+// Klassenliste erkennt der Plan an der Kennung, für sie kommt deshalb niemand
+// anderes infrage. Sie selbst können aus einer geladenen Datei stammen.
 func (in *instance) candidates(p *person) []int {
-	if p.client == "" || p.alone || in.seatOf(p.id) != nil {
+	if p.client == "" && !in.listed(p.kid) || p.alone || in.seatOf(p.id) != nil {
 		return nil
 	}
 	var same, short []int
 	for _, q := range in.people {
 		switch {
-		case q.client != "" || q.id == p.id:
+		case q.client != "" || q.kid != "" || q.id == p.id:
+		case p.client == "" && q.last != "": // ein Gast, der gerade offline ist
 		case sameName(p.name, q.name):
 			same = append(same, q.id)
 		case shortName(p.name, q.name):
@@ -604,10 +710,16 @@ func (in *instance) match() {
 	}
 }
 
-// merge verbindet das Gerät von id mit der Person as auf dem Plan.
+// merge verbindet das Gerät oder Kind von id mit der Person as auf dem Plan.
 func (in *instance) merge(id, as int) {
 	p, q := in.personByID(id), in.personByID(as)
-	q.client, q.last, q.absent, q.manual = p.client, "", false, false
+	if p.kid != "" {
+		q.kid, q.name = p.kid, p.name
+		if p.client == "" && q.absent {
+			in.setAbsent(p.kid, true)
+		}
+	}
+	q.client, q.last, q.absent, q.manual = p.client, p.last, false, false
 	in.people = slices.DeleteFunc(in.people, func(x person) bool { return x.id == id })
 }
 

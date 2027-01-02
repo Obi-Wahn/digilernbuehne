@@ -155,16 +155,18 @@ export function sitzplanEditor(ctx, beiSicht) {
   reiterWahl.el.classList.add("sp-reiter");
   const meldung = h("div", { class: "sp-hinweis", role: "status" });
   const ohneTitel = h("h3", {});
+  const klassenInfo = h("p", { class: "sp-klasse small-text", hidden: true });
+  const ohneHilfe = h("p", { class: "muted small-text" });
   const ohne = h("ul", { class: "sp-ohne" });
   const tipp = h("p", { class: "sp-tipp small-text", role: "status" });
   const neu = h("input", { placeholder: "Name ergänzen …", "aria-label": "Name ergänzen, mehrere mit Komma", maxlength: "600", autocomplete: "off" });
-  const seite = h("aside", {}, ohneTitel, ohne, tipp,
+  const seite = h("aside", {}, ohneTitel, klassenInfo, ohne, tipp,
     h("form", { class: "sp-neu", onsubmit: (e) => {
       e.preventDefault();
       if (neu.value.trim()) tu("addPeople", { names: neu.value });
       neu.value = "";
     } }, neu, h("button", { type: "submit", class: "small", "aria-label": "Hinzufügen" }, "+")),
-    h("p", { class: "muted small-text" }, "Hier stehen verbundene und von Hand ergänzte Schüler ohne Platz. Mehrere Namen mit Komma trennen."));
+    ohneHilfe);
   const flaeche = h("div", { class: "sp-haupt" });
   const toast = h("div", { class: "sp-toast", role: "status", hidden: true });
   const wurzel = h("div", { class: "sp-gross", role: "dialog", "aria-modal": "true", "aria-label": "Sitzplan bearbeiten" },
@@ -391,10 +393,12 @@ export function sitzplanEditor(ctx, beiSicht) {
   }
 
   // ---- Zeichnen ----
+  const GAST = "nicht in Klasse";
   function status(p) {
-    if (p.absent) return "fehlt";
     if (v.people.some((q) => q.maybe?.includes(p.id))) return "wer?";
-    return p.online || p.manual ? "" : "offline";
+    if (p.guest) return GAST; // „fehlt“ zeigt dann der durchgestrichene Name
+    if (p.absent) return "fehlt";
+    return p.online || p.manual || p.waiting ? "" : "offline";
   }
 
   function maleMeldung() {
@@ -402,7 +406,7 @@ export function sitzplanEditor(ctx, beiSicht) {
     const teile = [];
     if (geladen) {
       const sitzend = v.people.filter((p) => p.seated);
-      const weg = sitzend.filter((p) => status(p) === "offline");
+      const weg = sitzend.filter((p) => !p.online && !p.absent);
       const neue = v.people.filter((p) => p.online && !p.seated && !p.maybe?.length);
       const namen = (l) => (l.length && l.length <= 4 ? ` (${l.map((p) => p.label).join(", ")})` : "");
       teile.push(h("p", {}, h("strong", {}, "Plan aus Datei geladen. "), [
@@ -423,14 +427,21 @@ export function sitzplanEditor(ctx, beiSicht) {
   function maleOhne() {
     const liste = v.people.filter((p) => !p.seated);
     ohneTitel.textContent = `Ohne Platz (${liste.length})`;
+    klassenInfo.hidden = !v.roster;
+    if (v.roster) {
+      const gaeste = v.people.filter((p) => p.guest).length;
+      klassenInfo.replaceChildren(h("strong", {}, `Klasse: ${v.roster} ${v.roster === 1 ? "Name" : "Namen"}`), h("br"),
+        h("span", { class: "muted" }, `${v.people.filter((p) => p.listed && p.online).length} angemeldet${gaeste ? `, ${gaeste} nicht in der Klasse` : ""}`));
+    }
+    ohneHilfe.textContent = `${v.roster ? "Hier stehen alle Kinder der Klasse ohne Platz, auch ohne Anmeldung. Kursiv: noch nicht angemeldet." : "Hier stehen verbundene und von Hand ergänzte Schüler ohne Platz."} Mehrere Namen mit Komma trennen.`;
     ohne.replaceChildren(...liste.map((p) => {
-      const b = h("button", { type: "button", class: `sp-name-knopf${p.id === gewaehlt ? " an" : ""}${p.absent ? " fehlt" : ""}`, "data-key": `p${p.id}`, "aria-pressed": String(p.id === gewaehlt) },
-        p.name, p.absent ? h("span", { class: "small-text" }, " fehlt") : null);
+      const b = h("button", { type: "button", class: `sp-name-knopf${p.id === gewaehlt ? " an" : ""}${p.absent ? " fehlt" : ""}${p.waiting ? " wartet" : ""}`, "data-key": `p${p.id}`, "aria-pressed": String(p.id === gewaehlt) },
+        p.name, p.absent ? h("span", { class: "small-text" }, " fehlt") : null, p.guest ? [" ", h("span", { class: "gast-hinweis" }, GAST)] : null);
       b.addEventListener("click", () => zug?.gezogen || waehle(p.id));
       b.addEventListener("pointerdown", (e) => beginne(e, { art: "name", person: p.id }));
       return h("li", {}, b,
         knopf(p.absent ? "da" : "fehlt", () => tu("absent", { person: p.id, on: !p.absent }), "small ghost", { "aria-label": `${p.name} ${p.absent ? "ist da" : "fehlt heute"}` }),
-        p.online ? null : knopf("✕", () => tu("removePerson", { person: p.id }), "small ghost", { "aria-label": `${p.name} von der Liste nehmen`, title: "Von der Liste nehmen" }));
+        p.online || p.listed ? null : knopf("✕", () => tu("removePerson", { person: p.id }), "small ghost", { "aria-label": `${p.name} von der Liste nehmen`, title: "Von der Liste nehmen" }));
     }));
     const p = gewaehlt !== null && person(gewaehlt);
     tipp.hidden = !p;
@@ -440,10 +451,10 @@ export function sitzplanEditor(ctx, beiSicht) {
   function platzInfo(t, i, s) {
     const p = person(s.person);
     const st = p ? status(p) : s.blocked ? "freihalten" : gewaehlt === null ? "frei" : "";
-    const beschriftung = `Platz: ${p ? p.name : s.blocked ? "freigehalten" : "frei"}${p && st ? `, ${st}` : ""}${s.fixed ? ", festgehalten" : ""}`;
+    const beschriftung = `Platz: ${p ? p.name : s.blocked ? "freigehalten" : "frei"}${p && st ? `, ${st}` : ""}${p?.guest && p.absent ? ", fehlt" : ""}${p?.waiting ? ", noch nicht angemeldet" : ""}${s.fixed ? ", festgehalten" : ""}`;
     return {
-      status: st, schloss: s.fixed,
-      klasse: [p?.absent && "fehlt", !p && gewaehlt !== null && "ziel", p && p.id === gewaehlt && "an", s.blocked && "zu"].filter(Boolean).join(" "),
+      status: st, warnung: st === GAST, schloss: s.fixed,
+      klasse: [p?.absent && "fehlt", p?.waiting && "wartet", !p && gewaehlt !== null && "ziel", p && p.id === gewaehlt && "an", s.blocked && "zu"].filter(Boolean).join(" "),
       attrs: modus === "namen" ? { "data-platz": `${t.id}:${i}`, "data-key": `s${t.id}-${i}`, tabindex: 0, role: "button", "aria-label": beschriftung } : {},
     };
   }

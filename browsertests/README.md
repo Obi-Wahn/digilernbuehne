@@ -7,6 +7,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/abstimmung.spec.js` | Hinweis auf Feedback: Frage eintragen, vorherige Eingabe zurückholen, abstimmen |
 | `tests/anmelden.spec.js` | PIN, Sperre nach Fehlversuchen, Abmelden, Neuladen |
 | `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
+| `tests/gruppen.spec.js` | Schüler wählen ihre Gruppe selbst: volle Gruppe, wechseln, Höchstzahl durch die Lehrkraft überschreiten, sperren und wieder öffnen, Themen, Auflösen und Rückgängig |
 | `tests/hintergrund.spec.js` | mitgelieferte Motive wählen, Tafel zeigt sie, Werkzeuge liegen davor |
 | `tests/konten.spec.js` | Lehrer-Konten einrichten, Start-PIN, eigene Tafeln, Vorlagen freigeben, PIN ändern und zurücksetzen, Konto löschen |
 | `tests/leeren.spec.js` | Tafel leeren und zurücknehmen, Inhalte bleiben |
@@ -17,7 +18,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/timer.spec.js` | Timer auf allen Geräten: Start, Pause, Ende, Zurücksetzen |
 | `tests/verbindung.spec.js` | Netzausfall bei Schülern, Tafel und Lehrkraft |
 | `tests/verlauf.spec.js` | Unterrichtsverlauf: Phasen wechseln, Stand behalten, Vorschau, speichern, löschen und zurücknehmen; Vorlage laden und zurückholen |
-| `tests/zentrale.spec.js` | Anmeldung über die Schulapp-Zentrale: Lehrkraft ohne PIN, Kind direkt in der Tafel seiner Klasse, Gast mit Raumcode, Alle abmelden; Kind bekommt auf einem anderen Gerät Ort und Meldung zurück; Klassenliste zeigt, wer noch nicht angemeldet ist; ungültiger Schlüssel |
+| `tests/zentrale.spec.js` | Anmeldung über die Schulapp-Zentrale: Lehrkraft ohne PIN, Kind direkt in der Tafel seiner Klasse, Gast mit Raumcode, Alle abmelden; Kind bekommt auf einem anderen Gerät Ort und Meldung zurück; Klassenliste zeigt, wer noch nicht angemeldet ist; Liste vorab: Sitzplan und Gruppen vorbereiten, Hinweis „nicht in Klasse“; ungültiger Schlüssel |
 
 Jeder Test schlägt außerdem fehl, wenn auf einer Seite ein JavaScript-Fehler auftritt oder eine Seite etwas aus dem Internet laden will.
 
