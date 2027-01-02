@@ -827,6 +827,18 @@ button.primary.armed { background: var(--help); border-color: var(--help); color
   #flowPanel { max-height: 60vh; }
 }
 
+/* Schülerhandy: Die Kopfzeile bleibt einzeilig. Vom Raumcode steht nur der Code da
+   (das Wort lesen Vorleseprogramme weiter), ein langer Name wird gekürzt. Mit
+   „Demo“ oder einem Hinweis zur Verbindung darf sie umbrechen. */
+@media (max-width: 480px) {
+  #room > .topbar { gap: .5rem; }
+  #room > .topbar .status:empty { display: none; }
+  #room > .topbar .raumcode { white-space: nowrap; }
+  #room > .topbar .raumcode-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #room > .topbar #you { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #room > .topbar:not(:has(.status:not(:empty), .demo:not([hidden]))) { flex-wrap: nowrap; }
+}
+
 /* Schüler: schmal eine Spalte in Lesereihenfolge, breit die Bühne der Tafel
    (Position und Größe in Prozent wie dort, siehe /js/schueler.js). */
 .student-tools { display: grid; gap: 1rem; padding: 1rem; max-width: 36rem; margin: 0 auto; }

@@ -53,6 +53,25 @@ test("Schüler treten bei und verlassen die Tafel", async ({ server, geraet }) =
   await expect(lehrkraft.locator("#studentsPanel")).not.toContainText("Fuchs");
 });
 
+test("Kopfzeile auf dem Handy bleibt einzeilig, auch mit langem Namen", async ({ server, geraet }) => {
+  const code = await tafelAnlegen(await geraet(), server.adresse);
+  for (const name of ["Fuchs", "Wolkenkratzer-Waschbaer"]) {
+    const handy = await geraet({ ...devices["Pixel 7"] });
+    await beitreten(handy, server.adresse, code, name);
+    await expect(handy.locator("#you")).toHaveText(name);
+    await expect(handy.locator("#roomCode")).toHaveText(code);
+    for (const breite of [390, 320]) {
+      await handy.setViewportSize({ width: breite, height: 800 });
+      const verlassen = await handy.getByRole("button", { name: "Verlassen" }).boundingBox();
+      const raumcode = await handy.locator("#roomCode").boundingBox();
+      // Dieselbe Zeile und ganz auf dem Bildschirm.
+      expect(Math.abs(verlassen.y + verlassen.height / 2 - raumcode.y - raumcode.height / 2)).toBeLessThan(6);
+      expect(verlassen.x + verlassen.width).toBeLessThanOrEqual(breite);
+      expect(raumcode.x + raumcode.width).toBeLessThanOrEqual(verlassen.x);
+    }
+  }
+});
+
 test("Link aus dem QR-Code trägt den Raumcode schon ein", async ({ server, geraet }) => {
   const code = await tafelAnlegen(await geraet(), server.adresse);
   const tafel = await geraet();
