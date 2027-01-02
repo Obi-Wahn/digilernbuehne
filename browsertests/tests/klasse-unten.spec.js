@@ -16,17 +16,27 @@ test("Klasse unter der Bühne: erst Zahlen, dann Namen, mitteilen und ziehen", a
   const igel = await geraet();
   await beitreten(igel, server.adresse, code, "Igel");
   await expect(unten).toContainText("2 verbunden");
+  await expect(unten.getByRole("button", { name: "Namen zeigen" })).toBeHidden();
   await unten.getByRole("button", { name: "Einschalten" }).click();
   await otter.getByRole("button", { name: "Ich brauche Hilfe" }).click();
   await igel.getByRole("button", { name: "Ich bin fertig" }).click();
-  await expect(unten).toContainText("gerade gemeldet");
-  await expect(unten).toContainText("von 2 Schülern");
+  await expect(unten).toContainText("1braucht Hilfegerade gemeldet");
+  await expect(unten).toContainText("1von 2 fertig");
   await expect(unten).not.toContainText(/Otter|Igel/);
 
+  // Ein Knopf für beide Seiten. Wer erst Hilfe braucht und dann fertig ist, wechselt die Seite.
   await unten.getByRole("button", { name: "Namen zeigen" }).click();
-  await expect(unten).toContainText("Igel");
+  const [hilfe, fertig] = [unten.locator(".ku-seiten > div").first(), unten.locator(".ku-seiten > div").last()];
+  await expect(hilfe).toContainText("Otter");
+  await expect(fertig).toContainText("Igel");
+  await igel.getByRole("button", { name: "Ich brauche Hilfe" }).click();
+  await expect(hilfe).toContainText("Igel");
+  await expect(fertig).not.toContainText("Igel");
+  await igel.getByRole("button", { name: "Ich bin fertig" }).click();
+  await expect(fertig).toContainText("Igel");
+  await expect(hilfe).not.toContainText("Igel");
   await unten.getByRole("button", { name: "Otter: erledigt" }).click();
-  await expect(unten).toContainText("niemand");
+  await expect(unten).toContainText("0brauchen Hilfe");
   await expect(unten).not.toContainText("Otter");
   await unten.getByRole("button", { name: "Namen ausblenden" }).click();
   await expect(unten).not.toContainText("Igel");

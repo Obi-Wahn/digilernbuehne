@@ -21,7 +21,7 @@ const FENSTER_FORM = 2.05;
 const TIPP_KEY = "dlb-tipp-vollbild";
 
 const laengste = (zeit, n) =>
-  zeit === "jetzt" ? "gerade gemeldet" : n === 1 ? `wartet seit ${zeit}` : `am längsten wartend: ${zeit}`;
+  zeit === "jetzt" ? "gerade gemeldet" : n === 1 ? `seit ${zeit}` : `am längsten ${zeit}`;
 
 /**
  * el: Container unter der Bühne, buehne: die Bühne. tools wie bei klasse().
@@ -31,9 +31,10 @@ export function klasseUnten(el, buehne, tools) {
   let last = null;
   const neu = () => last && update(last);
 
-  // Meldungen
+  // Meldungen: ein Knopf zeigt die Namen auf beiden Seiten, Hilfe und fertig.
   const hilfeZahl = h("span", { class: "klasse-chip hilfe" });
-  const wartet = h("span", { class: "small-text" });
+  const hilfeText = h("strong", { class: "small-text" });
+  const wartet = h("span", { class: "small-text muted" });
   const hilfeListe = h("ul", { class: "ku-liste" });
   const namenBtn = h("button", { type: "button", class: "small ghost", "aria-pressed": "false",
     onclick: () => {
@@ -44,8 +45,11 @@ export function klasseUnten(el, buehne, tools) {
   const aus = h("p", { class: "klasse-hinweis small-text", hidden: true }, "Meldungen sind auf den Schülergeräten aus. ",
     h("button", { type: "button", class: "small", onclick: () => tools.release("meldungen") }, "Einschalten"));
   const fertigZahl = h("span", { class: "klasse-chip fertig" });
-  const fertigVon = h("span", { class: "small-text" });
+  const fertigText = h("strong", { class: "small-text" });
   const fertigNamen = h("p", { class: "ku-namen" });
+  const seiten = h("div", { class: "ku-seiten" },
+    h("div", {}, h("div", { class: "ku-zeile" }, hilfeZahl, hilfeText, wartet), hilfeListe),
+    h("div", {}, h("div", { class: "ku-zeile" }, fertigZahl, fertigText), fertigNamen));
 
   // Mitteilung an alle
   const text = h("textarea", { rows: "2", maxlength: String(MAX), placeholder: "z. B. Noch fünf Minuten", "aria-label": "Mitteilung an alle" });
@@ -75,8 +79,7 @@ export function klasseUnten(el, buehne, tools) {
   const spalte = (titel, kopf, ...rest) =>
     h("div", { class: "ku-spalte" }, h("div", { class: "ku-kopf" }, h("h3", {}, titel), kopf), ...rest);
   el.replaceChildren(
-    spalte("Brauchen Hilfe", namenBtn, h("div", { class: "ku-zeile" }, hilfeZahl, wartet), aus, hilfeListe),
-    spalte("Fertig", null, h("div", { class: "ku-zeile" }, fertigZahl, fertigVon), fertigNamen),
+    spalte("Meldungen", namenBtn, aus, seiten),
     spalte("Mitteilung an alle", gelesen, form),
     spalte("Zufallsauswahl", null, h("div", { class: "ku-zeile" }, ziehen, dran), verbunden),
     tipp,
@@ -100,10 +103,12 @@ export function klasseUnten(el, buehne, tools) {
 
     hilfeZahl.textContent = hilfe.length;
     hilfeZahl.classList.toggle("leer", !hilfe.length);
-    wartet.textContent = hilfe.length ? laengste(wartezeit(hilfe[0].since, jetzt), hilfe.length) : "niemand";
+    wartet.textContent = hilfe.length ? laengste(wartezeit(hilfe[0].since, jetzt), hilfe.length) : "";
+    hilfeText.textContent = hilfe.length === 1 ? "braucht Hilfe" : "brauchen Hilfe";
     namenBtn.textContent = sicht.namen ? "Namen ausblenden" : "Namen zeigen";
     namenBtn.setAttribute("aria-pressed", String(sicht.namen));
     aus.hidden = tools.released("meldungen") || da.length === 0;
+    seiten.hidden = namenBtn.hidden = !aus.hidden && !meld.length;
     hilfeListe.hidden = !sicht.namen || !hilfe.length;
     // Nur neu aufbauen, wenn sich etwas ändert, sonst ginge der Fokus verloren.
     const stand = sicht.namen ? hilfe.map((e) => `${e.clientId} ${name.get(e.clientId)} ${wartezeit(e.since, jetzt)}`).join("\n") : "";
@@ -117,7 +122,7 @@ export function klasseUnten(el, buehne, tools) {
     }
     fertigZahl.textContent = fertig.length;
     fertigZahl.classList.toggle("leer", !fertig.length);
-    fertigVon.textContent = `von ${da.length} ${da.length === 1 ? "Schüler" : "Schülern"}`;
+    fertigText.textContent = `von ${da.length} fertig`;
     fertigNamen.hidden = !sicht.namen || !fertig.length;
     fertigNamen.textContent = sicht.namen ? fertig.map((e) => name.get(e.clientId)).join(", ") : "";
 
