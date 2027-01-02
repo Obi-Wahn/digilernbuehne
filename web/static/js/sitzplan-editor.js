@@ -1,7 +1,7 @@
 // Große Ansicht der Lehrkraft zum Bearbeiten des Sitzplans, dazu Datei und
 // PDF. Der Server hält den Plan; hier steht nur, was gerade ausgewählt ist.
 import { h } from "/js/client.js";
-import { alsPdf, MAX_PLAETZE, RAUM_B, RAUM_H, VORLAGEN, zeichne } from "/js/sitzplaene.js";
+import { alsPdf, einrasten, MAX_PLAETZE, RAUM_B, RAUM_H, rasterFeld, VORLAGEN, zeichne } from "/js/sitzplaene.js";
 
 const FORMAT = "digilernbuehne-sitzplan";
 // Der Server nimmt Nachrichten bis 16 KB an.
@@ -126,6 +126,7 @@ export function sitzplanEditor(ctx, beiSicht) {
   let offen = false;
   let modus = "namen"; // oder "tische"
   let pult = true; // Sicht der Lehrkraft; Tafel und Schülergeräte zeigen die der Klasse
+  let raster = false; // Tische rasten beim Verschieben ein
   let gewaehlt = null; // Person, die als Nächstes einen Platz bekommt
   let reiter = "plan"; // schmale Geräte: "plan" oder "liste"
   let geladen = false; // nach dem Laden einer Datei die Zusammenfassung zeigen
@@ -146,6 +147,15 @@ export function sitzplanEditor(ctx, beiSicht) {
     gewaehlt = null;
     male();
   });
+  const rasterBtn = knopf("Raster", () => {
+    raster = !raster;
+    // Zu sehen und zu gebrauchen ist es nur bei „Tische“.
+    if (raster) {
+      modus = "tische";
+      gewaehlt = null;
+    }
+    male();
+  }, "small sp-raster-knopf", { title: "Tische rasten beim Verschieben ein" });
   const sichtWahl = wahl("Ansicht", [[false, "Sicht der Klasse"], [true, "vom Pult"]], () => pult, (w) => {
     pult = w;
     male();
@@ -172,7 +182,7 @@ export function sitzplanEditor(ctx, beiSicht) {
   const wurzel = h("div", { class: "sp-gross", role: "dialog", "aria-modal": "true", "aria-label": "Sitzplan bearbeiten" },
     h("header", { class: "sp-leiste" }, titel, vorlageBtn,
       knopf("+ Einzeltisch", () => neuerTisch(1)), knopf("+ Zweiertisch", () => neuerTisch(2)),
-      raumBtn, zufallBtn, rueck, modusWahl.el, h("span", { class: "spacer" }), sichtWahl.el, sichernBtn, knopf("✕ Fertig", () => schliessen(), "small sp-fertig")),
+      raumBtn, zufallBtn, rueck, modusWahl.el, rasterBtn, h("span", { class: "spacer" }), sichtWahl.el, sichernBtn, knopf("✕ Fertig", () => schliessen(), "small sp-fertig")),
     meldung, reiterWahl.el, h("div", { class: "sp-inhalt" }, seite, flaeche), toast);
 
   const tu = (action, data) => ctx.action(action, data);
@@ -338,8 +348,9 @@ export function sitzplanEditor(ctx, beiSicht) {
     let ort = [RAUM_B / 2, 350];
     suche: for (let y = 70 + g / 2; y <= RAUM_H - g / 2; y += 20) {
       for (let x = 20 + (cols * b) / 2; x <= RAUM_B - 20 - (cols * b) / 2; x += 20) {
-        if (frei(x, y)) {
-          ort = [x, y];
+        const stelle = raster ? einrasten(x, y, v.scale) : [x, y];
+        if (frei(...stelle)) {
+          ort = stelle;
           break suche;
         }
       }
@@ -463,7 +474,7 @@ export function sitzplanEditor(ctx, beiSicht) {
 
   function malePlan() {
     const svg = zeichne(v, {
-      pult, platz: platzInfo,
+      pult, platz: platzInfo, raster: raster && modus === "tische",
       tisch: (t) => (modus === "tische" ? { klasse: "beweglich", attrs: { "data-tisch": t.id, "data-key": `t${t.id}`, tabindex: 0, role: "button", "aria-label": `Tisch mit ${t.seats.length} ${t.seats.length === 1 ? "Platz" : "Plätzen"}, Pfeiltasten verschieben` } } : null),
     });
     svg.addEventListener("pointerdown", (e) => {
@@ -501,6 +512,7 @@ export function sitzplanEditor(ctx, beiSicht) {
     const liste = SCHMAL.matches && reiter === "liste";
     if (liste) modus = "namen";
     for (const w of [modusWahl, sichtWahl, reiterWahl]) w.male();
+    rasterBtn.setAttribute("aria-pressed", String(raster));
     wurzel.classList.toggle("liste", liste);
     rueck.disabled = !v.undo;
     zufallBtn.disabled = !v.tables.length;
@@ -546,9 +558,13 @@ export function sitzplanEditor(ctx, beiSicht) {
       const grenze = (w, max) => Math.max(0, Math.min(max, Math.round(w / 5) * 5));
       const t = tischVon(zug.id);
       if (!t) return;
-      t.x = grenze(zug.von[0] + dx * zug.matrix.a * richtung, RAUM_B);
-      t.y = grenze(zug.von[1] + dy * zug.matrix.d * richtung, RAUM_H);
-      zug.el.setAttribute("transform", `translate(${pult ? RAUM_B - t.x : t.x} ${pult ? RAUM_H - t.y : t.y}) rotate(${t.rot || 0})`);
+      // Die Lage merkt sich das Ziehen selbst: Währenddessen kann ein neuer
+      // Zustand kommen, etwa weil jemand beitritt.
+      let [x, y] = [grenze(zug.von[0] + dx * zug.matrix.a * richtung, RAUM_B), grenze(zug.von[1] + dy * zug.matrix.d * richtung, RAUM_H)];
+      if (raster) [x, y] = einrasten(x, y, v.scale);
+      zug.ort = [x, y];
+      const el = flaeche.querySelector(`[data-tisch="${zug.id}"]`);
+      el?.setAttribute("transform", `translate(${pult ? RAUM_B - x : x} ${pult ? RAUM_H - y : y}) rotate(${t.rot || 0})`);
       return;
     }
     zug.schild.style.left = `${e.clientX + 8}px`;
@@ -574,7 +590,10 @@ export function sitzplanEditor(ctx, beiSicht) {
       if (abbruch) return;
       if (z.art === "tisch") {
         const t = tischVon(z.id);
-        if (t) tu("moveTable", { id: z.id, x: t.x, y: t.y });
+        if (t && z.ort) {
+          [t.x, t.y] = z.ort; // bis die Antwort des Servers da ist
+          tu("moveTable", { id: z.id, x: t.x, y: t.y });
+        }
       } else if (z.ziel) {
         const [table, seat] = z.ziel.dataset.platz.split(":").map(Number);
         gewaehlt = null;
@@ -600,10 +619,15 @@ export function sitzplanEditor(ctx, beiSicht) {
     } else if (tisch) {
       const id = Number(tisch.dataset.tisch);
       const t = tischVon(id);
-      const r = (pult ? -1 : 1) * (e.shiftKey ? 5 : 20);
-      const weg = { ArrowLeft: [-r, 0], ArrowRight: [r, 0], ArrowUp: [0, -r], ArrowDown: [0, r] }[e.key];
-      if (weg) tu("moveTable", { id, x: t.x + weg[0], y: t.y + weg[1] });
-      else if (e.key === "Delete" || e.key === "Backspace") tischWeg(id);
+      // Mit Raster ein Feld weiter, mit Umschalt immer in kleinen Schritten.
+      const feld = raster && !e.shiftKey;
+      const [rx, ry] = (feld ? rasterFeld(v.scale) : e.shiftKey ? [5, 5] : [20, 20]).map((n) => (pult ? -n : n));
+      const weg = { ArrowLeft: [-rx, 0], ArrowRight: [rx, 0], ArrowUp: [0, -ry], ArrowDown: [0, ry] }[e.key];
+      if (weg) {
+        const ziel = [t.x + weg[0], t.y + weg[1]];
+        const [x, y] = feld ? einrasten(...ziel, v.scale) : ziel;
+        tu("moveTable", { id, x, y });
+      } else if (e.key === "Delete" || e.key === "Backspace") tischWeg(id);
       else if (los) zeigeMenue(tisch, tischMenue(id), "reihe");
       else return;
     } else return;
