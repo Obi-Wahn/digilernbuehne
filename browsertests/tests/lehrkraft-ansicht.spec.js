@@ -44,10 +44,9 @@ test("Antippen der Ecke nimmt ein Werkzeug nicht versehentlich von der Tafel", a
   const k = await timer.boundingBox();
   const ecke = [k.x + k.width - 88, k.y + 22];
   await lehrkraft.touchscreen.tap(...ecke);
-  await expect(lehrkraft.locator("#toolPanel")).toBeVisible();
   await expect(weg).toBeVisible();
   await expect(timer).toHaveCount(1);
-  await lehrkraft.keyboard.press("Escape");
+  await expect(lehrkraft.locator("#toolPanel")).toBeHidden();
   await weg.tap();
   await expect(timer).toHaveCount(0);
 });

@@ -264,7 +264,7 @@ Der Server (`internal/tools/sitzplan`) hält Tische, Plätze und Personen und re
    - `bedienen`: was im Unterricht live passiert (Start, Würfeln, Namen ziehen); der blaue Hauptknopf steht hier.
    - `sichern`: auf dem eigenen Gerät speichern und wieder laden (bisher nur beim Sitzplan).
    - `darstellung`: wie es auf der Tafel aussieht. Die Lehrkraft-Seite hängt die Kachelfarbe als letzte Zeile an (und legt den Abschnitt an, wenn er fehlt).
-   - `schueler`: was Schülergeräte sehen oder dürfen, auch „Auf Schülergeräten, auch ohne Tafel“.
+   - `schueler`: was Schülergeräte sehen oder dürfen, auch „Auf Schülergeräten zeigen, auch ohne Tafel“.
    - Danach `fuss({ datenschutz, links, rechts })`: links ein aufklappbarer Datenschutz-Hinweis, rechts rote Löschknöpfe mit „Alles löschen“.
 
    Das Fenster steht immer am rechten Rand, auf schmalen Bildschirmen unten. Inhalt und Bedienen sind anfangs offen, die übrigen zu; `kurz(abschnitt, text)` zeigt im Kopf eines geschlossenen Abschnitts eine Kurzfassung (z. B. „Kreis · Gong an“). Welche Abschnitte offen sind, merkt sich jedes Gerät je Werkzeug (`localStorage` `dlb-abschnitte`). Was in einem Abschnitt selten gebraucht wird, steht zugeklappt in `selten(titel, …)`; `inGebrauch(true)` klappt es auf, sobald es benutzt wird (z. B. weitere Zeiten beim Timer, angehängte Dateien). Ausnahme Whiteboard: Unter der Zeichenfläche steht nichts, weil dort beim Schreiben die Hand liegt; die gleichen Teile öffnet das Zahnrad in der Leiste über der Fläche. In der großen Ansicht stehen die Einstellungen, die man mitten im Schreiben braucht, zusätzlich als Knöpfe in der Leiste.

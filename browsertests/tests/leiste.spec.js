@@ -1,5 +1,5 @@
 // Werkzeugleiste mit Favoriten, „Alle Werkzeuge“ und das kleine Menü an der Kachel.
-import { anmelden, expect, tafelAnlegen, test, werkzeugKnopf, werkzeugOeffnen } from "../hilfen/buehne.js";
+import { anmelden, expect, tafelAnlegen, tafelOeffnen, test, werkzeugKnopf, werkzeugOeffnen } from "../hilfen/buehne.js";
 
 const inLeiste = (seite) => seite.locator("#toolbar [data-tool]:visible");
 
@@ -122,7 +122,7 @@ test("Einstellungen stehen immer rechts, Seltenes ist zugeklappt", async ({ serv
   await zeitB.check();
   await fenster.getByRole("button", { name: "Übernehmen" }).click();
   await lehrkraft.reload();
-  await lehrkraft.locator('#toolbar [data-tool="timer"]').click();
+  await werkzeugOeffnen(lehrkraft, "timer");
   await expect(zeitB).toBeVisible();
   await expect(zeitB).toBeChecked();
 
@@ -133,7 +133,7 @@ test("Einstellungen stehen immer rechts, Seltenes ist zugeklappt", async ({ serv
 
   // Läuft eine Abstimmung, klappt das Formular ein; entfernt man sie, steht es wieder offen da.
   await lehrkraft.keyboard.press("Escape");
-  await (await werkzeugKnopf(lehrkraft, "abstimmung")).click();
+  await werkzeugOeffnen(lehrkraft, "abstimmung");
   const frage = fenster.getByLabel("Frage", { exact: true });
   await expect(frage).toBeVisible();
   await expect(fenster.getByText("Frage ändern oder neu starten")).toBeHidden();
@@ -149,7 +149,59 @@ test("Einstellungen stehen immer rechts, Seltenes ist zugeklappt", async ({ serv
   await expect(fenster.getByText("Frage ändern oder neu starten")).toBeHidden();
 });
 
-test("Doppelklick auf eine Kachel unter dem Fenster macht sie groß", async ({ server, geraet }) => {
+test("Antippen wählt nur aus, erst der Einstellungsknopf öffnet das Fenster", async ({ server, geraet }) => {
+  const lehrkraft = await geraet({ viewport: { width: 1366, height: 768 } });
+  const code = await tafelAnlegen(lehrkraft, server.adresse);
+  const tafel = await geraet();
+  await tafelOeffnen(tafel, server.adresse, code);
+  const fenster = lehrkraft.locator("#toolPanel");
+  const schalter = lehrkraft.locator("#toolPanelOn");
+  const kachel = (id) => lehrkraft.locator(`.stage-item[data-tool="${id}"]`);
+  const inLeiste = (id) => lehrkraft.locator(`#toolbar [data-tool="${id}"]`);
+
+  // Auf die Tafel legen und noch einmal anklicken: ausgewählt, kein Fenster.
+  await inLeiste("timer").click();
+  await expect(kachel("timer")).toHaveClass(/selected/);
+  await expect(kachel("timer").locator(".stage-einst")).toBeVisible();
+  await inLeiste("timer").click();
+  await expect(fenster).toBeHidden();
+  await inLeiste("aufgabe").click();
+  await expect(kachel("aufgabe")).toHaveClass(/selected/);
+  await expect(kachel("timer")).not.toHaveClass(/selected/);
+
+  // Knopf und Leertaste öffnen; eine andere Kachel antippen schließt wieder.
+  await kachel("aufgabe").locator(".stage-einst").click();
+  await expect(fenster).toBeVisible();
+  const text = fenster.getByRole("textbox").first();
+  await text.fill("Noch nicht fertig");
+  await kachel("timer").click({ position: { x: 20, y: 60 } });
+  await expect(fenster).toBeHidden();
+  await expect(kachel("timer")).toHaveClass(/selected/);
+  await kachel("aufgabe").press(" ");
+  await expect(text).toHaveValue("Noch nicht fertig");
+  await lehrkraft.keyboard.press("Escape");
+
+  // Neben die Kacheln klicken hebt die Auswahl auf.
+  await kachel("timer").click({ position: { x: 20, y: 60 } });
+  await lehrkraft.locator("#roomCode").click();
+  await expect(kachel("timer")).not.toHaveClass(/selected/);
+
+  // „Einstellen“ bereitet vor, ohne etwas auf die Tafel zu legen.
+  await lehrkraft.locator("#allToolsBtn").click();
+  await lehrkraft.getByRole("button", { name: "Würfel einstellen" }).click();
+  await expect(lehrkraft.locator("#allTools")).toBeHidden();
+  await expect(fenster.getByRole("heading", { name: "Würfel" })).toBeVisible();
+  await expect(schalter).not.toBeChecked();
+  await expect(tafel.locator('.stage-slot[data-tool="wuerfel"]')).toHaveCount(0);
+  await fenster.getByText("Auf der Tafel zeigen", { exact: true }).click();
+  await expect(tafel.locator('.stage-slot[data-tool="wuerfel"]')).toHaveCount(1);
+  await expect(schalter).toBeChecked();
+  await fenster.getByText("Auf der Tafel zeigen", { exact: true }).click();
+  await expect(tafel.locator('.stage-slot[data-tool="wuerfel"]')).toHaveCount(0);
+  await expect(fenster).toBeVisible();
+});
+
+test("Doppelklick auf eine Kachel macht sie groß, auch am rechten Rand", async ({ server, geraet }) => {
   const lehrkraft = await geraet({ viewport: { width: 1366, height: 768 } });
   await anmelden(lehrkraft, server.adresse);
   await lehrkraft.getByRole("button", { name: "Demo-Tafel starten" }).click();

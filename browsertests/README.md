@@ -11,6 +11,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/hintergrund.spec.js` | mitgelieferte Motive wählen, Tafel zeigt sie, Werkzeuge liegen davor |
 | `tests/konten.spec.js` | Lehrer-Konten einrichten, Start-PIN, eigene Tafeln, Vorlagen freigeben, PIN ändern und zurücksetzen, Konto löschen |
 | `tests/leeren.spec.js` | Tafel leeren und zurücknehmen, Inhalte bleiben |
+| `tests/leiste.spec.js` | Werkzeugleiste und Favoriten, „Alle Werkzeuge“ mit „Einstellen“, Antippen wählt nur aus, Kachel-Menü, Phasen blättern, Einstellungsfenster rechts |
 | `tests/orte.spec.js` | Ort angeben (einzeln und als Gruppe), Anzahlen auf der Tafel, Liste nach Orten, Rückruf, Netzausfall ohne Verlust, Verlassen |
 | `tests/platz.spec.js` | volle Tafel: Kacheln rücken für ein neues Werkzeug zusammen (Klick und Hineinziehen) und danach zurück; Doppelklick legt jedes Werkzeug auf die Tafel |
 | `tests/serverstatus.spec.js` | Fenster „Serverstatus“: Zahlen, Aktualisierung, Warnungen |

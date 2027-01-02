@@ -88,10 +88,16 @@ export async function werkzeugKnopf(seite, id) {
   return seite.locator(`#allToolsList .tool-btn[data-tool="${id}"]`);
 }
 
-/** Legt ein Werkzeug auf die Tafel und liefert sein Einstellungsfenster. */
+/**
+ * Klickt ein Werkzeug an und liefert sein Einstellungsfenster. Was dabei auf
+ * die Tafel kommt, öffnet sein Fenster erst über den Knopf an der Kachel.
+ */
 export async function werkzeugOeffnen(seite, id) {
   await (await werkzeugKnopf(seite, id)).click();
   const fenster = seite.locator(`#toolPanelBody [data-tool="${id}"]`);
+  const kachel = seite.locator(`.stage-item[data-tool="${id}"]`);
+  await expect(fenster.or(kachel).filter({ visible: true }).first()).toBeVisible();
+  if (!(await fenster.isVisible())) await kachel.locator(".stage-einst").click();
   await expect(fenster).toBeVisible();
   return fenster;
 }

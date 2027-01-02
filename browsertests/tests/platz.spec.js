@@ -80,7 +80,7 @@ test("Doppelklick legt jedes Werkzeug auf die Tafel", async ({ server, geraet })
   for (const id of ids) {
     await (await werkzeugKnopf(lehrkraft, id)).dblclick();
     await expect(lehrkraft.locator(`.stage-item[data-tool="${id}"]`), id).toHaveCount(1);
-    await expect(lehrkraft.locator(`#toolPanelBody [data-tool="${id}"]`), id).toBeVisible();
+    await expect(lehrkraft.locator("#toolPanel"), id).toBeHidden();
     await lehrkraft.keyboard.press("Escape");
   }
 });
