@@ -1,7 +1,7 @@
 // Frontend der anonymen Abstimmung. Die Lehrkraft stellt Frage und
 // Antworten, Schüler tippen eine Antwort an, die Tafel zeigt Balken.
 // Wer wie abgestimmt hat, kommt nie beim Browser an (nur die eigene Stimme).
-import { abschnitt, fuss, h } from "/js/client.js";
+import { abschnitt, fuss, h, selten } from "/js/client.js";
 
 // Vorlagen für häufige Abstimmungen.
 const VORLAGEN = [
@@ -143,6 +143,7 @@ function teacherView(el, ctx) {
     if (replaced) [question.value, answers.value] = replaced;
     forget();
     problem.hidden = true;
+    formular.open = true;
     question.focus();
     merke();
   } }, "Vorherige Eingabe zurückholen");
@@ -159,6 +160,7 @@ function teacherView(el, ctx) {
         question.value = FEEDBACK.question;
         answers.value = FEEDBACK.answers;
         problem.hidden = true;
+        formular.open = true;
         if (before.some((s) => s.trim())) {
           replaced = before;
           undoBtn.hidden = false;
@@ -204,6 +206,8 @@ function teacherView(el, ctx) {
     confirmRestart.checked = false;
     confirmRestartRow.hidden = true;
     forget();
+    formular.open = false;
+    gestartet = true;
     ctx.action("start", { question: question.value, options: opts });
   }
   const confirmRestart = h("input", { type: "checkbox" });
@@ -211,7 +215,8 @@ function teacherView(el, ctx) {
 
   // Laufende Abstimmung
   const live = h("div", { class: "abst-live" });
-  const status = h("p", { class: "abst-lk-status" });
+  const status = h("p", { class: "abst-lk-status", tabindex: "-1" });
+  let gestartet = false; // gerade gestartet: Der Fokus soll aus dem zugeklappten Formular heraus
   const results = h("div", { class: "abst-lk-ergebnis" });
   const reveal = h("input", { type: "checkbox", onchange: () => ctx.action("reveal", { on: reveal.checked }) });
   const openBtn = h("button", { type: "button", onclick: () => ctx.action(view.open ? "close" : "open") });
@@ -229,14 +234,18 @@ function teacherView(el, ctx) {
     rechts: [clearBtn],
   });
 
+  // Solange nichts läuft, steht das Formular offen da. Danach klappt es ein,
+  // damit Ergebnis und Knöpfe oben stehen.
+  const formular = selten("Frage ändern oder neu starten",
+    h("form", { class: "abst-form", onsubmit: start },
+      question, answers, templates, problem, confirmRestartRow,
+      h("div", { class: "row" }, startBtn),
+    ));
+  formular.open = true;
+  formular.classList.add("ohne-kopf");
+
   el.append(
-    abschnitt("inhalt",
-      h("form", { class: "abst-form", onsubmit: start },
-        question, answers, templates, problem, confirmRestartRow,
-        h("div", { class: "row" }, startBtn),
-        feedback,
-      ),
-    ),
+    abschnitt("inhalt", formular, feedback),
     bedienen,
     foot,
   );
@@ -245,9 +254,14 @@ function teacherView(el, ctx) {
   return {
     update(v) {
       if (!v) return;
-      const fresh = !view.options?.length && v.options?.length;
-      view = v;
+      const had = view.options?.length > 0;
       const has = (v.options || []).length > 0;
+      const fresh = !had && has;
+      view = v;
+      if (had !== has) {
+        formular.open = !has;
+        formular.classList.toggle("ohne-kopf", !has);
+      }
       bedienen.hidden = !has;
       clearBtn.hidden = !has;
       startBtn.textContent = has ? "Neu starten" : "Abstimmung starten";
@@ -267,6 +281,10 @@ function teacherView(el, ctx) {
       const who = `${votesText(v.total)} · ${v.students === 1 ? "1 Schüler" : `${v.students || 0} Schüler`} verbunden`;
       status.textContent = `${v.open ? "Läuft" : "Beendet"} · ${who}`;
       status.classList.toggle("laeuft", v.open);
+      if (gestartet) {
+        gestartet = false;
+        status.focus({ preventScroll: true });
+      }
       results.replaceChildren(bars(v.options, v.counts, v.total, -1, v.before));
       againBtn.disabled = !v.total;
       reveal.checked = v.reveal;

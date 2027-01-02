@@ -1,4 +1,4 @@
-import { anmelden, expect, tafelAnlegen, tafelOeffnen, test, werkzeugOeffnen } from "../hilfen/buehne.js";
+import { anmelden, expect, tafelAnlegen, tafelOeffnen, test, werkzeugKnopf, werkzeugOeffnen, zuPhase } from "../hilfen/buehne.js";
 
 /** Rechtecke aller Kacheln der Tafel, sobald nichts mehr nachlädt. */
 const kacheln = (seite) => seite.locator(".stage-slot[data-tool]").evaluateAll((els) =>
@@ -24,12 +24,12 @@ test("Volle Tafel: Kacheln rücken für ein neues Werkzeug zusammen und wieder z
   await expect(code).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   const tafel = await geraet();
   await tafelOeffnen(tafel, server.adresse, await code.textContent());
-  await lehrkraft.locator("#phaseList").getByRole("button", { name: "Gruppenarbeit" }).click();
+  await zuPhase(lehrkraft, "Gruppenarbeit");
   await expect(tafel.locator(".stage-slot[data-tool]")).toHaveCount(5);
   const vorher = await kacheln(tafel);
   expect(ueberdeckt(vorher)).toEqual([]);
 
-  await lehrkraft.locator('#toolbar [data-tool="wuerfel"]').click();
+  await (await werkzeugKnopf(lehrkraft, "wuerfel")).click();
   await expect(tafel.locator(".stage-slot[data-tool]")).toHaveCount(6);
   await expect.poll(async () => ueberdeckt(await kacheln(tafel))).toEqual([]);
   const mit = await kacheln(tafel);
@@ -55,7 +55,7 @@ test("Hineingezogenes Werkzeug überdeckt nichts", async ({ server, geraet }) =>
 
   // Auf die Ecke ziehen, an der sich alle drei Kacheln treffen.
   const buehne = await lehrkraft.locator("#stage").boundingBox();
-  await lehrkraft.locator('#toolbar [data-tool="meldungen"]').hover();
+  await (await werkzeugKnopf(lehrkraft, "meldungen")).hover();
   await lehrkraft.mouse.down();
   await lehrkraft.mouse.move(buehne.x + buehne.width * 0.42, buehne.y + buehne.height * 0.52, { steps: 5 });
   await lehrkraft.mouse.up();
@@ -66,9 +66,11 @@ test("Hineingezogenes Werkzeug überdeckt nichts", async ({ server, geraet }) =>
 test("Doppelklick legt jedes Werkzeug auf die Tafel", async ({ server, geraet }) => {
   const lehrkraft = await geraet();
   await tafelAnlegen(lehrkraft, server.adresse);
-  const knoepfe = lehrkraft.locator("#toolbar [data-tool]");
-  await expect(knoepfe.first()).toBeVisible();
+  await lehrkraft.locator("#allToolsBtn").click();
+  const knoepfe = lehrkraft.locator("#allToolsList .tool-btn");
+  await expect(knoepfe).toHaveCount(17);
   const ids = await knoepfe.evaluateAll((els) => els.map((el) => el.dataset.tool));
+  await lehrkraft.keyboard.press("Escape");
 
   // Ein einzelner Klick zeigt bei Werkzeugen mit Namen nur die Einstellungen.
   await werkzeugOeffnen(lehrkraft, "zufall");
@@ -76,7 +78,7 @@ test("Doppelklick legt jedes Werkzeug auf die Tafel", async ({ server, geraet })
   await lehrkraft.keyboard.press("Escape");
 
   for (const id of ids) {
-    await lehrkraft.locator(`#toolbar [data-tool="${id}"]`).dblclick();
+    await (await werkzeugKnopf(lehrkraft, id)).dblclick();
     await expect(lehrkraft.locator(`.stage-item[data-tool="${id}"]`), id).toHaveCount(1);
     await expect(lehrkraft.locator(`#toolPanelBody [data-tool="${id}"]`), id).toBeVisible();
     await lehrkraft.keyboard.press("Escape");

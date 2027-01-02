@@ -275,13 +275,11 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     const t = vorlagen.eintraege().find((v) => String(v.id) === id);
     verlaeufe.versuche(() => laden(`/api/vorlagen/${id}/phase`, t?.name || "Vorlage", "als Phase angehängt"));
   });
-  for (const id of ["flowDelete", "flowEnd"]) {
-    $(id).title = "Den Verlauf von dieser Tafel nehmen. Die gezeigte Phase bleibt stehen, gespeicherte Verläufe bleiben erhalten.";
-    $(id).addEventListener("click", () => {
-      action("flowEnd");
-      toast("Verlauf gelöscht. Die gezeigte Phase bleibt auf der Tafel.", { text: "Rückgängig", onclick: () => action("flowBack") });
-    });
-  }
+  $("flowEnd").title = "Den Verlauf von dieser Tafel nehmen. Die gezeigte Phase bleibt stehen, gespeicherte Verläufe bleiben erhalten.";
+  $("flowEnd").addEventListener("click", () => {
+    action("flowEnd");
+    toast("Verlauf gelöscht. Die gezeigte Phase bleibt auf der Tafel.", { text: "Rückgängig", onclick: () => action("flowBack") });
+  });
   for (const id of ["tplRestore", "flowRestore"]) $(id).addEventListener("click", () => action("restore"));
 
   // Ausgewählte Phase, deren Vorschau die Bühne zeigt (0 = die Tafel selbst).
@@ -345,7 +343,7 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     if (fokus) $("flowPhases").querySelector(`[data-phase="${fokus}"]`)?.focus({ preventScroll: true });
   }
 
-  // ---- Phasenleiste über der Bühne ----
+  // ---- Phasen in der Kopfzeile: blättern, die Liste klappt auf Klick auf ----
   function nachbar(dir) {
     const f = verlauf();
     if (!f) return null;
@@ -359,7 +357,8 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     const f = verlauf();
     $("phaseBar").hidden = !f;
     if (!f) return;
-    const hatteFokus = $("phaseList").contains(document.activeElement);
+    const i = f.phases.findIndex((p) => p.id === f.current);
+    $("phaseNowText").textContent = `${i + 1}/${f.phases.length} ${f.phases[i]?.name ?? ""}`;
     $("phaseList").replaceChildren(...f.phases.map((p, i) => {
       const cur = p.id === f.current;
       return h("li", {},
@@ -370,14 +369,12 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     }));
     $("phasePrev").disabled = !nachbar(-1);
     $("phaseNext").disabled = !nachbar(1);
-    const jetzt = $("phaseList").querySelector(".jetzt");
-    if (hatteFokus) jetzt?.focus({ preventScroll: true });
-    // Nur die Leiste scrollen, nicht die Seite.
-    const list = $("phaseList");
-    if (jetzt) list.scrollLeft = jetzt.offsetLeft - (list.clientWidth - jetzt.offsetWidth) / 2;
   }
 
   // ---- Fenster ----
+  // Die Knöpfe stehen im Menü „Vorlagen“, das beim Öffnen zugeht: Lage und
+  // Tastaturfokus richten sich deshalb nach dem Knopf des Menüs.
+  const anker = $("vorlagenMenuBtn");
   function fensterFuer(el, btn, oeffne, { rechts = false, nachLage = () => {} } = {}) {
     const f = {
       offen: () => !el.hidden,
@@ -400,7 +397,7 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
       lege() {
         el.style.left = el.style.top = "";
         if (SCHMAL.matches) return nachLage();
-        const a = btn.getBoundingClientRect();
+        const a = anker.getBoundingClientRect();
         const vw = document.documentElement.clientWidth;
         el.style.left = `${Math.round(rechts ? vw - el.offsetWidth - 8 : Math.min(Math.max(8, a.left), vw - el.offsetWidth - 8))}px`;
         el.style.top = `${Math.round(Math.max(8, Math.min(a.bottom + 8, window.innerHeight - el.offsetHeight - 8)))}px`;
@@ -414,7 +411,7 @@ export function vorlagenBereich({ api, token, room, action, toast, beforeOpen, z
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape" || !f.offen()) return;
       f.zu();
-      btn.focus();
+      anker.focus();
     });
     return f;
   }

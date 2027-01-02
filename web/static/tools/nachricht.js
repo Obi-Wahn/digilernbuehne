@@ -4,7 +4,7 @@
 // Tafel: nur Mitteilungen an alle, bei Dateien nur ein Hinweis. Schüler: an
 // alle und an sich selbst, neue Mitteilungen erscheinen zusätzlich als
 // Hinweis über allem (js/hinweis.js).
-import { abschnitt, fuss, h, kurz } from "/js/client.js";
+import { abschnitt, fuss, h, kurz, selten } from "/js/client.js";
 import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
 import { entferneHinweis, zeigeHinweis } from "/js/hinweis.js";
 import { ping } from "/js/klang.js";
@@ -126,12 +126,17 @@ function mountLehrkraft(el, ctx) {
     hint: "PDF, Bilder, Office oder Text bis 20 MB. Geht mit der nächsten Mitteilung raus.",
   });
   files.el.classList.add("nachricht-anhang");
+  const anhang = selten("Datei anhängen", files.el);
   const form = h("form", { class: "nachricht-form" },
     text,
-    files.el,
+    anhang,
     h("div", { class: "row" }, h("label", { class: "inline" }, "An ", to), h("span", { class: "spacer" }), count, sendBtn),
     hint,
   );
+  // Wer eine Datei ins Fenster zieht, soll die Ablage sehen.
+  form.addEventListener("dragenter", (e) => {
+    if (e.dataTransfer?.types.includes("Files")) anhang.open = true;
+  });
   const list = h("ul", { class: "nachricht-liste" });
   const empty = h("p", { class: "muted" }, "Noch keine Mitteilung geschickt.");
   const gesendet = abschnitt("bedienen", empty, list);
@@ -189,6 +194,7 @@ function mountLehrkraft(el, ctx) {
       total = students.length;
       renderTo();
       draft = v?.draft?.length ?? 0;
+      anhang.inGebrauch(draft > 0);
       files.update(v?.draft ?? [], v?.maxFiles ?? 5);
       updateCount();
       hint.textContent = total ? "" : "Noch kein Schüler verbunden. Mitteilungen an alle sehen auch später Beitretende.";

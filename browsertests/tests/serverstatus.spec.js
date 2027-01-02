@@ -30,7 +30,7 @@ test("Serverstatus: ohne Tafel und im Menü, mit aktuellen Zahlen", async ({ ser
   await beitreten(schueler, server.adresse, code, "Otter");
   await expect(zeile(lehrkraft, "Verbundene Geräte")).toContainText("1 Schüler");
   await expect(fenster).not.toContainText("Otter");
-  await lehrkraft.locator("#stageTitle").click();
+  await lehrkraft.locator("#roomCode").click();
   await expect(fenster).toBeHidden();
 });
 

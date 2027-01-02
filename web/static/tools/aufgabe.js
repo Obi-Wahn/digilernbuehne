@@ -1,7 +1,7 @@
 // Frontend der Aufgabe: Überschrift und entweder freier Text oder Schritte
 // mit bis zu drei Ebenen. Beim Durchgehen wird der aktuelle Schritt
 // hervorgehoben, erledigte Schritte bekommen einen Haken.
-import { abschnitt, fuss, h, kurz } from "/js/client.js";
+import { abschnitt, fuss, h, kurz, selten } from "/js/client.js";
 import { boardHint, studentList, teacherFiles } from "/js/dateien.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -214,7 +214,7 @@ export function mount(el, role, ctx) {
       : "Lies den Text auf S. 34.\n\tMarkiere unbekannte Wörter.\n\tSchlage sie nach.\nBeantworte die Fragen 1 bis 3.";
     hint.textContent = free
       ? "Der Text erscheint so, wie du ihn schreibst."
-      : "Jede Zeile ist ein Schritt. Tab rückt ein (Unterschritt), Umschalt+Tab rückt aus, neue Zeilen behalten die Einrückung. Die Nummern setzt die Bühne.";
+      : "Jede Zeile ist ein Schritt, die Nummern kommen von selbst. Tab rückt ein, Umschalt+Tab aus.";
     walk.disabled = free;
     walkLabel.classList.toggle("muted", free);
   }
@@ -233,6 +233,10 @@ export function mount(el, role, ctx) {
     h("label", { class: "inline" }, students, " Aufgabe auch auf den Schülergeräten zeigen"),
     h("p", { class: "muted small-text" }, "Dateien zur Aufgabe bekommen die Schülergeräte immer, auch wenn der Text nur auf der Tafel steht."),
   );
+  const anhang = selten("Dateien zur Aufgabe",
+    h("p", { class: "muted small-text" }, "Zum Herunterladen auf den Schülergeräten. Die Tafel zeigt nur einen Hinweis."),
+    files.el,
+  );
   el.append(
     abschnitt("inhalt",
       h("form", { class: "aufgabe-form", onsubmit: (e) => (e.preventDefault(), send()) },
@@ -244,11 +248,7 @@ export function mount(el, role, ctx) {
           state,
         ),
       ),
-      h("details", { class: "aufgabe-dateien" },
-        h("summary", {}, "Dateien zur Aufgabe"),
-        h("p", { class: "muted small-text" }, "Die Schülergeräte bekommen die Dateien zum Herunterladen, auch wenn der Text nur auf der Tafel steht. Die Tafel zeigt nur einen Hinweis."),
-        files.el,
-      ),
+      anhang,
     ),
     abschnitt("bedienen", walkLabel, walkPanel),
     darstellung,
@@ -262,8 +262,7 @@ export function mount(el, role, ctx) {
       if (!v) return;
       view = v;
       files.update(v.files || []);
-      const det = el.querySelector(".aufgabe-dateien");
-      if ((v.files || []).length && det && !det.dataset.auf) (det.open = true, det.dataset.auf = "1");
+      anhang.inGebrauch((v.files || []).length > 0);
       size.value = v.size || "m";
       style.value = v.style || "nummern";
       students.checked = v.students;

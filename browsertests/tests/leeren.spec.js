@@ -7,19 +7,24 @@ test("Tafel leeren und zurücknehmen", async ({ server, geraet }) => {
   await tafelOeffnen(tafel, server.adresse, code);
   const kacheln = tafel.locator(".stage-slot[data-tool]");
   const leeren = lehrkraft.getByRole("button", { name: "Leeren", exact: true });
+  const gestalten = lehrkraft.locator("#gestaltenMenuBtn");
+  await gestalten.click();
   await expect(leeren).toBeDisabled();
+  await lehrkraft.keyboard.press("Escape");
 
   await werkzeugOeffnen(lehrkraft, "timer");
   await werkzeugOeffnen(lehrkraft, "wuerfel");
   await expect(kacheln).toHaveCount(2);
 
-  await lehrkraft.keyboard.press("Escape");
+  await gestalten.click();
   await leeren.click();
   await expect(kacheln).toHaveCount(0);
+  await gestalten.click();
   await expect(leeren).toBeDisabled();
   await expect(lehrkraft.locator("#stageEmpty")).toBeVisible();
 
   await lehrkraft.getByRole("button", { name: "Rückgängig" }).click();
   await expect(kacheln).toHaveCount(2);
+  await gestalten.click();
   await expect(leeren).toBeEnabled();
 });

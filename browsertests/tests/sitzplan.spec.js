@@ -188,6 +188,7 @@ test("Als Datei sichern, löschen, wieder laden und als PDF speichern", async ({
   const vorher = await plaetze(gross);
   await gross.getByRole("button", { name: "Fertig" }).click();
 
+  await fenster.getByText("Sichern", { exact: true }).click();
   let laedt = lehrkraft.waitForEvent("download");
   await fenster.getByRole("button", { name: "Als Datei speichern" }).click();
   const datei = await laedt;

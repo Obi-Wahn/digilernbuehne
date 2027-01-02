@@ -1,4 +1,4 @@
-import { anmelden, expect, tafelAnlegen, test } from "../hilfen/buehne.js";
+import { anmelden, expect, tafelAnlegen, test, vorlagenMenue } from "../hilfen/buehne.js";
 
 const menue = async (seite, name, wo = "board") => {
   await seite.locator(`#${wo}MenuBtn`).click();
@@ -78,20 +78,20 @@ test("Konten einrichten: eigene PIN, eigene Tafeln, Vorlagen freigeben", async (
 
   // Eine Vorlage ist privat, bis sie freigegeben wird.
   const reiter = (seite, name) => seite.locator("#tplTabs").getByRole("button", { name });
-  await fuchs.locator("#tplButton").click();
+  await vorlagenMenue(fuchs, "tplButton");
   await reiter(fuchs, "Eigene").click();
   await fuchs.locator("#tplName").fill("Bruchrechnen");
   await fuchs.locator("#tplSave").getByRole("button", { name: "Speichern" }).click();
   await fuchs.locator("#tplList").getByRole("button", { name: "Bruchrechnen" }).click();
   const eigene = fuchs.locator("#tplChosen");
   const beiEule = eule.locator("#tplList").getByRole("button", { name: "Bruchrechnen" });
-  await eule.locator("#tplButton").click();
+  await vorlagenMenue(eule, "tplButton");
   await expect(reiter(eule, "Eigene")).toHaveText("Eigene (0)");
   await eigene.getByRole("button", { name: "Mehr" }).click();
   await eigene.getByRole("button", { name: "Für alle freigeben" }).click();
   await expect(eigene).toContainText("für alle freigegeben");
   await eule.keyboard.press("Escape");
-  await eule.locator("#tplButton").click();
+  await vorlagenMenue(eule, "tplButton");
   await reiter(eule, "Eigene").click();
   await beiEule.click();
   const gewaehlt = eule.locator("#tplChosen");

@@ -91,7 +91,40 @@
       <span id="demoPill" class="pill demo" title="Klasse und Inhalte dieser Tafel sind erfunden" hidden>Demo</span>
       <span id="boardState" class="pill"></span>
       <span id="status" class="status"></span>
+      <nav id="phaseBar" class="phase-bar menu-pop" aria-label="Phasen des Unterrichtsverlaufs" hidden>
+        <button id="phasePrev" class="small" type="button" aria-label="Vorige Phase" title="Vorige Phase">‹</button>
+        <button id="phaseNow" class="small" type="button" aria-expanded="false" aria-controls="phaseMenu" title="Alle Phasen zeigen"><span id="phaseNowText"></span><span aria-hidden="true">▾</span></button>
+        <button id="phaseNext" class="small primary" type="button" aria-label="Weiter: nächste Phase" title="Nächste Phase">Weiter ›</button>
+        <div id="phaseMenu" class="menu-panel" hidden><ol id="phaseList" class="phase-list"></ol></div>
+      </nav>
       <span class="spacer"></span>
+      <div class="menu-pop">
+        <button id="vorlagenMenuBtn" class="small" type="button" aria-expanded="false" aria-controls="vorlagenMenu">Vorlagen ▾</button>
+        <div id="vorlagenMenu" class="menu-panel" role="group" aria-label="Vorlagen und Verlauf" hidden>
+          <button id="tplButton" type="button" aria-expanded="false" aria-controls="tplPanel"
+            title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlage laden oder speichern …</button>
+          <button id="flowButton" type="button" aria-expanded="false" aria-controls="flowPanel"
+            title="Vorlagen als Phasen einer Stunde aneinanderreihen">Verlauf planen …</button>
+        </div>
+      </div>
+      <div class="menu-pop">
+        <button id="gestaltenMenuBtn" class="small" type="button" aria-expanded="false" aria-controls="gestaltenMenu">Gestalten ▾</button>
+        <div id="gestaltenMenu" class="menu-panel" role="group" aria-label="Tafel gestalten" hidden>
+          <button id="bgButton" type="button" aria-expanded="false" aria-controls="bgPanel">Farben &amp; Hintergrund …</button>
+          <hr>
+          <div class="menu-zeile">
+            <label class="inline"><input id="gridOn" type="checkbox"> Raster</label>
+            <select id="gridSize" aria-label="Rastergröße">
+              <option value="12x6">grob (12 × 6)</option>
+              <option value="24x12">mittel (24 × 12)</option>
+              <option value="48x24">fein (48 × 24)</option>
+            </select>
+          </div>
+          <button id="arrange" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
+          <hr>
+          <button id="clearBoard" type="button" title="Alle Werkzeuge von der Tafel nehmen. Ihre Inhalte bleiben erhalten.">Leeren</button>
+        </div>
+      </div>
       <div class="students-pop">
         <button id="toggleStudents" class="small students-btn" type="button" aria-expanded="false"
           aria-controls="studentsPanel" title="Klasse: Schüler, Meldungen, Mitteilungen"><span id="studentsIcon" class="students-icon" aria-hidden="true"></span><span id="studentCount">0</span><span id="studentsHelp" class="students-hilfe" hidden></span><span class="visually-hidden"> Schüler verbunden</span></button>
@@ -99,23 +132,9 @@
           <h2 id="studentsTitle">Klasse</h2>
         </section>
       </div>
-      <div class="help-pop">
-        <button id="toggleStageHelp" class="small help-btn" type="button" aria-expanded="false"
-          aria-controls="stageHelp" title="Bedienung der Bühne">?<span class="visually-hidden"> Bedienung der Bühne</span></button>
-        <section id="stageHelp" class="help-panel" aria-labelledby="stageHelpTitle" hidden>
-          <h2 id="stageHelpTitle">So geht die Bühne</h2>
-          <p>Doppelklick auf ein Werkzeug in der Leiste legt es auf die Tafel, oder du ziehst es auf die Bühne. Ist kein Platz frei, rücken die anderen zusammen.</p>
-          <p>Auf der Bühne: Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
-            Doppelklick schaltet auf ganze Bühne. Beim Zeigen oder Antippen erscheinen Name und ✕; ✕ nimmt das Werkzeug von der Tafel. Tastatur: Leertaste für Einstellungen,
-            Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne.</p>
-          <p>Im Werkzeugfenster: Inhalt und Bedienen sind offen, Darstellung und Schülergeräte klappst du bei Bedarf auf.
-            Das Fenster merkt sich, was offen war. Seltenes zur ganzen Tafel steht im Menü „Tafel“.</p>
-        </section>
-      </div>
-      <span data-farbschema-knopf></span>
       <span class="konto-wer" data-konto-wer hidden></span>
       <div class="menu-pop">
-        <button id="boardMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="boardMenu">Tafel ▾</button>
+        <button id="boardMenuBtn" class="small" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="boardMenu">Menü ▾</button>
         <div id="boardMenu" class="menu-panel" role="menu" hidden>
           <p class="menu-konto small-text muted" data-konto-name hidden></p>
           <button id="switchRoom" type="button" role="menuitem" title="Zurück zur Auswahl. Diese Tafel läuft weiter.">Andere Tafel öffnen</button>
@@ -124,11 +143,24 @@
           <button type="button" role="menuitem" data-konto="verwalten" aria-controls="kontenPanel">Lehrer-Konten …</button>
           <button id="statusBtn" type="button" role="menuitem" aria-controls="statusPanel">Serverstatus …</button>
           <hr>
+          <button id="toggleStageHelp" type="button" role="menuitem" aria-controls="stageHelp">So geht die Bühne …</button>
+          <span data-farbschema-knopf></span>
+          <hr>
           <button id="endBoard" class="danger" type="button" role="menuitem">Tafel beenden</button>
           <hr>
           <button type="button" role="menuitem" data-konto="pin" aria-controls="pinPanel" hidden>Meine PIN ändern …</button>
           <button id="logout2" type="button" role="menuitem">Abmelden</button>
         </div>
+        <section id="stageHelp" class="help-panel" aria-labelledby="stageHelpTitle" hidden>
+          <h2 id="stageHelpTitle">So geht die Bühne</h2>
+          <p>Links stehen deine Favoriten und alles, was auf der Tafel liegt. Die übrigen Werkzeuge findest du unter „Alle Werkzeuge“; der Stern legt fest, was in der Leiste bleibt.</p>
+          <p>Doppelklick auf ein Werkzeug legt es auf die Tafel, oder du ziehst es auf die Bühne. Ist kein Platz frei, rücken die anderen zusammen.</p>
+          <p>Auf der Bühne: Antippen öffnet die Einstellungen, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
+            Doppelklick schaltet auf ganze Bühne. Beim Zeigen oder Antippen erscheint eine kleine Leiste: von der Tafel nehmen, Einstellungen und ⋮ für mehr, zum Beispiel „Festhalten“ gegen versehentliches Verschieben.</p>
+          <p>Tastatur: Leertaste für Einstellungen, Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne, F hält fest, Entf nimmt von der Tafel.</p>
+          <p>Im Werkzeugfenster: Inhalt und Bedienen sind offen, Darstellung und Schülergeräte klappst du bei Bedarf auf.
+            Das Fenster merkt sich, was offen war. Seltenes zur ganzen Tafel steht rechts oben im „Menü“.</p>
+        </section>
       </div>
     </header>
     <section id="demoHint" class="board-hint" aria-label="Demo-Tafel" hidden>
@@ -147,53 +179,32 @@
     <div class="teacher-layout">
       <main class="teacher-main">
         <section id="stagePanel" class="card stage-panel" aria-labelledby="stageTitle">
-          <header>
-            <h2 id="stageTitle">Bühne</h2>
-            <div class="buehne-gruppe" role="group" aria-label="Anordnen">
-              <span class="buehne-gruppe-name" aria-hidden="true">Anordnen</span>
-              <label class="inline"><input id="gridOn" type="checkbox"> Raster</label>
-              <select id="gridSize" aria-label="Rastergröße">
-                <option value="12x6">grob (12 × 6)</option>
-                <option value="24x12">mittel (24 × 12)</option>
-                <option value="48x24">fein (48 × 24)</option>
-              </select>
-              <button id="arrange" class="small" type="button" title="Alle Werkzeuge in Standardgröße ohne Überlappung neben- und untereinander legen">Aufräumen</button>
-              <button id="clearBoard" class="small" type="button" title="Alle Werkzeuge von der Tafel nehmen. Ihre Inhalte bleiben erhalten.">Leeren</button>
-            </div>
-            <div class="buehne-gruppe" role="group" aria-label="Aussehen">
-              <span class="buehne-gruppe-name" aria-hidden="true">Aussehen</span>
-              <button id="bgButton" class="small" type="button" aria-expanded="false" aria-controls="bgPanel">Farben &amp; Hintergrund</button>
-            </div>
-            <div class="buehne-gruppe" role="group" aria-label="Speichern">
-              <span class="buehne-gruppe-name" aria-hidden="true">Speichern</span>
-              <button id="tplButton" class="small" type="button" aria-expanded="false" aria-controls="tplPanel"
-                title="Aufbau der Tafel als Unterrichtsvorlage speichern oder eine Vorlage laden">Vorlagen</button>
-              <button id="flowButton" class="small" type="button" aria-expanded="false" aria-controls="flowPanel"
-                title="Vorlagen als Phasen einer Stunde aneinanderreihen">Verlauf planen</button>
-            </div>
-          </header>
-          <nav id="phaseBar" class="phase-bar" aria-label="Phasen des Unterrichtsverlaufs" hidden>
-            <span class="phase-bar-name" aria-hidden="true">Verlauf</span>
-            <button id="phasePrev" class="small" type="button" aria-label="Vorige Phase">‹ Vorige<span class="phase-wort"> Phase</span></button>
-            <button id="phaseNext" class="small primary" type="button" aria-label="Nächste Phase">Nächste<span class="phase-wort"> Phase</span> ›</button>
-            <ol id="phaseList" class="phase-list"></ol>
-            <button id="flowDelete" class="small danger" type="button">Verlauf löschen</button>
-          </nav>
+          <h2 id="stageTitle" class="visually-hidden">Bühne</h2>
           <div class="stage-wrap">
-          <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
+          <div id="leiste" class="leiste">
+            <div id="toolbar" class="toolbar" role="toolbar" aria-label="Werkzeuge" aria-orientation="vertical"></div>
+            <button id="allToolsBtn" class="tool-btn alle-btn" type="button" aria-expanded="false" aria-controls="allTools"><span class="alle-punkte" aria-hidden="true"></span><span>Alle Werkzeuge</span></button>
+            <button id="leisteBtn" class="ghost leiste-btn" type="button" aria-expanded="true" aria-controls="toolbar"></button>
+          </div>
           <div id="stage" class="stage">
             <div id="stageContent" class="stage-content page-board"></div>
             <div id="stageGrid" class="stage-grid" hidden></div>
             <div id="stageItems" class="stage-items"></div>
             <p id="stagePreview" class="stage-vorschau" role="status" hidden></p>
             <div id="dropGhost" class="drop-ghost" hidden></div>
-            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug aus der Leiste links auf die Bühne oder tippe es an.</p>
+            <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug von links auf die Bühne oder tippe es an.</p>
           </div>
           </div>
         </section>
       </main>
     </div>
   </section>
+  <section id="allTools" class="bg-panel alle-werkzeuge" role="dialog" aria-labelledby="allToolsTitle" hidden>
+    <h2 id="allToolsTitle">Alle Werkzeuge</h2>
+    <p class="muted small-text">Der Stern legt fest, was immer in der Leiste steht. Das merkt sich nur dieses Gerät.</p>
+    <div id="allToolsList"></div>
+  </section>
+  <div id="tileMenu" class="menu-panel kachel-menue" role="menu" aria-label="Kachel" hidden></div>
   <section id="toolPanel" class="tool-panel" role="dialog" aria-labelledby="toolPanelTitle" hidden>
     <header>
       <div class="tool-panel-head">

@@ -2,7 +2,7 @@
 // Stoppuhr und „bis Uhrzeit“.
 // Der Server schickt nur Zeitpunkte bzw. Restzeiten; die Anzeige wird hier
 // lokal hochgezählt. Der Gong wird im Browser erzeugt (siehe /js/klang.js).
-import { abschnitt, h, kurz, serverNow, formatDuration } from "/js/client.js";
+import { abschnitt, h, kurz, selten, serverNow, formatDuration } from "/js/client.js";
 import { gong } from "/js/klang.js";
 
 const PRESETS = [1, 3, 5, 10, 15, 20];
@@ -106,12 +106,12 @@ export function mount(el, role, ctx) {
     });
     const extraBtn = h("button", { type: "submit" }, "Übernehmen");
     const extraForm = h("form", { class: "timer-extra", onsubmit: (e) => (e.preventDefault(), uebernehmen()) },
-      h("p", { class: "bg-label" }, "Weitere Zeiten"),
       extras.map((x) => x.zeile),
       h("div", { class: "row" }, extraBtn),
       h("p", { class: "muted small-text" }, "Alle Zeiten beginnen gemeinsam. Tafel und Schülergeräte zeigen nur „Zeit A“, „Zeit B“ und „Zeit C“."),
     );
-    countdownBox.append(extraForm);
+    const weitere = selten("Weitere Zeiten (Prüfung)", extraForm);
+    countdownBox.append(weitere);
 
     const eingabe = () => extras.map((x) => ({ on: x.an.checked, minutes: x.min.valueAsNumber }));
     const stand = () => JSON.stringify(view?.extra ?? []);
@@ -119,6 +119,7 @@ export function mount(el, role, ctx) {
     /** Schickt die Eingaben, falls sie sich geändert haben; false = ungültig. */
     function uebernehmen() {
       if ((view?.mode || "countdown") !== "countdown" || !offen()) return true;
+      if (!extraForm.checkValidity()) weitere.open = true; // zugeklappt wäre der Hinweis nicht zu sehen
       if (!extraForm.reportValidity()) return false;
       ctx.action("extra", { times: eingabe() });
       return true;
@@ -141,6 +142,7 @@ export function mount(el, role, ctx) {
           extras[i].an.checked = e.on;
           extras[i].min.value = e.minutes;
         });
+        weitere.inGebrauch(view.extra.some((e) => e.on));
         zeigeExtra();
       }
       if (view.durationMs !== letzteDauer) {
