@@ -8,6 +8,7 @@ import { serverstatus } from "/js/serverstatus.js";
 import { symbol } from "/js/symbole.js";
 import { vorlagenBereich } from "/js/vorlagen.js";
 import { BG_COLORS, BG_MOTIF_GROUPS, BG_PATTERNS, BOARD_SCHEMES, BOARD_THEMES, TILE_COLORS, snapRect } from "/js/buehne.js";
+import { klasseUnten } from "/js/klasse-unten.js";
 import "/js/farbschema.js";
 
 // Die Vorschau der Bühne zeigt die Tafel-Ansicht der Werkzeuge; Töne gehören
@@ -503,12 +504,13 @@ function render(st) {
   const hilfe = (st.tools?.meldungen?.entries ?? []).filter((e) => e.status === "hilfe").length;
   $("studentsHelp").textContent = hilfe ? `✋ ${hilfe}` : "";
   $("studentsHelp").hidden = !hilfe;
-  klassenBereich.update(st);
 
   raeumeFest(st);
   renderToolbar(st);
   if (tileMenuFor && !st.room.shown.includes(tileMenuFor)) closeTileMenu();
   stage.update(st);
+  klassenBereich.update(st);
+  untenBereich.update(st); // nach der Bühne, denn er richtet sich nach ihrer Höhe
   if (!$("bgPanel").hidden) renderBgPanel();
   renderSchulePanel();
 
@@ -1368,7 +1370,7 @@ $("statusBtn").addEventListener("click", () => {
 
 // ---- Bereich „Klasse“ (Schülerliste): nur auf Klick, schwebt über der Bühne ----
 $("studentsIcon").append(symbol("gruppen"));
-const klassenBereich = klasse($("studentsPanel"), {
+const klassenZugriff = {
   action: (tool, action, data) => conn.action(tool, action, data),
   released: (id) => isShown(id) || isForStudents(id),
   release: (id) => {
@@ -1376,10 +1378,11 @@ const klassenBereich = klasse($("studentsPanel"), {
   },
   openTool: (id) => {
     setStudentsOpen(false);
-    if (isShown(id)) openPanel(id);
-    else openPanel(id, "button");
+    openPanel(id);
   },
-});
+};
+const klassenBereich = klasse($("studentsPanel"), klassenZugriff);
+const untenBereich = klasseUnten($("klasseUnten"), $("stage"), klassenZugriff);
 function setStudentsOpen(on) {
   $("studentsPanel").hidden = !on;
   $("toggleStudents").setAttribute("aria-expanded", String(on));

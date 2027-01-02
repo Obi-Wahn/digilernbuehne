@@ -158,6 +158,7 @@
           <p>Auf der Bühne: Antippen wählt eine Kachel aus, ziehen verschiebt, die Ecke unten rechts ändert die Größe,
             Doppelklick schaltet auf ganze Bühne. Beim Zeigen oder Antippen erscheint eine kleine Leiste: von der Tafel nehmen, Einstellungen öffnen und ⋮ für mehr, zum Beispiel „Festhalten“ gegen versehentliches Verschieben.</p>
           <p>Tastatur: Leertaste für Einstellungen, Pfeiltasten verschieben, Umschalt + Pfeiltasten ändern die Größe, Enter für ganze Bühne, F hält fest, Entf nimmt von der Tafel.</p>
+          <p>Bleibt unter der Bühne genug Platz, steht dort „Klasse“ im Überblick. Namen erscheinen dort erst nach „Namen zeigen“.</p>
           <p>Im Werkzeugfenster: Inhalt und Bedienen sind offen, Darstellung und Schülergeräte klappst du bei Bedarf auf.
             Das Fenster merkt sich, was offen war. Seltenes zur ganzen Tafel steht rechts oben im „Menü“.</p>
         </section>
@@ -186,6 +187,7 @@
             <button id="allToolsBtn" class="tool-btn alle-btn" type="button" aria-expanded="false" aria-controls="allTools"><span class="alle-punkte" aria-hidden="true"></span><span>Alle Werkzeuge</span></button>
             <button id="leisteBtn" class="ghost leiste-btn" type="button" aria-expanded="true" aria-controls="toolbar"></button>
           </div>
+          <div class="stage-spalte">
           <div id="stage" class="stage">
             <div id="stageContent" class="stage-content page-board"></div>
             <div id="stageGrid" class="stage-grid" hidden></div>
@@ -193,6 +195,8 @@
             <p id="stagePreview" class="stage-vorschau" role="status" hidden></p>
             <div id="dropGhost" class="drop-ghost" hidden></div>
             <p id="stageEmpty" class="stage-empty">Noch ist kein Werkzeug auf der Tafel. Ziehe ein Werkzeug von links auf die Bühne oder tippe es an.</p>
+          </div>
+          <section id="klasseUnten" class="klasse-unten" aria-label="Klasse im Überblick" hidden></section>
           </div>
           </div>
         </section>

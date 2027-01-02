@@ -9,6 +9,7 @@ Diese Tests starten das echte Programm und bedienen Tafel, Lehrkraft und Schüle
 | `tests/beitreten.spec.js` | wartende Anzeige, Raumcode, Link aus dem QR-Code, Verlassen, Tafel beenden |
 | `tests/gruppen.spec.js` | Schüler wählen ihre Gruppe selbst: volle Gruppe, wechseln, Höchstzahl durch die Lehrkraft überschreiten, sperren und wieder öffnen, Themen, Auflösen und Rückgängig |
 | `tests/hintergrund.spec.js` | mitgelieferte Motive wählen, Tafel zeigt sie, Werkzeuge liegen davor |
+| `tests/klasse-unten.spec.js` | Bereich „Klasse“ unter der Bühne: nur bei genug Platz, zuerst ohne Namen, Hilfe erledigen, Mitteilung, Namen ziehen, Tipp zum Vollbild |
 | `tests/konten.spec.js` | Lehrer-Konten einrichten, Start-PIN, eigene Tafeln, Vorlagen freigeben, PIN ändern und zurücksetzen, Konto löschen |
 | `tests/leeren.spec.js` | Tafel leeren und zurücknehmen, Inhalte bleiben |
 | `tests/leiste.spec.js` | Werkzeugleiste und Favoriten, „Alle Werkzeuge“ mit „Einstellen“, Antippen wählt nur aus, Kachel-Menü, Phasen blättern, Einstellungsfenster rechts |
