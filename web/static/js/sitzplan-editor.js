@@ -304,6 +304,8 @@ export function sitzplanEditor(ctx, beiSicht) {
   // ---- Aktionen ----
   function waehle(id) {
     gewaehlt = gewaehlt === id ? null : id;
+    // Bei „Tische“ nehmen die Plätze keine Namen an.
+    if (gewaehlt !== null) modus = "namen";
     male();
   }
 
@@ -531,6 +533,12 @@ export function sitzplanEditor(ctx, beiSicht) {
       if (zug.art !== "tisch") {
         zug.schild = h("div", { class: "sp-zug" }, person(zug.person)?.label || "");
         wurzel.append(zug.schild);
+        if (modus === "tische") {
+          // Nur den Plan neu zeichnen: Der gezogene Knopf muss stehen bleiben.
+          modus = "namen";
+          modusWahl.male();
+          malePlan();
+        }
       }
     }
     if (zug.art === "tisch") {
